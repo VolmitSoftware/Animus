@@ -145,7 +145,15 @@ class SeatAndRealMountTest {
         assertEquals(new Vec3(0.5, 64, 2.5), harness.transport.placed.get(harness.player.id()), "the server holds the seated player on the ground under the NPC");
 
         harness.service.navigate("bench", new WorldPosition("world", new Vec3(0.5, 64, 6.5)), MovementProfile.Mode.WALK, 2);
-        for (int tick = 0; tick < 200 && !harness.service.navigationStatus("bench").contains("arrived"); tick++) harness.tick(1);
+        long deadline = System.nanoTime() + 20_000_000_000L;
+        for (int tick = 0; tick < 200 && !harness.service.navigationStatus("bench").contains("arrived"); tick++) {
+            // The route is planned off thread, so a loaded machine must not spend the tick budget waiting for it.
+            if (harness.service.navigationStatus("bench").contains(": planning;") && System.nanoTime() < deadline) {
+                try { Thread.sleep(2); } catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); }
+                tick--;
+            }
+            harness.tick(1);
+        }
         assertTrue(harness.service.navigationStatus("bench").contains("arrived"), "a seated player does not stop the NPC walking: " + harness.service.navigationStatus("bench"));
         assertEquals(at(harness, BENCH).z(), harness.transport.placed.get(harness.player.id()).z(), 1e-9, "the seated player moves with the NPC");
 
