@@ -114,7 +114,6 @@ pluginPackaging {
         create('distribution') {
             maximumBytes = PackagingArtifact.SPIGOT_CAP_BYTES
             packed = true
-            packedCompactPayload = true
             packedMaximumBootstrapClasses = 78
             packedPayloadOnlyPrefixes = ['animus/schema/']
             // Every Director @Param names itself, so nothing reads compiled parameter names.
