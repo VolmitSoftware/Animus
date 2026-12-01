@@ -112,12 +112,11 @@ pluginPackaging {
     nativeImplementationPackages.set(['art.arcane.animus.bukkit.packet', 'art.arcane.animus.bukkit.combat'])
     artifacts {
         create('distribution') {
-            taskName = 'shadowJar'
             maximumBytes = PackagingArtifact.SPIGOT_CAP_BYTES
             packed = true
+            packedCompactPayload = true
+            packedMaximumBootstrapClasses = 78
             packedPayloadOnlyPrefixes = ['animus/schema/']
-            stripDirectories = true
-            stripLocalVariables = true
             // Every Director @Param names itself, so nothing reads compiled parameter names.
             stripParameterNames = true
             requiredEntries = ['plugin.yml', "${namespace}/bukkit/AnimusPlugin.class".toString()]

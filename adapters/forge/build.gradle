@@ -36,4 +36,6 @@ if (targetProperties.forgeRuntimeMappings == 'srg') {
             .map { String filename -> "libs/${filename}" }))
     }
     ext.distributionJar = productionJar.flatMap { RenameJar task -> task.output }
+    pluginPackaging.artifacts.distribution.taskName = 'reobfShadowJar'
+    pluginPackaging.artifacts.distribution.outputJar = distributionJar
 }

@@ -1,4 +1,4 @@
-import art.arcane.volmit.packaging.JarCompactor
+import art.arcane.volmit.packaging.PluginPackagingPlugin
 
 buildscript {
     repositories {
@@ -9,6 +9,9 @@ buildscript {
         classpath('com.github.VolmitSoftware.VolmLib:packaging:master-SNAPSHOT')
     }
 }
+
+// A script plugin's own classpath is not searched for plugin ids.
+apply plugin: PluginPackagingPlugin
 
 ext.animusRoot = file('../..')
 apply from: '../../gradle/identity.gradle'
@@ -70,12 +73,11 @@ tasks.named('shadowJar').configure {
     String displayVersion = loaderVersion.startsWith(target + '-') ? loaderVersion.substring(target.length() + 1) : loaderVersion
     displayVersion = displayVersion.replaceFirst(/-beta$/, '')
     archiveFileName.set("${animus.projectName} v${version} [${platform}] ${target}+${displayVersion}.jar")
-    // Mod jars have no size limit and are not tree-shaken; this drops local variable tables and recompresses the entries.
-    File compressionCache = new File(gradle.gradleUserHomeDir, 'caches/volmit-packaging/compression')
-    doLast {
-        File archive = archiveFile.get().asFile
-        long before = archive.length()
-        JarCompactor.compact(archive, new JarCompactor.CompactionOptions(Collections.<String>emptySet(), false, true, true, compressionCache.toPath()))
-        logger.lifecycle("${archive.name}: ${before} -> ${archive.length()} bytes")
+}
+pluginPackaging {
+    artifacts {
+        create('distribution') {
+            modded = true
+        }
     }
 }

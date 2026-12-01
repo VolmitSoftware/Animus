@@ -50,6 +50,7 @@ if (targetProperties.obfuscated) {
         addNestedDependencies.set(false)
     }
     ext.distributionJar = remapped.flatMap { task -> task.archiveFile }
+    pluginPackaging.artifacts.distribution.taskName = 'remapJar'
 }
 evaluationDependsOn(':core')
 loom {
