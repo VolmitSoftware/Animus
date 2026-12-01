@@ -54,14 +54,44 @@ tasks.withType(Test).configureEach {
     }
 }
 
+// A Test task stops after five minutes, so the two slowest groups run as their own tasks.
+Map<String, List<String>> testSlices = [
+        toolkit      : ['art/arcane/animus/core/toolkit/**'],
+        editorStorage: ['art/arcane/animus/core/editor/**', 'art/arcane/animus/core/migration/**', 'art/arcane/animus/core/storage/**']
+]
+List<String> slicedPatterns = testSlices.values().flatten() as List<String>
+tasks.named('test', Test).configure { exclude(slicedPatterns) }
+testSlices.each { String slice, List<String> patterns ->
+    TaskProvider<Test> sliceTest = tasks.register("${slice}Test", Test) {
+        group = 'verification'
+        description = "Runs the ${slice} tests."
+        testClassesDirs = sourceSets.test.output.classesDirs
+        classpath = sourceSets.test.runtimeClasspath
+        include(patterns)
+    }
+    tasks.named('test').configure { dependsOn(sliceTest) }
+}
+
 // The mod jars bundle Gson and SnakeYAML; the Bukkit jar runs core on the server's copies, so the suite runs on both.
 Configuration serverLibraryClasspath = configurations.testRuntimeClasspath.copyRecursive()
 serverLibraryClasspath.resolutionStrategy.force(oldestServerLibraries)
+FileCollection serverLibraryRuntime = sourceSets.test.output + sourceSets.main.output + serverLibraryClasspath
 TaskProvider<Test> serverLibraryTest = tasks.register('serverLibraryTest', Test) {
     group = 'verification'
     description = 'Runs the tests on the Gson and SnakeYAML of the oldest supported Spigot or Paper server.'
     testClassesDirs = sourceSets.test.output.classesDirs
-    classpath = sourceSets.test.output + sourceSets.main.output + serverLibraryClasspath
+    classpath = serverLibraryRuntime
+    exclude(slicedPatterns)
+}
+testSlices.each { String slice, List<String> patterns ->
+    TaskProvider<Test> sliceTest = tasks.register("serverLibrary${slice.capitalize()}Test", Test) {
+        group = 'verification'
+        description = "Runs the ${slice} tests on the oldest supported server libraries."
+        testClassesDirs = sourceSets.test.output.classesDirs
+        classpath = serverLibraryRuntime
+        include(patterns)
+    }
+    serverLibraryTest.configure { dependsOn(sliceTest) }
 }
 // The mod builds include core only for their own jars, which bundle Gson and SnakeYAML.
 if (rootProject.projectDir == animusRoot) tasks.named('check').configure { dependsOn(serverLibraryTest) }
