@@ -156,7 +156,7 @@ public final class RegionManualCombat implements AutoCloseable {
             String invalid = validate(actor, self, target, attack.reach());
             if (invalid != null) { finish(id, actor, invalid, false); return; }
             if (!allows(ProtectionAdapter.Action.NPC_ATTACK, self, target)) { finish(id, actor, "PROTECTED", false); return; }
-            VirtualNpcDamageEvent event = new VirtualNpcDamageEvent(self.npcId(), target, attack.damage());
+            VirtualNpcDamageEvent event = new VirtualNpcDamageEvent(self.npcId(), actor.id, target, attack.damage());
             host.plugin.getServer().getPluginManager().callEvent(event);
             if (event.isCancelled()) { finish(id, actor, "CANCELLED", false); return; }
             invalid = validate(actor, self, target, attack.reach());
@@ -295,7 +295,7 @@ public final class RegionManualCombat implements AutoCloseable {
         private void hit(VirtualNpcState.Snapshot npc, Vec3 from) {
             if (ticks < nextHit || !allows(ProtectionAdapter.Action.MOB_ATTACK, npc, mob) || !hitPending.compareAndSet(false, true)) return;
             nextHit = ticks + profile.attack().cooldownTicks();
-            VirtualNpcDamagedByMobEvent event = new VirtualNpcDamagedByMobEvent(npc.npcId(), mob, profile.attack().damage());
+            VirtualNpcDamagedByMobEvent event = new VirtualNpcDamagedByMobEvent(npc.npcId(), actor.id, mob, profile.attack().damage());
             host.plugin.getServer().getPluginManager().callEvent(event);
             if (event.isCancelled() || !(event.getDamage() > 0)) { hitPending.set(false); return; }
             double amount = event.getDamage(), reach = profile.attack().reach() + HIT_SLACK;
@@ -317,6 +317,9 @@ public final class RegionManualCombat implements AutoCloseable {
             if (!before.active() || !before.position().world().equals(origin.world()) || CombatGeometry.reach(origin.point(), before.bounds()) > reach) return;
             ActorCombat combat = actor.combat();
             double left = combat == null ? amount : combat.engine.mitigateExternal(actor.uuid, attacker, origin, amount);
+            if (!(left > 0)) return;
+            left = art.arcane.animus.bukkit.combat.NpcDamageEvents.damaging(host.plugin.getServer().getPluginManager(), actor.uuid, actor.id, attacker,
+                    art.arcane.animus.core.combat.CombatWorld.DamageCause.MELEE, left);
             if (!(left > 0)) return;
             VirtualNpcState.Snapshot after = actor.state.damage(left);
             actor.combatChanged(before, after, java.util.Optional.of(art.arcane.animus.core.runtime.RuntimeCombatWorld.attacker(attacker)));

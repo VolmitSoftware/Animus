@@ -179,21 +179,26 @@ public final class BukkitCombatWorld extends RuntimeCombatWorld<Player, ItemStac
                 ? Visibility.CLEAR : Visibility.BLOCKED;
     }
 
+    @Override public double damaging(UUID npc, TargetRef attacker, DamageCause cause, double amount) {
+        Optional<String> key = living.combatant(npc).map((art.arcane.animus.core.runtime.NpcRuntime.ActiveNpc active) -> active.id());
+        return key.isEmpty() ? amount : NpcDamageEvents.damaging(plugin.getServer().getPluginManager(), npc, key.get(), attacker, cause, amount);
+    }
     @Override public DamageOutcome damageReal(UUID attacker, CombatTarget target, double amount, DamageKind kind, double reach, double knockback, boolean victimDrops) {
         Entity entity = plugin.getServer().getEntity(target.ref().id());
         Optional<VirtualNpcState.Snapshot> self = npc(attacker);
         if (!(entity instanceof LivingEntity victim) || self.isEmpty()) return new DamageOutcome(DamageStatus.INVALID, 0, false);
-        return damage(plugin, attacker, npcName(attacker), self.get(), victim, amount, kind, knockback, victimDrops, suppressedDrops,
+        String key = living.combatant(attacker).map((art.arcane.animus.core.runtime.NpcRuntime.ActiveNpc active) -> active.id()).orElse("");
+        return damage(plugin, attacker, key, npcName(attacker), self.get(), victim, amount, kind, knockback, victimDrops, suppressedDrops,
                 () -> npc(attacker).filter(VirtualNpcState.Snapshot::active).isPresent());
     }
     /**
      * On the victim's owner: one NPC hit with no causing entity, so a death it causes names {@code attackerName} through
      * {@link NpcKills}. {@code attacking} is asked again after listeners ran, so a hit from an NPC that despawned meanwhile does nothing.
      */
-    public static DamageOutcome damage(Plugin plugin, UUID attacker, String attackerName, VirtualNpcState.Snapshot self, LivingEntity victim, double amount, DamageKind kind,
+    public static DamageOutcome damage(Plugin plugin, UUID attacker, String attackerKey, String attackerName, VirtualNpcState.Snapshot self, LivingEntity victim, double amount, DamageKind kind,
                                        double knockback, boolean victimDrops, Set<UUID> suppressedDrops, java.util.function.BooleanSupplier attacking) {
         if (!victim.isValid() || victim.isDead() || !self.active()) return new DamageOutcome(DamageStatus.INVALID, 0, false);
-        VirtualNpcDamageEvent event = new VirtualNpcDamageEvent(attacker, victim, Math.min(100, amount));
+        VirtualNpcDamageEvent event = new VirtualNpcDamageEvent(attacker, attackerKey, victim, Math.min(100, amount));
         plugin.getServer().getPluginManager().callEvent(event);
         if (event.isCancelled()) return new DamageOutcome(DamageStatus.CANCELLED, 0, false);
         if (!victim.isValid() || victim.isDead() || !attacking.getAsBoolean())

@@ -582,14 +582,24 @@ public final class CombatEngine implements CombatOperations, AutoCloseable {
     }
     private CombatWorld.DamageOutcome strike(CombatBrain defender, TargetRef attacker, WorldPosition from, CombatTarget target, double amount, double knockback,
                                              CombatWorld.DamageKind kind) {
+        return strike(defender, attacker, from, target, amount, knockback, kind, CombatWorld.DamageCause.of(kind));
+    }
+    private CombatWorld.DamageOutcome strike(CombatBrain defender, TargetRef attacker, WorldPosition from, CombatTarget target, double amount, double knockback,
+                                             CombatWorld.DamageKind kind, CombatWorld.DamageCause cause) {
         if (defender.settings().health().defense().invincible()) return new CombatWorld.DamageOutcome(CombatWorld.DamageStatus.PROTECTED, 0, false);
         double mitigated = defender.mitigate(attacker, from, amount, resolve(attacker), kind);
         if (mitigated <= 0) return new CombatWorld.DamageOutcome(CombatWorld.DamageStatus.NO_CHANGE, 0, false);
-        CombatWorld.DamageOutcome outcome = world.damageVirtual(defender.npc(), attacker, mitigated);
+        CombatWorld.DamageOutcome outcome = damageNpc(defender.npc(), attacker, cause, mitigated);
         if (outcome.status() != CombatWorld.DamageStatus.APPLIED) return outcome;
         count(defender.npc(), CombatStatistics.Counter.DAMAGE_TAKEN, outcome.applied());
         afterVirtualHit(defender, attacker, from, target, knockback, outcome.killed());
         return outcome;
+    }
+    /** Every hit on an NPC this engine holds: a hit its platform's listeners refuse leaves health, knockback and drops alone. */
+    private CombatWorld.DamageOutcome damageNpc(UUID npc, TargetRef attacker, CombatWorld.DamageCause cause, double amount) {
+        double dealt = world.damaging(npc, attacker, cause, amount);
+        if (!(dealt > 0)) return new CombatWorld.DamageOutcome(CombatWorld.DamageStatus.CANCELLED, 0, false);
+        return world.damageVirtual(npc, attacker, dealt);
     }
 
     /** Whether this NPC may hit the target from where it stands: an invulnerable one never, anything else as protection says. */
@@ -870,7 +880,7 @@ public final class CombatEngine implements CombatOperations, AutoCloseable {
         if (!effect.id().equals("minecraft:instant_damage")) return false;
         double mitigated = defender.mitigate(attacker, from, (int) (intensity * (6 << effect.amplifier()) + .5), resolve(attacker), CombatWorld.DamageKind.PROJECTILE);
         if (mitigated <= 0) return false;
-        CombatWorld.DamageOutcome outcome = world.damageVirtual(defender.npc(), attacker, mitigated);
+        CombatWorld.DamageOutcome outcome = damageNpc(defender.npc(), attacker, CombatWorld.DamageCause.EFFECT, mitigated);
         if (outcome.status() == CombatWorld.DamageStatus.APPLIED) afterVirtualHit(defender, attacker, from, target, 0, outcome.killed());
         return outcome.status() == CombatWorld.DamageStatus.APPLIED;
     }
@@ -1001,7 +1011,7 @@ public final class CombatEngine implements CombatOperations, AutoCloseable {
                 return none;
             }
             if (!effect.id().equals("minecraft:instant_damage")) return none;
-            return strike(brain, shot.shooter(), shot.from(), target, 6 << effect.amplifier(), 0, CombatWorld.DamageKind.PROJECTILE);
+            return strike(brain, shot.shooter(), shot.from(), target, 6 << effect.amplifier(), 0, CombatWorld.DamageKind.PROJECTILE, CombatWorld.DamageCause.EFFECT);
         }
         if (shot.damage() <= 0) {
             if (!brain.settings().health().defense().accepts(shot.shooter().kind(), CombatWorld.DamageKind.PROJECTILE)) return none;
@@ -1024,7 +1034,7 @@ public final class CombatEngine implements CombatOperations, AutoCloseable {
         Optional<VirtualNpcState.Snapshot> snapshot = world.npc(brain.npc());
         double mitigated = snapshot.isPresent() && snapshot.get().active() ? brain.mitigateEnvironment(source, amount, armored) : 0;
         if (mitigated <= 0) return new CombatWorld.DamageOutcome(CombatWorld.DamageStatus.NO_CHANGE, 0, false);
-        CombatWorld.DamageOutcome outcome = world.damageVirtual(brain.npc(), null, mitigated);
+        CombatWorld.DamageOutcome outcome = damageNpc(brain.npc(), null, CombatWorld.DamageCause.of(source), mitigated);
         if (outcome.status() != CombatWorld.DamageStatus.APPLIED) return outcome;
         count(brain.npc(), CombatStatistics.Counter.DAMAGE_TAKEN, outcome.applied());
         if (outcome.killed()) brain.die(snapshot.get().position(), null);

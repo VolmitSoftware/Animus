@@ -102,6 +102,8 @@ public interface NpcRuntime<P, I> extends AutoCloseable {
     }
     /** Connect during startup: told the UUID of each NPC that became active, on that NPC's owner. A later call replaces it. */
     default void observeSpawns(Consumer<UUID> observer) {}
+    /** Connect during startup: told the UUID of each NPC that stopped being active, on that NPC's owner. A later call replaces it. */
+    default void observeDespawns(Consumer<UUID> observer) {}
     Optional<String> selection(UUID viewer);
     void select(UUID viewer, String id);
     /**

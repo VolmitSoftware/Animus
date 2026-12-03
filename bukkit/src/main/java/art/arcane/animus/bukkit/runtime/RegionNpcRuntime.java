@@ -274,8 +274,9 @@ public final class RegionNpcRuntime implements NpcRuntime<Player, ItemStack>, Li
     }
     @Override public void interactions(InteractionListener<Player> listener) { interactions = listener; }
     @Override public void observeInteractions(InteractionObserver observer) { this.observer = observer; }
-    private volatile java.util.function.Consumer<UUID> spawns = (UUID npc) -> {};
+    private volatile java.util.function.Consumer<UUID> spawns = (UUID npc) -> {}, despawns = (UUID npc) -> {};
     @Override public void observeSpawns(java.util.function.Consumer<UUID> observer) { spawns = Objects.requireNonNull(observer); }
+    @Override public void observeDespawns(java.util.function.Consumer<UUID> observer) { despawns = Objects.requireNonNull(observer); }
     /** On the player's region, which must also own the NPC, as a click on a seat is. */
     @Override public java.util.concurrent.CompletionStage<Optional<String>> seat(UUID player, UUID npc) {
         java.util.concurrent.CompletableFuture<Optional<String>> result = new java.util.concurrent.CompletableFuture<>();
@@ -747,6 +748,7 @@ public final class RegionNpcRuntime implements NpcRuntime<Player, ItemStack>, Li
         TriggerDispatcher dispatcher = triggers;
         if (dispatcher != null) dispatcher.deactivated(actor.uuid);
         NpcEvents.despawned(plugin.getServer(), actor.uuid, actor.id);
+        despawns.accept(actor.uuid);
     }
     private static void join(Map<ChunkPosition, Set<RegionActor>> map, ChunkPosition chunk, RegionActor actor) {
         map.compute(chunk, (key, set) -> { Set<RegionActor> bucket = set == null ? ConcurrentHashMap.newKeySet() : set; bucket.add(actor); return bucket; });

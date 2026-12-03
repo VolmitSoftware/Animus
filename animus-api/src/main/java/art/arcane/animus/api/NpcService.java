@@ -24,7 +24,8 @@ import java.util.function.UnaryOperator;
  * input, {@code NOT_FOUND} for an NPC, player, entity or behavior that does not exist, {@code CONFLICT} for an id or
  * revision clash, {@code UNAVAILABLE} when the server cannot do it now (the NPC is not active, the feature is off or this
  * platform lacks it), {@code BUSY} when Animus's queues are full, {@code CANCELLED} for work stopped before it finished,
- * and {@code FAILED} for a fault. A null argument is a programming error and throws {@link NullPointerException}.
+ * and {@code FAILED} for a fault. This service never answers {@code TIMED_OUT}; that status belongs to a module action or
+ * condition that ran past its deadline. A null argument is a programming error and throws {@link NullPointerException}.
  *
  * <h2>Runtime changes</h2>
  * The runtime methods ({@link #teleport} through {@link #show}) change only the live NPC: a restart, a reload or an edit of

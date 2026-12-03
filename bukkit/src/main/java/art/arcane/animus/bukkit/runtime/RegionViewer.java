@@ -555,7 +555,9 @@ final class RegionViewer {
         // it is shown to this player. An attack still lands on the NPC that was hit: the event, which deals combat damage, names it.
         UUID target = redirect(actor);
         VirtualNpcInteractionEvent.Action action = input.action() == NativePacketAdapter.Action.ATTACK ? VirtualNpcInteractionEvent.Action.ATTACK : VirtualNpcInteractionEvent.Action.INTERACT;
-        VirtualNpcInteractionEvent event = new VirtualNpcInteractionEvent(player, action == VirtualNpcInteractionEvent.Action.ATTACK ? actor.uuid : target, action, validated.distance(), false);
+        RegionActor named = action == VirtualNpcInteractionEvent.Action.ATTACK ? actor : host.byUuid.get(target);
+        VirtualNpcInteractionEvent event = new VirtualNpcInteractionEvent(player, action == VirtualNpcInteractionEvent.Action.ATTACK ? actor.uuid : target,
+                named == null ? "" : named.id, action, validated.distance(), false);
         host.plugin.getServer().getPluginManager().callEvent(event);
         // Listeners run on this region and may teleport, clear or hand the NPC elsewhere: authority is read again. A combat
         // listener's hurt and knockback leave it the same click, so only a move to another world voids it.

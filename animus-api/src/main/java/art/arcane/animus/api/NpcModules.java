@@ -2,12 +2,14 @@ package art.arcane.animus.api;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
  * Modules a plugin or Java module adds to NPC definitions, the way Citizens plugins added traits. A module owns one key
  * in a definition's {@code modules} object, such as {@code "shop:prices"}, holds its data there as a JSON object, and
- * gets hooks for the NPCs that carry that key: when one becomes active, when a player clicks it, and on a tick interval.
+ * gets hooks for the NPCs that carry that key: when one becomes active or stops being active, when a player clicks it, on a
+ * tick interval, and when its data changes or goes away.
  * <p>
  * The data is saved with the NPC like any other module, kept unchanged while the registering plugin is missing, and
  * written with {@link NpcService#edit} or {@link NpcService#updateModule}. Changing only a plugin module's data leaves
@@ -32,6 +34,7 @@ public final class NpcModules {
      * @param tickInterval ticks between tick hooks, 1 to {@link #MAXIMUM_TICK_INTERVAL}, or 0 for no tick hook
      */
     public record Descriptor(Capabilities.Key key, String description, int tickInterval) {
+        /** Refuses a null part. */
         public Descriptor { Objects.requireNonNull(key, "key"); Objects.requireNonNull(description, "description"); }
     }
 
@@ -44,13 +47,14 @@ public final class NpcModules {
      * @param data the module's data as a JSON object, read when the hook was called
      */
     public record Context(NpcHandle npc, String id, boolean temporary, String data) {
+        /** Refuses a null part. */
         public Context { Objects.requireNonNull(npc, "npc"); Objects.requireNonNull(id, "id"); Objects.requireNonNull(data, "data"); }
     }
 
     /**
      * What a plugin implements. Every hook is optional. Hooks run synchronously on a server thread, so they must be quick
      * and must not wait on a {@link NpcService} result; start the work and return. A hook that throws is reported in the
-     * console once a minute and does not stop the others.
+     * console once a minute and does not stop the others or the server tick. A {@link Context} is never null.
      */
     public interface Module {
         /**
@@ -88,6 +92,41 @@ public final class NpcModules {
          * @throws Exception reported, never rethrown
          */
         default void ticked(Context npc) throws Exception {}
+
+        /**
+         * The NPC stopped being active: it was despawned, deleted or replaced by a definition with another UUID, or Animus
+         * stopped. Runs on the NPC's thread, where the {@code despawn} behavior trigger fires.
+         *
+         * @param npc the NPC, with the data it carried while active
+         * @throws Exception reported, never rethrown
+         * @since 1.4
+         */
+        default void despawned(Context npc) throws Exception {}
+
+        /**
+         * This module's data on a saved or temporary NPC changed: an edit, a command, the web editor or
+         * {@link NpcService#updateModule} replaced it, or gave it to an NPC that had none, a new NPC included. Runs on the main
+         * thread, or the global region thread on Folia, in the server tick after the change was saved, whether or not the NPC
+         * is active; {@link NpcService#run} reaches the NPC's own thread. Startup and a reload that leaves the data as it was
+         * call nothing.
+         *
+         * @param npc the NPC, with its new data
+         * @param previous the data before, or empty when the NPC did not carry this module
+         * @throws Exception reported, never rethrown
+         * @since 1.4
+         */
+        default void changed(Context npc, Optional<String> previous) throws Exception {}
+
+        /**
+         * The NPC no longer carries this module: its data was removed, or the NPC was deleted or, being temporary, removed.
+         * Runs where {@link #changed} runs. On Folia it is not ordered against {@link #despawned}, which runs on the NPC's
+         * region.
+         *
+         * @param npc the NPC, with the data it carried last
+         * @throws Exception reported, never rethrown
+         * @since 1.4
+         */
+        default void removed(Context npc) throws Exception {}
     }
 
     /** Registers modules for the plugin or Java module that owns the service. */

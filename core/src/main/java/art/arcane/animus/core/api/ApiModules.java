@@ -123,6 +123,37 @@ final class ApiModules implements NpcRepository.ModuleRules {
         }
     }
 
+    /** On the NPC's thread, once it stopped being active; {@code definition} is the one it showed last. */
+    void despawned(NpcDefinition definition, boolean temporary) {
+        for (Registered registered : byKey.values()) {
+            Optional<JsonObject> data = definition.module(registered.descriptor().key().toString());
+            if (data.isEmpty()) continue;
+            NpcModules.Context context = context(definition, data.get(), temporary);
+            hook(registered, "despawn", () -> registered.module().despawned(context));
+        }
+    }
+
+    /**
+     * On the global owner, for one definition the tick found created, removed or replaced; {@code before} or {@code after}
+     * is empty for a created or a removed one. Modules whose data appeared or changed hear changed, and modules whose data
+     * went away, with or without its NPC, hear removed.
+     */
+    void changed(Optional<NpcDefinition> before, Optional<NpcDefinition> after, boolean temporaryBefore, boolean temporaryAfter) {
+        for (Registered registered : byKey.values()) {
+            String key = registered.descriptor().key().toString();
+            Optional<JsonObject> old = before.flatMap((NpcDefinition definition) -> definition.module(key));
+            Optional<JsonObject> next = after.flatMap((NpcDefinition definition) -> definition.module(key));
+            if (next.isPresent() && !next.equals(old)) {
+                NpcModules.Context context = context(after.orElseThrow(), next.get(), temporaryAfter);
+                Optional<String> previous = old.map(JsonObject::toString);
+                hook(registered, "change", () -> registered.module().changed(context, previous));
+            } else if (next.isEmpty() && old.isPresent()) {
+                NpcModules.Context context = context(before.orElseThrow(), old.get(), temporaryBefore);
+                hook(registered, "remove", () -> registered.module().removed(context));
+            }
+        }
+    }
+
     /**
      * Once per server tick: for each ticking module whose interval is due, hands one tick of every active NPC carrying it
      * to {@code onOwner}, which runs it on that NPC's thread and answers false when it could not.
@@ -156,8 +187,10 @@ final class ApiModules implements NpcRepository.ModuleRules {
         return next;
     }
 
-    private NpcModules.Context context(NpcDefinition definition, JsonElement data) {
-        return new NpcModules.Context(new NpcHandle(definition.uuid()), definition.id(), temporary.test(definition.id()), data.toString());
+    private NpcModules.Context context(NpcDefinition definition, JsonElement data) { return context(definition, data, temporary.test(definition.id())); }
+
+    private static NpcModules.Context context(NpcDefinition definition, JsonElement data, boolean temporary) {
+        return new NpcModules.Context(new NpcHandle(definition.uuid()), definition.id(), temporary, data.toString());
     }
 
     @FunctionalInterface private interface Hook { void run() throws Exception; }

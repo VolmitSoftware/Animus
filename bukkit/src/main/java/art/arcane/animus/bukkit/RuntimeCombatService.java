@@ -11,6 +11,7 @@ import art.arcane.animus.core.runtime.PersistedNpcService;
 import art.arcane.animus.bukkit.combat.BukkitCombatBridge;
 import art.arcane.animus.bukkit.combat.CombatHits;
 import art.arcane.animus.bukkit.combat.BukkitCombatWorld;
+import art.arcane.animus.bukkit.combat.NpcDamageEvents;
 import art.arcane.animus.bukkit.combat.BukkitShots;
 import art.arcane.animus.bukkit.combat.CombatLimits;
 import art.arcane.animus.bukkit.combat.MobProfile;
@@ -20,6 +21,7 @@ import art.arcane.animus.bukkit.combat.NpcDecoys;
 import art.arcane.animus.bukkit.combat.ProjectileStrikes;
 import art.arcane.animus.core.combat.CombatEngine;
 import art.arcane.animus.core.combat.CombatWorld;
+import art.arcane.animus.core.runtime.NpcRuntime;
 import art.arcane.animus.core.combat.VanillaMelee;
 import art.arcane.animus.bukkit.protection.RegionCombatProtection;
 import art.arcane.animus.bukkit.protection.RegionFlags;
@@ -388,7 +390,7 @@ final class RuntimeCombatService implements Listener, AutoCloseable {
         if (npc.isEmpty() || !module.running() || !(event instanceof EntityDamageByEntityEvent byEntity) || !(byEntity.getDamager() instanceof Mob mob)) return;
         if (event.getCause() != org.bukkit.event.entity.EntityDamageEvent.DamageCause.ENTITY_ATTACK
                 && event.getCause() != org.bukkit.event.entity.EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK) return;
-        art.arcane.animus.bukkit.event.VirtualNpcDamagedByMobEvent api = new art.arcane.animus.bukkit.event.VirtualNpcDamagedByMobEvent(npc.get(), mob, event.getDamage());
+        art.arcane.animus.bukkit.event.VirtualNpcDamagedByMobEvent api = new art.arcane.animus.bukkit.event.VirtualNpcDamagedByMobEvent(npc.get(), npcKey(npc.get()), mob, event.getDamage());
         plugin.getServer().getPluginManager().callEvent(api);
         if (api.isCancelled()) return;
         AttributeInstance knockback = mob.getAttribute(Attribute.ATTACK_KNOCKBACK);
@@ -501,10 +503,16 @@ final class RuntimeCombatService implements Listener, AutoCloseable {
             if (!module.running()) return amount;
             return module.engine().mitigateExternal(npc, mob, position(attacker.getLocation()), amount);
         }
+        @Override public String key(UUID npc) { return npcKey(npc); }
+        @Override public double damaging(UUID npc, LivingEntity attacker, double amount) {
+            return NpcDamageEvents.damaging(plugin.getServer().getPluginManager(), npc, npcKey(npc), new TargetRef(TargetKind.MOB, attacker.getUniqueId()),
+                    CombatWorld.DamageCause.MELEE, amount);
+        }
         @Override public void damaged(UUID npc, LivingEntity attacker, VirtualNpcState.Snapshot after) {
             if (module.running()) module.engine().externalHit(npc, new TargetRef(TargetKind.MOB, attacker.getUniqueId()), after);
         }
     }
+    private String npcKey(UUID npc) { return living == null ? "" : living.combatant(npc).map((NpcRuntime.ActiveNpc active) -> active.id()).orElse(""); }
     private static WorldPosition position(Location location) {
         return new WorldPosition(location.getWorld().getUID().toString(), new Vec3(location.getX(), location.getY(), location.getZ()));
     }

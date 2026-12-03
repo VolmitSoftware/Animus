@@ -226,6 +226,7 @@ public final class AnimusModRuntime {
                 if (!preview) service.clicked(npc, viewer, attack);
             });
             next.living.observeSpawns(service::spawned);
+            next.living.observeDespawns(service::despawned);
             next.living.animationEvents(new art.arcane.animus.core.rig.AnimationEventRunner((art.arcane.animus.api.Capabilities.Key key, art.arcane.animus.api.NpcHandle npc, String arguments) ->
                     modules.action(key, npc, Optional.empty(), arguments), LOGGER::info));
             next.behaviors = new BehaviorCommands(data, next.runtime, next.extensions, (String message) -> {

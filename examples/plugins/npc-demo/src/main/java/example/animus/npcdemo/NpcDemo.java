@@ -13,7 +13,10 @@ import art.arcane.animus.api.NpcSpec;
 import art.arcane.animus.api.Outcome;
 import art.arcane.animus.bukkit.api.AnimusNpcs;
 import art.arcane.animus.bukkit.api.BukkitNpcs;
+import art.arcane.animus.bukkit.api.NpcInfo;
+import art.arcane.animus.bukkit.event.VirtualNpcDamagedEvent;
 import art.arcane.animus.bukkit.event.VirtualNpcInteractionEvent;
+import art.arcane.animus.bukkit.event.VirtualNpcRemoveEvent;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -39,7 +42,9 @@ import org.bukkit.util.Vector;
  *   <li>{@code /npcdemo tp <walker|bench> <x> <y> <z>} teleports one of them, anywhere in its world</li>
  *   <li>{@code /npcdemo shout} has the walker call out to every player within 128 blocks</li>
  *   <li>{@code /npcdemo count} reads the click count back; {@code /npcdemo remove} removes both NPCs</li>
+ *   <li>players cannot hurt either NPC, and the console notes when the walker despawns or loses its click count</li>
  * </ul>
+ * The bench is saved, so it is found again by its id when the server restarts, and forgotten when anyone deletes it.
  * Messages go out with {@code Player.sendMessage}, which Paper and Folia accept from any thread, so result callbacks
  * on Animus's worker threads never touch the world.
  */
@@ -52,6 +57,7 @@ public final class NpcDemo extends JavaPlugin implements Listener {
         AnimusNpcs animus = getServer().getServicesManager().load(AnimusNpcs.class);
         if (animus == null) { getLogger().severe("Animus is not running"); getServer().getPluginManager().disablePlugin(this); return; }
         npcs = animus.service(this);
+        bench = animus.byKey(BENCH).map((NpcInfo saved) -> new NpcHandle(saved.uuid())).orElse(null);
         Outcome<Capabilities.Key> registered = npcs.modules().register(new NpcModules.Descriptor(new Capabilities.Key("npcdemo", "clicks"), "Counts right clicks", 0), new ClickCounter());
         getLogger().info("Module " + CLICKS + ": " + registered.status());
         getServer().getPluginManager().registerEvents(this, this);
@@ -65,6 +71,8 @@ public final class NpcDemo extends JavaPlugin implements Listener {
             return whole ? List.of() : List.of(new Diagnostic(Diagnostic.Severity.ERROR, "count", "$.count", "expected a whole number of clicks"));
         }
         @Override public void spawned(NpcModules.Context npc) { getLogger().info(npc.id() + " is active with " + npc.data()); }
+        @Override public void despawned(NpcModules.Context npc) { getLogger().info(npc.id() + " despawned with " + npc.data()); }
+        @Override public void removed(NpcModules.Context npc) { getLogger().info(npc.id() + " no longer counts clicks; it had " + npc.data()); }
         @Override public void clicked(NpcModules.Context npc, UUID player, boolean attack) {
             if (attack) return;
             npcs.updateModule(npc.npc(), CLICKS, (Optional<String> data) -> Optional.of("{\"count\":" + (count(data) + 1) + "}"))
@@ -84,6 +92,16 @@ public final class NpcDemo extends JavaPlugin implements Listener {
         }
         npcs.speak(clicked, "Hello " + player.getName() + ", thanks for the click", Audience.player(player.getUniqueId()), NpcService.Speech.BOTH)
                 .thenAccept((Outcome<Integer> said) -> getLogger().info("Answered a right click: " + said.status()));
+    }
+
+    /** Players cannot hurt the demo NPCs; anything else may. */
+    @EventHandler public void damaged(VirtualNpcDamagedEvent event) {
+        NpcHandle hurt = new NpcHandle(event.getNpcId());
+        if ((hurt.equals(walker) || hurt.equals(bench)) && event.getAttackerType().filter("player"::equals).isPresent()) event.setCancelled(true);
+    }
+
+    @EventHandler public void removed(VirtualNpcRemoveEvent event) {
+        if (new NpcHandle(event.getNpcId()).equals(bench)) bench = null;
     }
 
     @Override public boolean onCommand(CommandSender sender, Command command, String label, String[] arguments) {
@@ -133,6 +151,7 @@ public final class NpcDemo extends JavaPlugin implements Listener {
 
     /** A persistent NPC saved beside the player. */
     private void bench(Player player) {
+        if (bench != null) { player.sendMessage(BENCH + " is already saved; /npcdemo sit seats you on it"); return; }
         Location at = player.getLocation().clone().add(player.getLocation().getDirection().setY(0).normalize().multiply(2));
         at.setYaw(player.getLocation().getYaw() + 180);
         NpcSpec spec = NpcSpec.builder().id(BENCH).group("npcdemo").name("&eBench").location(BukkitNpcs.location(at)).build();

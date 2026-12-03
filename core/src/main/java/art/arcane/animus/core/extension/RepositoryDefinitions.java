@@ -98,6 +98,19 @@ public final class RepositoryDefinitions implements DefinitionGateway,AutoClosea
             return Outcome.ok(new Page(npcs,page,pages,matching.size()));
         });
     }
+    public CompletionStage<Outcome<List<Summary>>> byName(String name){return byName(name,()->true);}
+    private CompletionStage<Outcome<List<Summary>>> byName(String name,BooleanSupplier gate){
+        if(name==null || name.isBlank())return CompletableFuture.completedFuture(Outcome.rejected(Outcome.Status.INVALID,"npc-name-invalid","A name lookup needs a name"));
+        String wanted=plainName(name);
+        return io.submit(()->{if(closed || !gate.getAsBoolean())return unavailable();
+            List<Summary> npcs=repository.snapshot().values().stream().filter(definition->plainName(definition.name()).equals(wanted))
+                    .sorted(Comparator.comparing(NpcDefinition::id)).limit(PAGE_SIZE)
+                    .map(definition->new Summary(new NpcHandle(definition.uuid()),definition.id(),definition.group(),definition.spawned())).toList();
+            return Outcome.ok(npcs);
+        });
+    }
+    /** A display name as name lookups compare it: without colour codes, in lower case. */
+    private static String plainName(String name){return art.arcane.animus.core.text.RichText.plain(name).toLowerCase(Locale.ROOT);}
     @Override public DefinitionService scoped(BooleanSupplier available){
         Objects.requireNonNull(available);
         return new DefinitionService(){
@@ -106,6 +119,7 @@ public final class RepositoryDefinitions implements DefinitionGateway,AutoClosea
             public CompletionStage<Outcome<DefinitionSnapshot>> apply(DefinitionEdit edit){return RepositoryDefinitions.this.apply(edit,available);}
             public CompletionStage<Outcome<NpcHandle>> resolve(String id){return RepositoryDefinitions.this.resolve(id,available);}
             public CompletionStage<Outcome<Page>> list(Optional<String> group,int page){return RepositoryDefinitions.this.list(group,page,available);}
+            public CompletionStage<Outcome<List<Summary>>> byName(String name){return RepositoryDefinitions.this.byName(name,available);}
         };
     }
     private static <T> Outcome<T> unavailable(){return Outcome.rejected(Outcome.Status.UNAVAILABLE,"definition-access-unavailable","Definition service or module scope is unavailable");}

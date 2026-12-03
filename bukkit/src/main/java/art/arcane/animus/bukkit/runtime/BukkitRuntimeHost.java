@@ -211,7 +211,8 @@ public final class BukkitRuntimeHost implements RuntimeHost<Player, ItemStack>, 
     @Override public Optional<ItemStack> emptyItem() { return Optional.of(new ItemStack(org.bukkit.Material.AIR)); }
 
     @Override public boolean interactionAllowed(Player player, UUID npc, Interaction action, double distance) {
-        VirtualNpcInteractionEvent event = new VirtualNpcInteractionEvent(player, npc,
+        String key = service.combatant(npc).map((art.arcane.animus.core.runtime.NpcRuntime.ActiveNpc active) -> active.id()).orElse("");
+        VirtualNpcInteractionEvent event = new VirtualNpcInteractionEvent(player, npc, key,
                 action == Interaction.ATTACK ? VirtualNpcInteractionEvent.Action.ATTACK : VirtualNpcInteractionEvent.Action.INTERACT, distance, false);
         plugin.getServer().getPluginManager().callEvent(event);
         return !event.isCancelled();

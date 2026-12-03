@@ -311,6 +311,10 @@ final class ActorCombat implements CombatWorld, AutoCloseable {
         World world = combat.world(self.position().world());
         return world == null ? Contact.NONE : BukkitShots.contact(world, self.bounds(), (int x, int z) -> combat.owns(world, x, z, x, z));
     }
+    @Override public double damaging(UUID npc, TargetRef attacker, DamageCause cause, double amount) {
+        if (!npc.equals(actor.uuid)) return amount;
+        return art.arcane.animus.bukkit.combat.NpcDamageEvents.damaging(combat.plugin().getServer().getPluginManager(), npc, actor.id, attacker, cause, amount);
+    }
     @Override public DamageOutcome damageVirtual(UUID npc, TargetRef attacker, double amount) {
         if (!npc.equals(actor.uuid) || !actor.state.snapshot().active()) return new DamageOutcome(DamageStatus.INVALID, 0, false);
         VirtualNpcState.Snapshot before = actor.state.snapshot();
@@ -399,14 +403,14 @@ final class ActorCombat implements CombatWorld, AutoCloseable {
         VirtualNpcState.Snapshot self = actor.state.snapshot();
         if (!(entity instanceof LivingEntity victim) || !attacker.equals(actor.uuid)) return new DamageOutcome(DamageStatus.INVALID, 0, false);
         if (combat.owns(victim))
-            return BukkitCombatWorld.damage(combat.plugin(), attacker, actor.displayName(), self, victim, amount, kind, knockback, victimDrops, combat.suppressedDrops, () -> actor.state.snapshot().active());
+            return BukkitCombatWorld.damage(combat.plugin(), attacker, actor.id, actor.displayName(), self, victim, amount, kind, knockback, victimDrops, combat.suppressedDrops, () -> actor.state.snapshot().active());
         double range = (kind == DamageKind.MELEE ? reach : combat.budgets.maximumScanRange()) + HIT_SLACK;
         boolean handed = combat.onEntity(victim, () -> {
             Location at = victim.getLocation();
             if (!victim.isValid() || victim.isDead() || !at.getWorld().getUID().toString().equals(self.position().world())
                     || RegionViewer.position(at).point().distance(self.position().point()) > range) return;
             if (!combat.allowsNpcHit(self, victim)) return;
-            DamageOutcome outcome = BukkitCombatWorld.damage(combat.plugin(), attacker, actor.displayName(), self, victim, amount, kind, knockback, victimDrops, combat.suppressedDrops, () -> true);
+            DamageOutcome outcome = BukkitCombatWorld.damage(combat.plugin(), attacker, actor.id, actor.displayName(), self, victim, amount, kind, knockback, victimDrops, combat.suppressedDrops, () -> true);
             if (outcome.status() == DamageStatus.APPLIED) combat.fought(null, new TargetRef(TargetKind.NPC, attacker), target.ref(), RegionViewer.position(at));
         });
         return new DamageOutcome(handed ? DamageStatus.SCHEDULED : DamageStatus.FAILED, 0, false);

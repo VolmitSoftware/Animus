@@ -32,13 +32,14 @@ class DialogueChoicesTest {
         UUID id = UUID.randomUUID();
         Player online = player(id);
         List<String> order = new ArrayList<>();
-        DialogueChoices choices = new DialogueChoices((UUID player) -> Optional.of(online), (Event event) -> order.add("event " + ((VirtualNpcDialogueChoiceEvent) event).getOption()),
+        DialogueChoices choices = new DialogueChoices((UUID player) -> Optional.of(online), (UUID npc) -> "guide",
+                (Event event) -> order.add("event " + ((VirtualNpcDialogueChoiceEvent) event).getNpcKey() + " " + ((VirtualNpcDialogueChoiceEvent) event).getOption()),
                 (DialogueChoice heard) -> order.add("behavior " + heard.option()));
         choices.publish(choice(id));
-        assertEquals(List.of("event yes", "behavior yes"), order);
+        assertEquals(List.of("event guide yes", "behavior yes"), order);
 
         order.clear();
-        DialogueChoices vetoed = new DialogueChoices((UUID player) -> Optional.of(online), (Event event) -> ((VirtualNpcDialogueChoiceEvent) event).setCancelled(true),
+        DialogueChoices vetoed = new DialogueChoices((UUID player) -> Optional.of(online), (UUID npc) -> "guide", (Event event) -> ((VirtualNpcDialogueChoiceEvent) event).setCancelled(true),
                 (DialogueChoice heard) -> order.add("behavior " + heard.option()));
         vetoed.publish(choice(id));
         assertEquals(List.of(), order, "a cancelled answer never reaches the behavior");
@@ -46,7 +47,7 @@ class DialogueChoicesTest {
 
     @Test void anAnswerFromAPlayerWhoLeftStillReachesTheBehavior() {
         List<String> order = new ArrayList<>();
-        new DialogueChoices((UUID player) -> Optional.empty(), (Event event) -> order.add("event"), (DialogueChoice heard) -> order.add("behavior")).publish(choice(UUID.randomUUID()));
+        new DialogueChoices((UUID player) -> Optional.empty(), (UUID npc) -> "guide", (Event event) -> order.add("event"), (DialogueChoice heard) -> order.add("behavior")).publish(choice(UUID.randomUUID()));
         assertEquals(List.of("behavior"), order);
     }
 }

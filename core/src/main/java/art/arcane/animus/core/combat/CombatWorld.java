@@ -13,6 +13,16 @@ public interface CombatWorld {
     enum Visibility { CLEAR, BLOCKED, UNAVAILABLE }
     enum MoveStatus { ACCEPTED, BUSY, REJECTED }
     enum DamageKind { MELEE, PROJECTILE, EXPLOSION }
+    /** What hurt an NPC, as {@link #damaging} reports it. {@code EFFECT} is a potion's instant damage. */
+    enum DamageCause {
+        MELEE, PROJECTILE, EFFECT, EXPLOSION, FIRE, LAVA, FALL;
+        static DamageCause of(DamageKind kind) {
+            return switch (kind) { case MELEE -> MELEE; case PROJECTILE -> PROJECTILE; case EXPLOSION -> EXPLOSION; };
+        }
+        static DamageCause of(HealthSettings.DamageSource source) {
+            return switch (source) { case FIRE -> FIRE; case LAVA -> LAVA; case FALL -> FALL; case EXPLOSIONS -> EXPLOSION; case PROJECTILES -> PROJECTILE; default -> MELEE; };
+        }
+    }
     /** What the NPC's body touches: lava over water over fire, or nothing that hurts or quenches it. */
     enum Contact { NONE, FIRE, WATER, LAVA }
     /** {@code SCHEDULED}: handed to the target's owner, which applies it later and reports the fight itself. */
@@ -96,6 +106,12 @@ public interface CombatWorld {
     DamageOutcome damageReal(UUID attacker, CombatTarget target, double amount, DamageKind kind, double reach, double knockback, boolean victimDrops);
     /** Applies authoritative virtual damage and publishes it to viewers and behavior triggers. {@code attacker} is null for the environment. */
     DamageOutcome damageVirtual(UUID npc, TargetRef attacker, double amount);
+    /**
+     * On the NPC's owner, after its defense and before {@link #damageVirtual}: the platform's listeners may change the
+     * health a hit takes. Returns the amount to deal, or 0 when a listener refused the hit. {@code attacker} is null for
+     * the environment.
+     */
+    default double damaging(UUID npc, TargetRef attacker, DamageCause cause, double amount) { return amount; }
     /** What the NPC's body touches now, from loaded blocks this thread owns; {@link Contact#NONE} when unknown. */
     default Contact contact(UUID npc) { return Contact.NONE; }
     /** Shows or hides the NPC burning for everyone who sees it. */

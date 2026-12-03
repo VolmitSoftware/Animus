@@ -303,6 +303,7 @@ final class AnimusBukkit {
                     () -> ShopService.economy(runtime.shopSettings(), vault), commandGrants, hints::refresh);
             builtins = new BuiltinCapabilities(behaviorPlatform,
                     runtime.behaviorState(), new DialogueChoices((UUID player) -> Optional.ofNullable(host.getServer().getPlayer(player)),
+                            (UUID npc) -> lookup.byUuid(npc).map(art.arcane.animus.bukkit.api.NpcInfo::key).orElse(""),
                             host.getServer().getPluginManager()::callEvent, dialogueTriggers),
                     runtime.behaviorSettings().actions(), message -> host.getLogger().info(message));
             builtins.quests(questService);
@@ -322,6 +323,7 @@ final class AnimusBukkit {
                 if (service != null && !preview) service.clicked(npc, viewer, attack);
             });
             living.observeSpawns((UUID npc) -> { NpcApi<Player, ItemStack> service = npcApi; if (service != null) service.spawned(npc); });
+            living.observeDespawns((UUID npc) -> { NpcApi<Player, ItemStack> service = npcApi; if (service != null) service.despawned(npc); });
             art.arcane.animus.bukkit.integration.quests.RuntimeQuestNpcHost questNpcs = new art.arcane.animus.bukkit.integration.quests.RuntimeQuestNpcHost(runtime, living, lookup, commands, host.getLogger()::warning);
             host.getServer().getPluginManager().registerEvents(questNpcs, host);
             questPlugins = art.arcane.animus.bukkit.integration.quests.QuestIntegrations.start(host, questNpcs);
@@ -376,6 +378,7 @@ final class AnimusBukkit {
                     new art.arcane.animus.bukkit.runtime.BukkitApiPlatform(host.getServer(), mainThread, mainThread == null ? (RegionNpcRuntime) living : null, regions),
                     () -> behaviors, ownerTicks, heard, (String message) -> host.getLogger().info(message)));
             NpcApi<Player, ItemStack> service = npcApi;
+            service.observeDefinitions(new art.arcane.animus.bukkit.runtime.DefinitionEvents(host.getServer().getPluginManager()));
             runtime.definitionGateway().activation(service::activation);
             extensions.connectNpcs(service);
             lookup.connect(service, service::playerLeft);

@@ -44,6 +44,10 @@ public final class BukkitCombatBridge implements Listener, AutoCloseable {
         };
         /** The damage left after defense, or 0 for none. */
         double mitigate(UUID npc, LivingEntity attacker, double amount);
+        /** The NPC's id, as events name it; empty when unknown. */
+        default String key(UUID npc) { return ""; }
+        /** The damage left after the NPC damage event's listeners, or 0 when one cancelled the hit. */
+        default double damaging(UUID npc, LivingEntity attacker, double amount) { return amount; }
         void damaged(UUID npc, LivingEntity attacker, VirtualNpcState.Snapshot after);
     }
     /** Health values are absent on rejected attempts; appliedDamage includes absorption consumed by Bukkit. */
@@ -128,7 +132,7 @@ public final class BukkitCombatBridge implements Listener, AutoCloseable {
             try {
                 if (!allowed(Action.NPC_ATTACK, before, target)) return rejected(Status.PROTECTED);
                 if (!unchanged(this, before)) return rejected(Status.STALE);
-                VirtualNpcDamageEvent event = new VirtualNpcDamageEvent(npcId, target, profile.damage());
+                VirtualNpcDamageEvent event = new VirtualNpcDamageEvent(npcId, defense.key(npcId), target, profile.damage());
                 plugin.getServer().getPluginManager().callEvent(event);
                 if (event.isCancelled()) return rejected(Status.CANCELLED);
                 if (!unchanged(this, before)) return rejected(Status.STALE);
@@ -232,7 +236,7 @@ public final class BukkitCombatBridge implements Listener, AutoCloseable {
             try {
                 if (!allowed(Action.MOB_ATTACK, before, mob)) { lastStatus = Status.PROTECTED; return; }
                 if (!active() || !unchanged(npc, before) || !nativeLease.owned()) { lastStatus = Status.STALE; return; }
-                VirtualNpcDamagedByMobEvent event = new VirtualNpcDamagedByMobEvent(npc.npcId(), mob, profile.attack().damage());
+                VirtualNpcDamagedByMobEvent event = new VirtualNpcDamagedByMobEvent(npc.npcId(), defense.key(npc.npcId()), mob, profile.attack().damage());
                 plugin.getServer().getPluginManager().callEvent(event);
                 if (event.isCancelled()) { lastStatus = Status.CANCELLED; return; }
                 if (!active() || !unchanged(npc, before) || !nativeLease.owned()) { lastStatus = Status.STALE; return; }
@@ -242,6 +246,8 @@ public final class BukkitCombatBridge implements Listener, AutoCloseable {
                 if (validation != null) { lastStatus = validation; return; }
                 double amount = defense.mitigate(npc.npcId(), mob, event.getDamage());
                 if (!(amount > 0)) { lastStatus = Status.NO_CHANGE; return; }
+                amount = defense.damaging(npc.npcId(), mob, amount);
+                if (!(amount > 0)) { lastStatus = Status.CANCELLED; return; }
                 VirtualNpcState.Snapshot after = npc.state.damage(amount);
                 lastStatus = Status.APPLIED;
                 MobAttackAnimation.show(mob);

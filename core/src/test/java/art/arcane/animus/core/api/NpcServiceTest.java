@@ -2,6 +2,7 @@ package art.arcane.animus.core.api;
 
 import art.arcane.animus.api.Audience;
 import art.arcane.animus.api.Capabilities;
+import art.arcane.animus.api.DefinitionService;
 import art.arcane.animus.api.DefinitionSnapshot;
 import art.arcane.animus.api.Diagnostic;
 import art.arcane.animus.api.Flag;
@@ -206,6 +207,61 @@ class NpcServiceTest {
         harness.tick(8);
         harness.settle();
         assertEquals(List.of("spawn watched {\"a\":1}", "click watched true true", "tick watched fake-owner", "tick watched fake-owner"), seen);
+    }
+
+    @Test void modulesHearTheirDataChangeGoAwayAndTheNpcDespawn() throws Exception {
+        List<String> seen = new CopyOnWriteArrayList<>();
+        npcs.modules().register(new NpcModules.Descriptor(new Capabilities.Key("demo", "life"), "Lives", 0), new NpcModules.Module() {
+            @Override public void changed(NpcModules.Context npc, Optional<String> previous) { seen.add("change " + npc.id() + " " + npc.data() + " from " + previous.orElse("none")); }
+            @Override public void removed(NpcModules.Context npc) { seen.add("remove " + npc.id() + " " + npc.data() + " " + npc.temporary()); }
+            @Override public void despawned(NpcModules.Context npc) { seen.add("despawn " + npc.id() + " " + npc.data()); }
+            @Override public void spawned(NpcModules.Context npc) { throw new IllegalStateException("a failing hook stops nothing"); }
+        });
+        NpcHandle npc = await(npcs.createTemporary(NpcSpec.builder().id("life").location(HERE).module("demo:life", "{\"a\":1}").build())).value().orElseThrow().npc();
+        NpcHandle plain = temporary("plain");
+        harness.tick(1);
+        harness.api.spawned(npc.uuid());
+        await(npcs.updateModule(npc, "demo:life", (Optional<String> data) -> Optional.of("{\"a\":2}")));
+        await(npcs.edit(npc, NpcSpec.builder().name("Renamed").build()));
+        harness.tick(1);
+        await(npcs.updateModule(plain, "demo:life", (Optional<String> data) -> Optional.of("{\"b\":1}")));
+        harness.tick(1);
+        await(npcs.updateModule(plain, "demo:life", (Optional<String> data) -> Optional.empty()));
+        await(npcs.remove(npc));
+        harness.tick(1);
+        harness.api.despawned(npc.uuid());
+        assertEquals(List.of("change life {\"a\":1} from none", "change life {\"a\":2} from {\"a\":1}", "change plain {\"b\":1} from none",
+                "remove life {\"a\":2} true", "remove plain {\"b\":1} true", "despawn life {\"a\":2}"), seen);
+        assertTrue(harness.logged.stream().anyMatch((String line) -> line.contains("spawn hook of demo:life")), harness.logged.toString());
+    }
+
+    @Test void definitionChangesAreAnnouncedOnceATickAndStartupAnnouncesNothing() throws Exception {
+        List<String> seen = new CopyOnWriteArrayList<>();
+        harness.api.observeDefinitions(new NpcApi.DefinitionObserver() {
+            @Override public void created(NpcDefinition definition) { seen.add("create " + definition.id()); }
+            @Override public void removed(NpcDefinition definition) { seen.add("remove " + definition.id()); }
+            @Override public void changed(NpcDefinition before, NpcDefinition after) { seen.add("change " + after.id() + " " + after.name()); }
+        });
+        harness.tick(1);
+        assertEquals(List.of(), seen);
+        NpcHandle saved = await(npcs.create(NpcSpec.builder().id("guard").location(HERE).build())).value().orElseThrow().npc();
+        harness.tick(1);
+        await(npcs.edit(saved, NpcSpec.builder().name("One").build()));
+        await(npcs.edit(saved, NpcSpec.builder().name("Two").build()));
+        harness.tick(2);
+        await(npcs.remove(saved));
+        harness.tick(1);
+        assertEquals(List.of("create guard", "change guard Two", "remove guard"), seen);
+    }
+
+    @Test void npcsAreFoundByTheirDisplayName() throws Exception {
+        await(npcs.createTemporary(NpcSpec.builder().id("b-guard").name("&6Guard").location(HERE).build()));
+        await(npcs.createTemporary(NpcSpec.builder().id("a-guard").name("guard").location(HERE).build()));
+        temporary("smith");
+        Outcome<List<DefinitionService.Summary>> found = await(npcs.definitions().byName("GUARD"));
+        assertEquals(List.of("a-guard", "b-guard"), found.value().orElseThrow().stream().map(DefinitionService.Summary::id).toList());
+        assertEquals(List.of(), await(npcs.definitions().byName("nobody")).value().orElseThrow());
+        assertEquals(Outcome.Status.INVALID, await(npcs.definitions().byName(" ")).status());
     }
 
     // ---- Runtime and threads ----

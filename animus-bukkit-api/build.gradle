@@ -38,3 +38,8 @@ publishing {
         }
     }
 }
+
+// The binary check animus-api runs. The baseline compiles against this module's own classpath: the Spigot API and animus-api.
+ext.apiBaseline = 'api-1.3.0'
+ext.apiBaselineClasspath = configurations.compileClasspath
+apply from: '../gradle/api-compatibility.gradle'

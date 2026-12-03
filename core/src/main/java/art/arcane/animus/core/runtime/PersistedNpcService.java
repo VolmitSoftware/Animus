@@ -183,7 +183,7 @@ public final class PersistedNpcService<P, I> implements NpcRuntime<P, I>, BuildN
     volatile NpcRig.Events animationEvents;
     volatile InteractionListener<P> interactions;
     volatile InteractionObserver observer;
-    private volatile Consumer<UUID> spawns = (UUID npc) -> {};
+    private volatile Consumer<UUID> spawns = (UUID npc) -> {}, despawns = (UUID npc) -> {};
     private volatile String unavailable;
     final RuntimeFailures failures;
     volatile boolean closed;
@@ -344,6 +344,7 @@ public final class PersistedNpcService<P, I> implements NpcRuntime<P, I>, BuildN
     @Override public void interactions(InteractionListener<P> listener) { interactions = listener; }
     @Override public void observeInteractions(InteractionObserver observer) { this.observer = observer; }
     @Override public void observeSpawns(Consumer<UUID> observer) { spawns = Objects.requireNonNull(observer); }
+    @Override public void observeDespawns(Consumer<UUID> observer) { despawns = Objects.requireNonNull(observer); }
     @Override public java.util.concurrent.CompletionStage<Optional<String>> seat(UUID player, UUID npc) {
         CompletableFuture<Optional<String>> result = new CompletableFuture<>();
         boolean accepted = onMain(() -> {
@@ -1029,6 +1030,7 @@ public final class PersistedNpcService<P, I> implements NpcRuntime<P, I>, BuildN
         if (previous != null && !sameNpc) {
             if (triggers != null) triggers.removed(previous.spec.definition().uuid());
             host.npcDespawned(previous.spec.definition().uuid(), previous.spec.definition().id());
+            despawns.accept(previous.spec.definition().uuid());
         }
         entry.value = new Value(spec, skin, state, geometry.ids, geometry.seat); entry.error = null; activationWarnings.cleared(entry.id);
         byUuid.put(spec.definition().uuid(), entry); index.upsert(state.snapshot());
@@ -1050,6 +1052,7 @@ public final class PersistedNpcService<P, I> implements NpcRuntime<P, I>, BuildN
             removeValue(entry);
             if (triggers != null) triggers.removed(uuid);
             host.npcDespawned(uuid, entry.id);
+            despawns.accept(uuid);
         }
         entries.remove(entry.id);
     }

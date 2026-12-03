@@ -1,0 +1,64 @@
+// Binary compatibility of a published API module with its last published tag. The baseline is compiled from the tag's own
+// sources, so the check needs the tag in the local clone (git fetch --tags). japicmp counts added enum constants, types and
+// default methods as compatible, which is the minor-version rule. Set before applying:
+//   apiBaseline: the git tag to compare with
+//   apiBaselineClasspath: what the baseline sources and the jar's supertypes compile against
+// Abstract methods on interfaces modules implement are pinned by core's ApiContractTest instead.
+String apiBaseline = project.ext.apiBaseline
+FileCollection apiBaselineClasspath = project.ext.apiBaselineClasspath
+String sources = "${projectDir.name}/src/main/java"
+configurations { japicmp { canBeConsumed = false; canBeResolved = true } }
+dependencies { japicmp('com.github.siom79.japicmp:japicmp:0.23.1') }
+Provider<Directory> baselineRoot = layout.buildDirectory.dir("api-baseline/${apiBaseline}")
+TaskProvider<Exec> baselineSources = tasks.register('apiBaselineSources', Exec) {
+    description = "Exports the ${apiBaseline} sources of ${project.name} from git."
+    File archive = baselineRoot.get().file('sources.zip').asFile
+    outputs.file(archive)
+    workingDir(animusRoot)
+    commandLine('git', 'archive', '--format=zip', '-o', archive.absolutePath, apiBaseline, sources)
+    doFirst { archive.parentFile.mkdirs() }
+}
+TaskProvider<Sync> baselineUnpacked = tasks.register('apiBaselineUnpack', Sync) {
+    dependsOn(baselineSources)
+    from({ zipTree(baselineRoot.get().file('sources.zip')) })
+    include('**/*.java')
+    into(baselineRoot.map { Directory root -> root.dir('unpacked') })
+}
+TaskProvider<JavaCompile> baselineClasses = tasks.register('compileApiBaseline', JavaCompile) {
+    source(baselineUnpacked)
+    classpath = apiBaselineClasspath
+    destinationDirectory.set(baselineRoot.map { Directory root -> root.dir('classes') })
+    javaCompiler.set(javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(25) })
+}
+TaskProvider<Jar> baselineJar = tasks.register('apiBaselineJar', Jar) {
+    from(baselineClasses)
+    destinationDirectory.set(baselineRoot)
+    archiveFileName.set("${project.name}-baseline.jar")
+}
+TaskProvider<JavaExec> compatibility = tasks.register('apiCompatibility', JavaExec) {
+    group = 'verification'
+    description = "Fails when ${project.name} breaks binary compatibility with ${apiBaseline}."
+    TaskProvider<Jar> current = tasks.named('jar', Jar)
+    inputs.files(baselineJar, current, apiBaselineClasspath)
+    classpath = configurations.japicmp
+    mainClass.set('japicmp.JApiCmp')
+    argumentProviders.add({
+        List<String> arguments = ['--old', baselineJar.get().archiveFile.get().asFile.absolutePath, '--new', current.get().archiveFile.get().asFile.absolutePath,
+            '--only-incompatible', '--error-on-binary-incompatibility']
+        if (!apiBaselineClasspath.isEmpty()) arguments += ['--old-classpath', apiBaselineClasspath.asPath, '--new-classpath', apiBaselineClasspath.asPath]
+        arguments
+    } as CommandLineArgumentProvider)
+}
+// Builds from a copy without git history (Multiplexor sandboxes, source archives) cannot read the tag, so they skip it.
+Provider<Boolean> baselineAvailable = providers.exec {
+    workingDir(animusRoot)
+    commandLine('git', 'rev-parse', '--verify', '--quiet', "${apiBaseline}^{commit}")
+    ignoreExitValue = true
+}.result.map { ExecResult result -> result.exitValue == 0 }
+tasks.named('check').configure {
+    if (baselineAvailable.get()) {
+        dependsOn(compatibility)
+    } else {
+        logger.lifecycle("Skipping ${project.name}:apiCompatibility: git tag ${apiBaseline} is not available here.")
+    }
+}

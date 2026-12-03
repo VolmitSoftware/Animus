@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -53,6 +54,21 @@ public final class NpcApi<P, I> implements NpcScopes, AutoCloseable {
 
     private record Index(Map<String, NpcDefinition> source, Map<UUID, NpcDefinition> byUuid) {}
 
+    /**
+     * Hears saved and temporary definitions that were created, removed or changed, on the global owner in the tick after
+     * each was published. Startup announces nothing.
+     */
+    public interface DefinitionObserver {
+        DefinitionObserver NONE = new DefinitionObserver() {
+            @Override public void created(NpcDefinition definition) {}
+            @Override public void removed(NpcDefinition definition) {}
+            @Override public void changed(NpcDefinition before, NpcDefinition after) {}
+        };
+        void created(NpcDefinition definition);
+        void removed(NpcDefinition definition);
+        void changed(NpcDefinition before, NpcDefinition after);
+    }
+
     final Parts<P, I> parts;
     final ApiModules modules;
     final ApiHiding hiding = new ApiHiding();
@@ -71,12 +87,21 @@ public final class NpcApi<P, I> implements NpcScopes, AutoCloseable {
     static final int ACTIVE_WAIT_TICKS = 100;
     private volatile boolean closed;
     private long tick;
+    /** What an active NPC showed when it spawned or last changed, for its despawn hooks after a deletion. */
+    private record Shown(NpcDefinition definition, boolean temporary) {}
+    private final Map<UUID, Shown> shown = new ConcurrentHashMap<>();
+    /** The snapshot and temporary ids the last tick announced; global owner only. */
+    private Map<String, NpcDefinition> announced;
+    private Set<String> announcedTemporaries;
+    private volatile DefinitionObserver definitionObserver = DefinitionObserver.NONE;
 
     public NpcApi(Parts<P, I> parts) {
         this.parts = Objects.requireNonNull(parts);
         NpcRepository repository = parts.runtime().npcs();
         modules = new ApiModules((String id) -> repository.temporary(id).isPresent(), parts.log());
         repository.moduleRules(modules);
+        announced = repository.snapshot();
+        announcedTemporaries = Set.copyOf(repository.temporaries().keySet());
         parts.living().previews().alsoHide(hiding);
         follows = new ApiFollows<>(this);
         control = new ApiControl<>(this);
@@ -118,9 +143,23 @@ public final class NpcApi<P, I> implements NpcScopes, AutoCloseable {
 
     /** On the NPC's thread: an NPC became active. */
     public void spawned(UUID npc) {
-        definition(npc).ifPresent(modules::spawned);
+        definition(npc).ifPresent((NpcDefinition definition) -> {
+            shown.put(npc, new Shown(definition, parts.runtime().npcs().temporary(definition.id()).isPresent()));
+            modules.spawned(definition);
+        });
         arrived(npc);
     }
+
+    /** On the NPC's thread: an NPC stopped being active. A deleted NPC's modules hear the data it showed last. */
+    public void despawned(UUID npc) {
+        Shown last = shown.remove(npc);
+        Optional<NpcDefinition> current = definition(npc);
+        if (current.isPresent()) modules.despawned(current.get(), parts.runtime().npcs().temporary(current.get().id()).isPresent());
+        else if (last != null) modules.despawned(last.definition(), last.temporary());
+    }
+
+    /** Connect once at startup; a later call replaces the observer. */
+    public void observeDefinitions(DefinitionObserver observer) { definitionObserver = Objects.requireNonNull(observer); }
 
     private void arrived(UUID npc) {
         List<Waiter> waiters = waiting.remove(npc);
@@ -141,6 +180,7 @@ public final class NpcApi<P, I> implements NpcScopes, AutoCloseable {
         follows.close();
         waiting.values().forEach((List<Waiter> waiters) -> waiters.forEach((Waiter waiter) -> waiter.active().complete(false)));
         waiting.clear();
+        shown.clear();
         try { ticking.close(); }
         catch (Exception ignored) { /* The scheduler stops with the server. */ }
         workers.shutdown();
@@ -153,8 +193,41 @@ public final class NpcApi<P, I> implements NpcScopes, AutoCloseable {
         long now = ++tick;
         if (!waiting.isEmpty()) expireWaiters(now);
         follows.tick(now);
+        announce();
         modules.tick(now, parts.runtime().npcs().snapshot(), this::live,
                 (UUID npc, Runnable work) -> parts.living().onOwner(npc, work, (String reason) -> {}));
+    }
+
+    /** Hands what changed since the last tick to the modules, then to the observer. */
+    private void announce() {
+        NpcRepository repository = parts.runtime().npcs();
+        Map<String, NpcDefinition> snapshot = repository.snapshot();
+        if (snapshot == announced) return;
+        DefinitionChanges changes = DefinitionChanges.between(announced, snapshot);
+        Set<String> before = announcedTemporaries, after = Set.copyOf(repository.temporaries().keySet());
+        announced = snapshot;
+        announcedTemporaries = after;
+        if (changes.empty()) return;
+        DefinitionObserver observer = definitionObserver;
+        for (NpcDefinition removed : changes.removed()) {
+            modules.changed(Optional.of(removed), Optional.empty(), before.contains(removed.id()), false);
+            observe(() -> observer.removed(removed));
+        }
+        for (NpcDefinition created : changes.created()) {
+            modules.changed(Optional.empty(), Optional.of(created), false, after.contains(created.id()));
+            observe(() -> observer.created(created));
+        }
+        for (DefinitionChanges.Replaced replaced : changes.replaced()) {
+            boolean temporary = after.contains(replaced.after().id());
+            shown.computeIfPresent(replaced.after().uuid(), (UUID npc, Shown old) -> new Shown(replaced.after(), temporary));
+            modules.changed(Optional.of(replaced.before()), Optional.of(replaced.after()), before.contains(replaced.before().id()), temporary);
+            observe(() -> observer.changed(replaced.before(), replaced.after()));
+        }
+    }
+
+    private void observe(Runnable announcement) {
+        try { announcement.run(); }
+        catch (RuntimeException | LinkageError failure) { parts.log().accept("A definition change listener failed: " + failure); }
     }
 
     private void expireWaiters(long now) {
