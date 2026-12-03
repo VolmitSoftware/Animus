@@ -49,8 +49,8 @@ async function run(browser, width, height, label) {
 
   await page.goto(`${site}/#/pair/${code}`);
   await page.getByRole('button', {name: 'Pair', exact: true}).click();
-  await page.waitForFunction(() => location.hash.startsWith('#/server/'));
-  await page.locator('[data-testid="home-count"]').first().waitFor();
+  await page.waitForFunction(() => location.hash.startsWith('#/workspace/server-'));
+  await page.locator('[data-listed]').first().waitFor();
   await openJob(page, 'NPCs');
   await page.locator(`#npc-list .ui-library-row[data-key="npc:${npc}"]`).click();
   await page.waitForFunction((id) => decodeURIComponent(location.hash).includes(`/npc/${id}`), npc);

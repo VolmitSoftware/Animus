@@ -1,9 +1,10 @@
-// The (i) tip (lib/ui/info_tip.dart) on shadcn's hover card: a resting
-// pointer opens it after a short delay and leaving closes it; keyboard focus
-// opens it; a click pins it until Escape or a second click; it reads its
-// sentences and a Docs link to the wiki; the button is named and described
-// by the tip; the label beside it stays its own text. 1440 and 390 px, both
-// themes, no console errors.
+// The (i) tip (lib/ui/info_tip.dart) on shadcn's hover card: hover and
+// keyboard focus leave it shut; a click, Enter or Space opens it; it closes
+// on Escape (focus back on the button), a second press, a press elsewhere or
+// Tab past its Docs link, which is a tab stop only while the tip is open; it
+// reads its sentences and a Docs link to the wiki; the button is named and
+// described by the tip; the label beside it stays its own text. 1440 and
+// 390 px, both themes, no console errors.
 //
 //   python3 tool/serve_site.py --port <port>
 //   ANIMUS_WEB_URL=http://127.0.0.1:<port> PLAYWRIGHT_MODULE=/path/to/node_modules/playwright node test/info_tip_browser.cjs
@@ -36,25 +37,47 @@ async function run(browser, width, theme) {
 
   if (width > 390) {
     await button.hover();
-    await tip.waitFor({state: 'visible', timeout: 2000});
+    await page.waitForTimeout(500);
+    assert.equal(await tip.isVisible(), false, `${label}: hover leaves the tip shut`);
     await page.mouse.move(2, 2);
-    await tip.waitFor({state: 'hidden', timeout: 2000});
   }
   await button.focus();
+  await page.waitForTimeout(400);
+  assert.equal(await tip.isVisible(), false, `${label}: focus leaves the tip shut`);
+  assert.equal(await tip.getByRole('link', {name: 'Docs'}).count(), 0, `${label}: no Docs link while shut`);
+  assert.equal(await button.getAttribute('aria-expanded'), 'false', `${label}: shut is not expanded`);
+
+  // Space opens it; Tab reaches its Docs link; Tab past it closes the tip.
+  await page.keyboard.press('Space');
   await tip.waitFor({state: 'visible', timeout: 2000});
+  assert.equal(await button.getAttribute('aria-expanded'), 'true', `${label}: open is expanded`);
   const docs = tip.getByRole('link', {name: 'Docs'});
   assert.match(await docs.getAttribute('href'), /^https:\/\/docs\.volmitsoftware\.com\/animus\//, `${label}: Docs links the wiki`);
-  await page.keyboard.press('Escape');
+  await page.keyboard.press('Tab');
+  assert.equal(await page.evaluate(() => document.activeElement?.textContent?.trim()), 'Docs', `${label}: Tab reaches Docs`);
+  await page.keyboard.press('Tab');
   await tip.waitFor({state: 'hidden', timeout: 2000});
 
-  // A click pins it; Escape closes it.
+  // Enter opens it; Escape closes it and leaves focus on the button.
+  await button.focus();
+  await page.keyboard.press('Enter');
+  await tip.waitFor({state: 'visible', timeout: 2000});
+  await page.keyboard.press('Escape');
+  await tip.waitFor({state: 'hidden', timeout: 2000});
+  assert.equal(await page.evaluate(() => document.activeElement?.hasAttribute('data-animus-info')), true, `${label}: Escape keeps focus on the button`);
+
+  // A click opens it and it stays while the pointer moves away; a second
+  // click closes it; a click elsewhere closes it.
   await button.click();
   await tip.waitFor({state: 'visible', timeout: 2000});
   await page.mouse.move(2, 2);
   await page.waitForTimeout(400);
   assert.equal(await tip.isVisible(), true, `${label}: a clicked tip stays open`);
-  await button.focus();
-  await page.keyboard.press('Escape');
+  await button.click();
+  await tip.waitFor({state: 'hidden', timeout: 2000});
+  await button.click();
+  await tip.waitFor({state: 'visible', timeout: 2000});
+  await page.mouse.click(2, 300);
   await tip.waitFor({state: 'hidden', timeout: 2000});
 
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -64,7 +87,7 @@ async function run(browser, width, theme) {
 }
 
 (async () => {
-  const browser = await chromium.launch({headless: true});
+  const browser = await chromium.launch({headless: true, args: ['--mute-audio']});
   try {
     for (const width of [1440, 390]) for (const theme of ['dark', 'light']) await run(browser, width, theme);
     console.log('info_tip_browser: ok');

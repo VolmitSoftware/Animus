@@ -361,7 +361,7 @@ async function run(browser, width, theme, failures) {
   await visit('home');
 
   await page.getByRole('button', {name: 'Open examples'}).click();
-  await page.locator('[data-testid="home-count"]').first().waitFor();
+  await page.locator('[data-listed]').first().waitFor();
   const workspace = /#\/workspace\/([^/?]+)/.exec(page.url())[1];
   await visit('workspace');
   await walk('examples');

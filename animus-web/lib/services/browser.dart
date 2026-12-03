@@ -258,6 +258,14 @@ void focusWhenShown(String id, {web.Element? previous}) {
 /// create, rename, duplicate or delete.
 const String mainHeadingId = 'animus-main-heading';
 
+/// Names the tab; a title that did not change is left alone.
+/// Whether the main pointer is a finger: touch targets grow to 44 px.
+bool coarsePointer() => web.window.matchMedia('(pointer: coarse)').matches;
+
+void showPageTitle(String title) {
+  if (web.document.title != title) web.document.title = title;
+}
+
 /// Moves focus to the main heading of the screen that is about to show.
 void focusMainHeading() => focusWhenShown(mainHeadingId, previous: web.document.getElementById(mainHeadingId));
 

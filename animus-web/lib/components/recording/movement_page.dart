@@ -9,7 +9,6 @@ import 'dart:js_interop';
 
 import 'package:arcane_jaspr/arcane_jaspr.dart';
 import 'package:jaspr/dom.dart' as dom;
-import 'package:jaspr/jaspr.dart' show Component;
 import 'package:web/web.dart' as web;
 
 import '../../config/docs_links.dart';
@@ -24,7 +23,6 @@ import '../../state/workspace_route.dart';
 import '../../ui/action_row.dart';
 import '../../ui/dialog.dart';
 import '../../ui/field.dart';
-import '../../ui/info_tip.dart';
 import '../../ui/library_list.dart';
 import '../../ui/library_query.dart';
 import '../../ui/library_rows.dart';
@@ -79,11 +77,11 @@ class _MovementPageState extends State<MovementPage> {
 
   /// How the routes split between shared route files and NPCs' own
   /// points, when some NPCs carry their own.
-  String _split() {
+  String? _split() {
     final int own = _rows.where((LibraryRow row) => row.tags.contains(ownRoutesFilter.id)).length;
-    if (own == 0) return '';
+    if (own == 0) return null;
     final int shared = _rows.length - own;
-    return ' $shared shared, $own on NPCs.';
+    return '$shared shared, $own on NPCs';
   }
 
   void _start() {
@@ -147,10 +145,12 @@ class _MovementPageState extends State<MovementPage> {
     final WorkspaceSnapshot workspace = component.workspace;
     final String noun = _routes ? 'route' : 'recording';
     final int tab = _routes ? 0 : 1;
+    final String title = _routes ? 'Routes' : 'Recordings';
     return dom.div(classes: 'ui-list-page animus-movement', <Widget>[
       PageHeader(
-        title: 'Routes',
-        crumbs: <Crumb>[Crumb(workspace.name, href: WorkspaceRoute(workspace.id).format()), const Crumb('Routes')],
+        title: title,
+        detail: _routes ? _split() : null,
+        crumbs: <Crumb>[Crumb(workspace.name, href: WorkspaceRoute(workspace.id).format()), Crumb(title)],
         // An empty list's own New is the one primary.
         primary: _rows.isEmpty ? null : RowAction('New $noun', _start, icon: ArcaneIcon.plus(), attributes: const <String, String>{'data-testid': 'list-new'}),
       ),
@@ -161,15 +161,6 @@ class _MovementPageState extends State<MovementPage> {
         selected: tab,
         onSelect: (int index) => navigate(KindListRoute(workspace.id, movementKinds[index]).format()),
       ),
-      dom.p(classes: 'animus-movement-line', styles: _lineStyles, <Widget>[
-        TipLabel(
-          label: Component.text(_routes ? 'Walks point to point.${_split()}' : 'Replays what you did.'),
-          tip: _routes
-              ? 'Points on the ground. The NPC walks from one to the next and finds its own way between them.'
-              : 'Your own movement, replayed exactly: steps, looks, sneaks, arm swings.',
-          docs: _routes ? Docs.routes : Docs.recordings,
-        ),
-      ]),
       LibraryList(
         key: ValueKey<String>('movement:${workspace.id}:${component.kind.wireName}'),
         id: 'movement-list',
@@ -186,9 +177,6 @@ class _MovementPageState extends State<MovementPage> {
       if (_open) _routes ? _newRoute(advanced) : _newRecording(),
     ]);
   }
-
-  /// The line under the tabs: muted, set off from the tabs and the list.
-  static final dom.Styles _lineStyles = const ArcaneStyleData(marginStringCustom: '0.5rem 0 0.75rem', fontSize: FontSize.sm, textColor: TextColor.muted).toStyles();
 
   Widget _nameField({String? hint}) => Field(
         label: 'Name',

@@ -111,7 +111,7 @@ async function paired(browser, viewport, label, dark) {
   await page.goto(`${site}/#/pair/${code}`);
   await page.getByTestId('pair-submit').waitFor();
   await page.getByRole('button', {name: 'Pair', exact: true}).click();
-  await page.waitForFunction(() => location.hash.startsWith('#/server/'));
+  await page.waitForFunction(() => location.hash.startsWith('#/workspace/server-'));
   const server = await page.evaluate(() => location.hash.split('/')[2]);
   await page.evaluate((hash) => { location.hash = hash; }, `#/workspace/server-${server}/npc/${encodeURIComponent('examples/greeter')}`);
   await waitOnline(page);

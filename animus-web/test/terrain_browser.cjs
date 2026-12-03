@@ -98,7 +98,7 @@ async function run(browser, viewport, label) {
   await page.goto(`${site}/#/pair/${code}`);
   await page.getByTestId('pair-submit').waitFor();
   await page.getByRole('button', {name: 'Pair', exact: true}).click();
-  await page.waitForFunction(() => location.hash.startsWith('#/server/'));
+  await page.waitForFunction(() => location.hash.startsWith('#/workspace/server-'));
   const serverId = decodeURIComponent((await page.evaluate(() => location.hash)).split('/')[2]);
   await page.locator('[data-testid="context-state"]', {hasText: 'Online'}).waitFor({timeout: 20000});
   // The workspace lists the whole catalog; a document is read when opened.

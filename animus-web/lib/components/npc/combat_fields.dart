@@ -170,7 +170,7 @@ Widget switchField(ModuleForm form, List<JsonStep> steps, KeyWords words, {requi
 
 /// A switch centred on the row's control height, named [label].
 Widget combatSwitch({required bool value, required String label, required void Function(bool value) onChanged}) =>
-    dom.div(styles: _switchStyles, <Widget>[ArcaneToggleSwitch(value: value, ariaLabel: label, onChanged: onChanged)]);
+    dom.div(styles: _switchStyles, <Widget>[ArcaneToggleSwitch(value: value, ariaLabel: label, onChanged: onChanged, size: ComponentSize.sm)]);
 
 const dom.Styles _switchStyles = dom.Styles(raw: <String, String>{'display': 'flex', 'align-items': 'center', 'min-height': '2.25rem'});
 

@@ -522,13 +522,7 @@ class _DocumentPaneState extends State<DocumentPane> {
         renameValue: nameField == null ? document.id : _nameValue(document, nameField),
         renameLabel: nameField == null ? 'Id' : humanizeKey(nameField),
         onRename: canRename ? _rename : (nameField != null && document.json is Map<String, Object?> ? (String value) => _renameField(document, nameField, value) : null),
-        crumbs: <Crumb>[
-          Crumb(component.workspaceName, href: WorkspaceRoute(component.workspaceId).format()),
-          Crumb(jobOfKind(document.kind).label, href: jobRoute(jobOfKind(document.kind), component.workspaceId).format()),
-          // A job with several kinds (Rigs: rigs, animations, skins) names
-          // the tab too, as Search and the list do.
-          if (kindCrumb(document.kind) case final String tab) Crumb(tab, href: KindListRoute(component.workspaceId, document.kind).format()),
-        ],
+        crumbs: documentCrumbs(component.workspaceId, component.workspaceName, document.kind),
         status: _draftError != null
             ? const StatusBadge('Code not used', tone: BadgeTone.warning)
             : check != DocumentCheck.problems
@@ -999,3 +993,11 @@ class _DocumentPaneState extends State<DocumentPane> {
     );
   }
 }
+
+/// A document page's breadcrumb before its own name: the workspace, the job
+/// and, where [kindCrumb] names one, the tab.
+List<Crumb> documentCrumbs(String workspaceId, String workspaceName, DocumentKind kind) => <Crumb>[
+      Crumb(workspaceName, href: WorkspaceRoute(workspaceId).format()),
+      Crumb(jobOfKind(kind).label, href: jobRoute(jobOfKind(kind), workspaceId).format()),
+      if (kindCrumb(kind) case final String tab) Crumb(tab, href: KindListRoute(workspaceId, kind).format()),
+    ];

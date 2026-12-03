@@ -12,8 +12,10 @@
 /// #/workspace/<id>/<kind>/<docId>?view=code&tab=movement  one document (docId URI-encoded), opened on a tab
 /// #/citizens                                 convert a Citizens save locally
 /// #/pair/<code>                              a pairing link
-/// #/server/<serverId>/<rest>                 a connected server
 /// ```
+///
+/// A paired server's workspace is `#/workspace/server-<serverId>`. Any other
+/// address is a [NotFoundRoute].
 library;
 
 import '../model/document_kind.dart';
@@ -27,7 +29,8 @@ sealed class EditorRoute {
   static EditorRoute parse(String hash) {
     String text = hash.startsWith('#') ? hash.substring(1) : hash;
     if (text.isEmpty || text == '/') return const HomeRoute();
-    if (!text.startsWith('/')) return const HomeRoute();
+    final NotFoundRoute missing = NotFoundRoute('#$text');
+    if (!text.startsWith('/')) return missing;
     String query = '';
     final int question = text.indexOf('?');
     if (question >= 0) {
@@ -65,11 +68,11 @@ sealed class EditorRoute {
         }
         if (parts.length == 4 && parts[2] == 'list') {
           final DocumentKind? kind = DocumentKind.parse(parts[3]);
-          return kind == null ? WorkspaceRoute(decode(parts[1])) : KindListRoute(decode(parts[1]), kind);
+          return kind == null ? missing : KindListRoute(decode(parts[1]), kind);
         }
         if (parts.length == 4) {
           final DocumentKind? kind = DocumentKind.parse(parts[2]);
-          if (kind == null) return WorkspaceRoute(decode(parts[1]));
+          if (kind == null) return missing;
           ViewMode view = ViewMode.visual;
           String? tab;
           for (final String pair in query.split('&')) {
@@ -81,20 +84,31 @@ sealed class EditorRoute {
           }
           return DocumentRoute(decode(parts[1]), kind, decode(parts[3]), view, tab);
         }
-        return const HomeRoute();
+        return missing;
       case 'citizens':
-        return parts.length == 1 ? const CitizensRoute() : const HomeRoute();
+        return parts.length == 1 ? const CitizensRoute() : missing;
       case 'pair':
         if (parts.length == 1) return const PairRoute();
-        return parts.length == 2 ? PairRoute(parts[1]) : const HomeRoute();
-      case 'server':
-        return parts.length >= 2 ? ServerRoute(decode(parts[1]), parts.skip(2).map(decode).toList()) : const HomeRoute();
+        return parts.length == 2 ? PairRoute(parts[1]) : missing;
       default:
-        return const HomeRoute();
+        return missing;
     }
   }
 
   String format();
+
+  /// The workspace the page belongs to; null outside a workspace.
+  String? get workspaceIdOrNull => switch (this) {
+        WorkspaceRoute(:final String workspaceId) => workspaceId,
+        DocumentRoute(:final String workspaceId) => workspaceId,
+        NpcListRoute(:final String workspaceId) => workspaceId,
+        RecordingListRoute(:final String workspaceId) => workspaceId,
+        NewDocumentRoute(:final String workspaceId) => workspaceId,
+        KindListRoute(:final String workspaceId) => workspaceId,
+        SyncRoute(:final String workspaceId) => workspaceId,
+        CitizensRoute(:final String? workspaceId) => workspaceId,
+        HomeRoute() || PairRoute() || NotFoundRoute() => null,
+      };
 }
 
 class HomeRoute extends EditorRoute {
@@ -313,18 +327,18 @@ class PairRoute extends EditorRoute {
   int get hashCode => code.hashCode;
 }
 
-class ServerRoute extends EditorRoute {
-  const ServerRoute(this.serverId, this.rest);
+/// An address no page answers to; [address] is the hash as it was given.
+class NotFoundRoute extends EditorRoute {
+  const NotFoundRoute(this.address);
 
-  final String serverId;
-  final List<String> rest;
-
-  @override
-  String format() => <String>['#/server', Uri.encodeComponent(serverId), ...rest.map(Uri.encodeComponent)].join('/');
+  final String address;
 
   @override
-  bool operator ==(Object other) => other is ServerRoute && other.serverId == serverId && other.rest.join('/') == rest.join('/');
+  String format() => address;
 
   @override
-  int get hashCode => Object.hash(serverId, rest.join('/'));
+  bool operator ==(Object other) => other is NotFoundRoute && other.address == address;
+
+  @override
+  int get hashCode => Object.hash('missing', address);
 }

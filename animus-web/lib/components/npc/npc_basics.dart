@@ -216,12 +216,7 @@ class NpcWhere extends StatelessWidget {
         docs: Docs.npcPoses,
         problems: <Diagnostic>[
           ...diagnosticsAt(problems, r'$.position.world'),
-          if (!listed)
-            Diagnostic(
-              DiagnosticSeverity.warning,
-              r'$.position.world',
-              sources.paired ? 'Not checked: the server did not list its worlds.' : 'Not checked until a server is paired.',
-            ),
+          if (!listed && sources.paired) const Diagnostic(DiagnosticSeverity.warning, r'$.position.world', 'Not checked: the server did not list its worlds.'),
         ],
         child: listed
             ? AnimusSelect.values(

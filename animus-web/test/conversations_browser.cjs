@@ -160,10 +160,10 @@ async function run(browser, viewport, label, theme) {
   await page.goto(`${site}/#/pair/${code}`);
   await page.getByTestId('pair-submit').waitFor();
   await page.getByRole('button', {name: 'Pair', exact: true}).click();
-  await page.waitForFunction(() => location.hash.startsWith('#/server/'));
+  await page.waitForFunction(() => location.hash.startsWith('#/workspace/server-'));
   await waitOnline(page);
   // The workspace fills from the catalog by itself.
-  await page.locator('[data-testid="home-count"]').first().waitFor();
+  await page.locator('[data-listed]').first().waitFor();
 
   // New behavior from the Behaviors list: Conversation is what it starts
   // from by default, the templates and Blank sit beside it, and the

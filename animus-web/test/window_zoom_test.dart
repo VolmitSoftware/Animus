@@ -66,6 +66,20 @@ void main() {
     expect(windowZoom(natural: 534, room: 200, dpr: 1), closeTo(20 / 54, 1e-9));
   });
 
+  test('should keep a touch slot past a short height cap when the width allows', () {
+    // 820 px tablet band: the width holds 44 px slots, the 240 px band does not.
+    for (final double dpr in <double>[1, 2, 3]) {
+      final double zoom = windowZoom(natural: 534, room: 760, naturalHeight: 222, roomHeight: 120, dpr: dpr, touchSlot: touchSlotPixels);
+      expect(zoom * mcSlotPixels, greaterThanOrEqualTo(touchSlotPixels - 1e-9), reason: 'at $dpr');
+      expect(534 * zoom, lessThanOrEqualTo(760));
+    }
+  });
+
+  test('should still fit the width with a touch slot', () {
+    final double zoom = windowZoom(natural: 534, room: 334, naturalHeight: 222, roomHeight: 120, dpr: 2, touchSlot: touchSlotPixels);
+    expect(534 * zoom, lessThanOrEqualTo(334));
+  });
+
   test('should leave an unmeasured window alone', () {
     expect(windowZoom(natural: 0, room: 300, dpr: 2), 1);
   });

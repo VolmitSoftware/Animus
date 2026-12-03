@@ -20,7 +20,6 @@ import '../gui/gui_fields.dart';
 import '../../logic/suggest/field_profile.dart';
 import '../suggest/autocomplete_input.dart';
 import '../../ui/number_input.dart';
-import '../npc/npc_layout.dart';
 
 const String recordingDescriptionId = 'animus-recording-description';
 const String recordingTagsId = 'animus-recording-tags';
@@ -184,7 +183,6 @@ class _RecordingDetailsFormState extends State<RecordingDetailsForm> {
         onClose: _closeRoute,
         footer: DialogFooter(cancel: RowAction('Cancel', _closeRoute), primary: RowAction('Make route', _makeRoute)),
         children: <Widget>[
-          mutedLine('A route along the recorded steps. Each leg keeps how it was walked: sneak, sprint, swim or glide.'),
           Field(
             label: 'Route name',
             forId: recordingRouteInputId,

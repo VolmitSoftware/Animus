@@ -41,6 +41,17 @@ void main() {
 
   tearDown(() => PageActivity.hidden = false);
 
+  test('should find the paired server of a server workspace address', () {
+    final ServerHub servers = hub(saved());
+    final String id = ServerHub.workspaceIdOf(profile.id);
+    expect(ServerHub.isServerWorkspace(id), isTrue);
+    expect(servers.serverOfWorkspace(id)?.id, profile.id);
+    expect(ServerHub.isServerWorkspace('ws-1'), isFalse);
+    expect(servers.serverOfWorkspace('ws-1'), isNull);
+    expect(ServerHub.isServerWorkspace('server-unpaired'), isTrue);
+    expect(servers.serverOfWorkspace('server-unpaired'), isNull);
+  });
+
   test('should check a saved server with one hello and no connection or stream', () async {
     final ServerHub servers = hub(saved());
     servers.probeServers();

@@ -1,9 +1,10 @@
 /// Help beside a label: a square (i) button named "More info" (it often sits
 /// inside a heading, whose name would otherwise repeat the label) and
-/// described by the tip. Hover or focus shows the tip (one or two sentences
-/// and a Docs link) after a short rest; a click or tap pins it open until
-/// Escape, a second click or a click elsewhere. Built on shadcn's hover
-/// card, so the tip is a neutral popover surface.
+/// described by the tip. A click, tap, Enter or Space opens the tip (one or
+/// two sentences and a Docs link); hover and focus do not. It stays open
+/// until Escape, a second press, a press elsewhere or focus leaving it, and
+/// its Docs link exists only while it is open. Built on shadcn's hover card,
+/// so the tip is a neutral popover surface.
 library;
 
 import 'dart:js_interop';
@@ -31,9 +32,6 @@ class DocsScope extends InheritedComponent {
 
 int _nextTipId = 0;
 
-/// How long a resting pointer waits before the tip opens.
-const int tipOpenDelayMs = 300;
-
 class InfoButton extends StatefulWidget {
   const InfoButton({required this.tip, this.docs, super.key});
 
@@ -51,67 +49,55 @@ class _InfoButtonState extends State<InfoButton> {
   final String _id = 'animus-tip-${_nextTipId++}';
   bool _open = false;
 
-  /// Opened by a click or tap: stays until dismissed, not until the
-  /// pointer leaves.
-  bool _pinned = false;
+  web.Element? get _wrap => web.document.getElementById('$_id-wrap');
 
-  /// Closed with Escape while the pointer rests on the button: hover does
-  /// not open it again until the pointer leaves.
-  bool _dismissed = false;
-
-  void _changed(bool open) {
-    if (open && _dismissed) return;
-    if (!open && _pinned) {
-      // The hover card closes on leave and blur; a pinned tip waits for an
-      // explicit close (Escape and outside clicks clear the pin first).
-      final web.Element? active = web.document.activeElement;
-      final bool inside = active != null && (web.document.getElementById('$_id-wrap')?.contains(active) ?? false);
-      if (inside) return;
-    }
-    if (!open && _pinned) {
-      _pinned = false;
-      _listen(false);
-    }
-    if (mounted && open != _open) setState(() => _open = open);
+  bool _inside(web.EventTarget? target) {
+    final web.Element? wrap = _wrap;
+    return wrap != null && target != null && target.isA<web.Node>() && wrap.contains(target as web.Node);
   }
 
-  void _click() {
-    _dismissed = false;
-    setState(() {
-      if (_pinned) {
-        _pinned = false;
-        _open = false;
-      } else {
-        _pinned = true;
-        _open = true;
-      }
-    });
-    _listen(_pinned);
+  void _click() => _setOpen(!_open);
+
+  void _setOpen(bool open, {bool refocus = false}) {
+    if (open == _open) return;
+    if (refocus && _inside(web.document.activeElement)) {
+      (_wrap?.querySelector('[data-animus-info]') as web.HTMLElement?)?.focus();
+    }
+    _listen(open);
+    if (mounted) setState(() => _open = open);
   }
 
-  /// Escape while pinned. The hover card swallows Escape on its trigger and
-  /// asks to close, which [_changed] ignores while pinned, so the key is
-  /// caught on the window before it gets there.
+  /// Escape, a press outside the tip and its button, and focus leaving them
+  /// close it. Escape is caught on the window before the hover card's own
+  /// handler.
   JSFunction? _escape;
+  JSFunction? _press;
 
   void _listen(bool on) {
-    final JSFunction? current = _escape;
-    if (current != null) {
-      web.window.removeEventListener('keydown', current, web.EventListenerOptions(capture: true));
-      _escape = null;
-    }
+    final JSFunction? escape = _escape, press = _press;
+    if (escape != null) web.window.removeEventListener('keydown', escape, web.EventListenerOptions(capture: true));
+    if (press != null) web.document.removeEventListener('pointerdown', press, web.EventListenerOptions(capture: true));
+    _escape = null;
+    _press = null;
     if (!on) return;
-    final JSFunction escape = ((web.KeyboardEvent event) {
-      if (event.key != 'Escape' || !_pinned) return;
+    final JSFunction nextEscape = ((web.KeyboardEvent event) {
+      if (event.key != 'Escape' || !_open) return;
       event.preventDefault();
       event.stopPropagation();
-      _pinned = false;
-      _dismissed = true;
-      _listen(false);
-      if (mounted) setState(() => _open = false);
+      _setOpen(false, refocus: true);
     }).toJS;
-    _escape = escape;
-    web.window.addEventListener('keydown', escape, web.AddEventListenerOptions(capture: true));
+    final JSFunction nextPress = ((web.Event event) {
+      if (!_inside(event.target)) _setOpen(false);
+    }).toJS;
+    _escape = nextEscape;
+    _press = nextPress;
+    web.window.addEventListener('keydown', nextEscape, web.AddEventListenerOptions(capture: true));
+    web.document.addEventListener('pointerdown', nextPress, web.AddEventListenerOptions(capture: true));
+  }
+
+  void _focusOut(web.Event event) {
+    final web.EventTarget? next = (event as web.FocusEvent).relatedTarget;
+    if (_open && next != null && !_inside(next)) _setOpen(false);
   }
 
   @override
@@ -134,17 +120,18 @@ class _InfoButtonState extends State<InfoButton> {
     return dom.span(
       id: '$_id-wrap',
       classes: 'animus-info${_open ? ' is-open' : ''}',
-      events: <String, void Function(web.Event)>{'mouseleave': (web.Event _) => _dismissed = false},
+      events: <String, void Function(web.Event)>{'focusout': _focusOut},
       // The library's 32 px icon button takes no more room than its 16 px
       // glyph: its box meets the label, the glyph 8 px after it, never
       // making a heading taller.
       styles: _snug,
       <Widget>[
+        // Only the button opens and closes the tip: the hover card's own
+        // requests from hover, focus and leaving are ignored.
         ArcaneHoverCard(
           id: _id,
           isOpen: _open,
-          onOpenChange: _changed,
-          openDelay: tipOpenDelayMs,
+          onOpenChange: (bool _) {},
           closeDelay: 150,
           position: FloatingPosition.bottomStart,
           showArrow: false,

@@ -176,7 +176,7 @@ async function run(browser, viewport, width, theme, failures) {
   await visit('home');
 
   await page.getByRole('button', {name: 'Open examples'}).click();
-  await page.locator('[data-testid="home-count"]').first().waitFor();
+  await page.locator('[data-listed]').first().waitFor();
   const workspace = /#\/workspace\/([^/?]+)/.exec(page.url())[1];
   await visit('workspace');
 
@@ -233,7 +233,7 @@ async function run(browser, viewport, width, theme, failures) {
 
   // Menus, the palette and a confirmation.
   await hash(`#/workspace/${workspace}`);
-  await page.locator('[data-testid="home-count"]').first().waitFor();
+  await page.locator('[data-listed]').first().waitFor();
   await page.locator('#ui-overflow-button').click();
   await page.locator('[role="menu"]:visible').first().waitFor();
   await visit('overflow menu');

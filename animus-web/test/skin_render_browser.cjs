@@ -176,7 +176,7 @@ async function run(browser, viewport, label) {
   const {code} = await control('pair?paths=both', {});
   await page.goto(`${site}/#/pair/${code}`);
   await page.getByRole('button', {name: 'Pair'}).click();
-  await page.waitForFunction(() => location.hash.startsWith('#/server/'));
+  await page.waitForFunction(() => location.hash.startsWith('#/workspace/server-'));
   const serverId = decodeURIComponent((await page.evaluate(() => location.hash)).split('/')[2]);
   await page.locator('[data-testid="context-state"]', {hasText: 'Online'}).waitFor();
   // The workspace lists the catalog at once; a document is read when opened.

@@ -1,6 +1,5 @@
-/// The parts every Home shares, a server's or a workspace's: a link card per
-/// job with its count, the documents that need attention, and the first
-/// steps checklist until it is hidden.
+/// The parts every Home shares, a server's or a workspace's: the documents
+/// that need attention and the first steps checklist until it is hidden.
 library;
 
 import 'package:arcane_jaspr/arcane_jaspr.dart';
@@ -11,62 +10,13 @@ import 'package:web/web.dart' as web;
 import '../../model/document_kind.dart';
 import '../../state/workspace_route.dart';
 import '../../ui/badge.dart';
-import '../../ui/editor_mode.dart';
 import '../../ui/icon_button.dart';
-import '../../ui/mode.dart';
 import '../../ui/recent.dart';
 import '../../ui/tone.dart';
 import '../list_page.dart' show listNoun;
-import '../shell_sidebar.dart';
 import 'page_parts.dart';
 import 'start_rows.dart';
 import '../../ui/stack.dart';
-
-/// A link card per job of the nav (Simple's jobs, all in Advanced) with how
-/// many documents it holds.
-class HomeCards extends StatelessWidget {
-  const HomeCards({required this.workspaceId, required this.counts, required this.server, this.ownRoutes = 0, super.key});
-
-  final String workspaceId;
-  final Map<DocumentKind, int> counts;
-
-  /// NPCs with a route of their own, counted under Movement.
-  final int ownRoutes;
-  final bool server;
-
-  @override
-  Widget build(BuildContext context) {
-    final EditorMode mode = ModeScope.of(context);
-    return dom.nav(attributes: const <String, String>{'aria-label': 'Library'}, <Widget>[
-      Carpet(minItemWidth: 160, gap: 12, children: <Widget>[
-        for (final NavJob job in visibleJobs(mode, server: server))
-          if (job.kinds.isNotEmpty)
-            Card(
-              href: jobRoute(job, workspaceId, counts: counts).format(),
-              classes: 'ui-home-card',
-              padding: const EdgeInsets.all(16),
-              attributes: <String, String>{'data-job': job.id},
-              // The label over the number, so a narrow card never cuts the
-              // label short beside a short number.
-              children: <Widget>[
-                Row(spacing: 8, children: <Widget>[
-                  job.icon().sized(IconSize.sm),
-                  Expanded(child: Text.truncated(job.label, weight: FontWeight.w500)),
-                ]),
-                // The nav's count.
-                dom.span(attributes: const <String, String>{'data-testid': 'home-count'}, <Widget>[
-                  Text(
-                    '${jobCount(job, counts, mode, ownRoutes: ownRoutes)}',
-                    size: FontSize.xl,
-                    weight: FontWeight.w600,
-                  ),
-                ]),
-              ],
-            ),
-      ]),
-    ]);
-  }
-}
 
 /// A document that needs a look: problems, or changed on the server while
 /// it is changed here too.
@@ -89,15 +39,10 @@ class NeedsAttention extends StatelessWidget {
   final String workspaceId;
   final List<AttentionRow> rows;
 
+  /// Every mode lists every row: a file with problems needs repair before
+  /// the server takes it, whichever jobs show it.
   @override
   Widget build(BuildContext context) {
-    final EditorMode mode = ModeScope.of(context);
-    // Simple lists its own kinds; a change waiting on a conflict shows in
-    // either mode, as Changed does.
-    final List<AttentionRow> rows = <AttentionRow>[
-      for (final AttentionRow row in this.rows)
-        if (row.stale || kindShown(row.kind, mode)) row,
-    ];
     if (rows.isEmpty) return const Component.fragment(<Widget>[]);
     return dom.section(attributes: const <String, String>{'aria-labelledby': 'home-attention'}, <Widget>[
       stack(spacing: 12, <Widget>[
@@ -191,12 +136,15 @@ class _FirstStepsState extends State<FirstSteps> {
                 Row(spacing: 8, children: <Widget>[
                   (step.done ? ArcaneIcon.circleCheck() : ArcaneIcon.circle()).sized(IconSize.sm),
                   Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: <Widget>[
-                    Text(
-                      step.label,
-                      color: step.done ? TextColor.muted : null,
-                      decoration: step.done ? TextDecoration.lineThrough : null,
-                    ),
-                    Text(step.done ? 'Done' : step.hint, size: FontSize.sm, color: TextColor.muted),
+                    if (step.href != null && !step.done)
+                      dom.a(href: step.href!, <Widget>[Component.text(step.label)])
+                    else
+                      Text(
+                        step.label,
+                        color: step.done ? TextColor.muted : null,
+                        decoration: step.done ? TextDecoration.lineThrough : null,
+                      ),
+                    if (step.done) const Text('Done', size: FontSize.sm, color: TextColor.muted),
                   ]),
                 ]),
               ),

@@ -59,7 +59,7 @@ class AttributesEditor extends StatelessWidget {
     final Map<String, String> overrides = attributeOverrides(modules);
     final bool full = options.every((SelectOption option) => option.disabled);
     return dom.div(styles: stackStyles(), attributes: const <String, String>{'data-npc': 'attributes'}, <Widget>[
-      if (set.isEmpty) mutedLine('None set. Every attribute has its normal value.'),
+      if (set.isEmpty) mutedLine('None set'),
       for (final MapEntry<String, Object?> entry in set.entries) _row(entry.key, entry.value, table[entry.key], overrides[entry.key]),
       Field(
         label: 'Add attribute',

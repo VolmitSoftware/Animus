@@ -71,7 +71,7 @@ async function run(browser, width, height) {
   await page.goto(`${url}/#/pair/${code}`);
   await page.getByTestId('pair-submit').waitFor();
   await page.getByRole('button', {name: 'Pair', exact: true}).click();
-  await page.waitForFunction(() => location.hash.startsWith('#/server/'));
+  await page.waitForFunction(() => location.hash.startsWith('#/workspace/server-'));
   const serverId = decodeURIComponent((await page.evaluate(() => location.hash)).split('/')[2]);
   // The workspace lists the whole catalog; a document is read when opened.
   await page.goto(`${url}/#/workspace/${encodeURIComponent(`server-${serverId}`)}/npc/${encodeURIComponent('examples/greeter')}`);

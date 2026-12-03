@@ -9,6 +9,7 @@ library;
 
 import 'package:arcane_jaspr/arcane_jaspr.dart';
 import 'package:jaspr/dom.dart' as dom;
+import 'package:jaspr/jaspr.dart' show Component;
 import 'package:web/web.dart' as web;
 
 import '../services/browser.dart';
@@ -17,6 +18,7 @@ import 'edit_scope.dart';
 import 'menu.dart';
 import 'name_fit.dart';
 import 'problem_text.dart';
+import '../logic/gui/gui_expression.dart' show TemplateHole, templateHoles;
 import '../model/animus_document.dart';
 
 /// One step of the breadcrumb; the last one is the page itself.
@@ -161,9 +163,36 @@ class _PageHeaderState extends State<PageHeader> {
       id: mainHeadingId,
       classes: 'ui-title',
       attributes: const <String, String>{'tabindex': '-1'},
-      <Widget>[Text(component.title, maxLines: 2, overflow: TextOverflow.ellipsis)],
+      <Widget>[_titleText(component.title)],
     );
   }
+
+  /// The title; a GUI title's `{{ expression }}` holes show as code tokens.
+  static Widget _titleText(String title) {
+    final List<TemplateHole> holes = templateHoles(title);
+    if (holes.isEmpty) return Text(title, maxLines: 2, overflow: TextOverflow.ellipsis);
+    final List<Widget> parts = <Widget>[];
+    int at = 0;
+    for (final TemplateHole hole in holes) {
+      if (hole.start > at) parts.add(Component.text(title.substring(at, hole.start)));
+      parts.add(dom.code(styles: _token, <Widget>[Component.text(hole.source)]));
+      at = hole.end;
+    }
+    if (at < title.length) parts.add(Component.text(title.substring(at)));
+    return dom.span(styles: _clamp, parts);
+  }
+
+  static const dom.Styles _clamp = dom.Styles(raw: <String, String>{'display': '-webkit-box', 'overflow': 'hidden', '-webkit-box-orient': 'vertical', '-webkit-line-clamp': '2'});
+
+  static const dom.Styles _token = dom.Styles(raw: <String, String>{
+    'padding': '0 0.25rem',
+    'border-radius': '0.25rem',
+    'background': 'var(--muted)',
+    'color': 'var(--muted-foreground)',
+    'font-family': 'var(--font-mono)',
+    'font-size': '0.85em',
+    'font-weight': '500',
+  });
 
   @override
   Widget build(BuildContext context) {

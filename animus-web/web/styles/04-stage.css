@@ -6,8 +6,8 @@
   font-display: swap;
 }
 
-/* The 3D stage. The sky is the dark theme's (muted fading into the card)
-   in both themes, so white game text reads on it as in game; the blocks,
+/* The 3D stage. The dark theme's sky is muted fading into the card, the
+   light theme's a day sky fading into it; the blocks,
    skins and text keep Minecraft's own colours. Vertical swipes scroll the
    page, a horizontal drag orbits; the labels' depth z-index stays inside
    the stage. */
@@ -25,9 +25,8 @@
   user-select: none;
 }
 
-/* The light theme's foreground is near-black: the same night sky. */
 html.light .animus-mc-stage {
-  background: linear-gradient(180deg, color-mix(in oklab, var(--foreground) 88%, var(--background)) 0%, var(--foreground) 100%);
+  background: linear-gradient(180deg, color-mix(in oklab, #78a7ff 60%, var(--background)) 0%, var(--card) 100%);
 }
 
 /* Every stage sits in the kit's frame, which is the card: the stage has no

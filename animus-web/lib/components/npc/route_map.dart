@@ -12,6 +12,8 @@ import 'package:jaspr/dom.dart' as dom;
 import 'package:jaspr/jaspr.dart' show Component;
 import 'package:web/web.dart' as web;
 
+import '../../services/browser.dart' show coarsePointer;
+
 import 'package:arcane_jaspr/arcane_jaspr.dart';
 
 import '../../logic/npc/npc_display.dart';
@@ -188,6 +190,7 @@ class RouteMap extends StatelessWidget {
       key: ValueKey<String>('$key:$index'),
       classes: 'animus-route-node${guide ? ' is-guide' : ''}${selected ? ' is-selected' : ''}${issue == null ? '' : ' is-flagged'}',
       children: <Component>[
+        if (coarsePointer()) dom.circle(const <Component>[], cx: _n(node.x), cy: _n(node.z), r: _n(radius * routeHitScale), classes: 'animus-route-hit', attributes: <String, String>{...routeHitPaint, 'data-hit-for': nodeId(id, key, index)}, events: handlers),
         if (guide)
           dom.rect(
             const <Component>[],
@@ -206,3 +209,10 @@ class RouteMap extends StatelessWidget {
     );
   }
 }
+
+/// A marker's touch area: a transparent disc this many times the marker's
+/// radius (44 px or more across, as a marker is 11 px or more), drawn for a
+/// coarse pointer only.
+const double routeHitScale = 4;
+
+const Map<String, String> routeHitPaint = <String, String>{'aria-hidden': 'true', 'fill': 'transparent'};

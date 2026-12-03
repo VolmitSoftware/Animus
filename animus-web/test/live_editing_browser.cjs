@@ -189,7 +189,7 @@ async function pairWith(page, code, {remember = true} = {}) {
   const toggle = page.getByRole('switch', {name: 'Stay paired'});
   if ((await toggle.isChecked()) !== remember) await toggle.click();
   await page.getByRole('button', {name: 'Pair', exact: true}).click();
-  await page.waitForFunction(() => location.hash.startsWith('#/server/'));
+  await page.waitForFunction(() => location.hash.startsWith('#/workspace/server-'));
 }
 
 async function run(browser, width, height, label, theme) {
@@ -217,7 +217,7 @@ async function run(browser, width, height, label, theme) {
   assert.equal(await page.getByRole('switch', {name: 'Stay paired'}).isChecked(), true, 'remember starts on');
   await shot(page, `${label}-01-pair`);
   await page.getByTestId('pair-submit').click();
-  await page.waitForFunction(() => location.hash.startsWith('#/server/'));
+  await page.waitForFunction(() => location.hash.startsWith('#/workspace/server-'));
   assert.ok(!(await page.evaluate(() => location.href)).includes('ANM1.'), 'the pairing secret leaves the address');
   await status(page, 'online');
   const tokens = (await control('state')).tokens;
@@ -226,7 +226,10 @@ async function run(browser, width, height, label, theme) {
 
   // Home lists the whole server with no Open step.
   const npcs = (await control('state')).documents.filter((document) => document.kind === 'npc').length;
-  await page.locator('.ui-home-card[data-job="npcs"] [data-testid="home-count"]', {hasText: new RegExp(`^${npcs}$`)}).waitFor({timeout: 20000});
+  await page.waitForFunction(want => {
+    const badge = document.querySelector('.ui-nav a.sidebar-link[href$="/npcs"] .sidebar-badge');
+    return badge ? badge.textContent.trim() === want : document.querySelector('[data-listed]') !== null;
+  }, String(npcs), {timeout: 20000});
   await shot(page, `${label}-02-home`);
   await openFromCatalog(page, npc);
 
@@ -548,7 +551,7 @@ async function failures(browser, width, height, label, theme) {
   await renew.getByRole('textbox', {name: 'New link'}).fill(link);
   await renew.getByTestId('review-pair-link-submit').click();
   await page.getByTestId('pair-submit').click();
-  await page.waitForFunction(() => location.hash.startsWith('#/server/'));
+  await page.waitForFunction(() => location.hash.startsWith('#/workspace/server-'));
   await status(page, 'online');
 
   // Expired on the server: the same field.

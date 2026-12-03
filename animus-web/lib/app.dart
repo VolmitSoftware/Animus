@@ -135,28 +135,13 @@ class _AnimusAppState extends State<AnimusApp> {
 
   Future<void> _routeTo(EditorRoute route) async {
     setState(() => _route = route);
-    final String? workspaceId = switch (route) {
-      WorkspaceRoute(:final String workspaceId) => workspaceId,
-      DocumentRoute(:final String workspaceId) => workspaceId,
-      NpcListRoute(:final String workspaceId) => workspaceId,
-      RecordingListRoute(:final String workspaceId) => workspaceId,
-      NewDocumentRoute(:final String workspaceId) => workspaceId,
-      KindListRoute(:final String workspaceId) => workspaceId,
-      SyncRoute(:final String workspaceId) => workspaceId,
-      CitizensRoute(:final String? workspaceId) => workspaceId,
-      _ => null,
-    };
-    if (route is ServerRoute) {
-      final ServerProfile? profile = component.hub.server(route.serverId);
-      if (profile == null) {
-        component.store.closeWorkspace();
-        await component.store.refreshWorkspaces();
-        return;
-      }
-      await component.store.openServerWorkspace(ServerHub.workspaceIdOf(profile.id), profile.name, component.hub.bindingFor(profile));
-      return;
-    }
-    if (workspaceId == null) {
+    final String? workspaceId = route.workspaceIdOrNull;
+    // A paired server's workspace is made the first time its address opens.
+    final ServerProfile? server = workspaceId == null ? null : component.hub.serverOfWorkspace(workspaceId);
+    if (workspaceId != null && server != null && component.store.workspace?.id != workspaceId) {
+      await component.store.openServerWorkspace(workspaceId, server.name, component.hub.bindingFor(server));
+      _loadRouted();
+    } else if (workspaceId == null) {
       component.store.closeWorkspace();
       await component.store.refreshWorkspaces();
     } else {

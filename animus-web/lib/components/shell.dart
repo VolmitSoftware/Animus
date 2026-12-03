@@ -47,6 +47,8 @@ import 'advanced_notice.dart';
 import 'citizens_screen.dart';
 import 'document_view.dart';
 import 'document_wait.dart';
+import 'not_found_page.dart';
+import 'page_title.dart';
 import 'list_page.dart';
 import 'npc/npc_browser.dart';
 import 'offline/home_screen.dart';
@@ -472,10 +474,17 @@ class _EditorShellState extends State<EditorShell> with WorkspaceActions {
   Widget build(BuildContext context) {
     final EditorStore store = component.store;
     final WorkspaceSnapshot? workspace = store.workspace;
-    final bool unpaired = component.route is ServerRoute && component.hub.server((component.route as ServerRoute).serverId) == null;
     final EditorRoute here = component.route;
+    final bool unpaired = workspace == null && _unpairedServer(here);
     final bool framed = workspace != null && here is! PairRoute && !unpaired && !(here is CitizensRoute && here.workspaceId == null);
     final LiveSession? session = workspace?.server == null ? null : component.session;
+    showPageTitle(pageTitle(
+      here,
+      words: _titleWords,
+      workspace: workspace?.name,
+      document: here is DocumentRoute ? store.libraryEntry(here.kind, here.documentId)?.name ?? (store.shown(here.kind, here.documentId) == null ? missingTitle(here.kind) : null) : null,
+      unpaired: unpaired,
+    ));
     return ModeScope(
       mode: _mode,
       onChanged: _setMode,
@@ -516,7 +525,7 @@ class _EditorShellState extends State<EditorShell> with WorkspaceActions {
               _workspace(workspace),
             ])
           else
-            dom.div(classes: 'ui-page', <Widget>[..._alerts(store), _bare(store, unpaired)]),
+            dom.div(classes: 'ui-page', <Widget>[if (!unpaired) ..._alerts(store), _bare(store, unpaired)]),
           if (framed)
             ShellSaveBar(
               store: store,
@@ -599,6 +608,15 @@ class _EditorShellState extends State<EditorShell> with WorkspaceActions {
           ),
       ];
 
+  static final PageWords _titleWords = (list: kindTitle, job: (DocumentKind kind) => jobOfKind(kind).label, noun: listNoun, import: converterTitle);
+
+  /// An address of a server's workspace whose server is no longer paired
+  /// here and whose workspace this browser does not keep.
+  bool _unpairedServer(EditorRoute route) {
+    final String? id = route.workspaceIdOrNull;
+    return id != null && ServerHub.isServerWorkspace(id) && component.hub.serverOfWorkspace(id) == null && component.store.problem != null;
+  }
+
   /// The pages outside a workspace: start, pairing, the converter.
   Widget _bare(EditorStore store, bool unpaired) {
     final EditorRoute route = component.route;
@@ -607,15 +625,11 @@ class _EditorShellState extends State<EditorShell> with WorkspaceActions {
         key: ValueKey<String>('pair:${route.code}'),
         code: route.code,
         hub: component.hub,
-        onPaired: (String id) => replaceHash(ServerRoute(id, const <String>[]).format()),
+        onPaired: (String id) => replaceHash(WorkspaceRoute(ServerHub.workspaceIdOf(id)).format()),
       );
     }
-    if (unpaired) {
-      return const dom.main_(id: mainId, classes: 'ui-start', attributes: <String, String>{'tabindex': '-1'}, <Widget>[
-        AppAlert(tone: AlertTone.error, title: 'Server not paired', message: 'Run /animus editor pair in game and open the link.'),
-        Row(children: <Widget>[Button.link(label: 'All workspaces', href: '#/')]),
-      ]);
-    }
+    if (unpaired) return const MissingPage.unpaired();
+    if (route is NotFoundRoute) return MissingPage.address(route.address);
     if (route is CitizensRoute) {
       return CitizensScreen(key: const ValueKey<String>('citizens'), hub: component.hub, store: store, onNavigate: component.onNavigate, announce: announce);
     }
@@ -706,9 +720,7 @@ class _EditorShellState extends State<EditorShell> with WorkspaceActions {
           PaletteCommand(
             'Switch',
             summary.name,
-            () => component.onNavigate(summary.serverId != null && component.hub.server(summary.serverId!) != null
-                ? ServerRoute(summary.serverId!, const <String>[])
-                : WorkspaceRoute(summary.id)),
+            () => component.onNavigate(WorkspaceRoute(summary.id)),
           ),
     ];
   }
@@ -801,6 +813,7 @@ class _EditorShellState extends State<EditorShell> with WorkspaceActions {
             kind: selected.kind,
             id: selected.documentId,
             entry: component.store.libraryEntry(selected.kind, selected.documentId),
+            crumbs: documentCrumbs(workspace.id, workspace.name, selected.kind),
             session: session,
             onHome: () => component.onNavigate(WorkspaceRoute(workspace.id)),
           )
@@ -848,7 +861,6 @@ class _EditorShellState extends State<EditorShell> with WorkspaceActions {
             workspace: workspace,
             ignored: component.store.ignored,
             upgraded: component.store.upgraded,
-            ownRoutes: component.store.libraryOwnRoutes(),
             onNavigate: component.onNavigate,
           ),
         ]),

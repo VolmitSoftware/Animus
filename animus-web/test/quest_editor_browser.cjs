@@ -83,10 +83,10 @@ async function run(browser, viewport, label, theme) {
   await page.goto(`${site}/#/pair/${code}`);
   await page.getByTestId('pair-submit').waitFor();
   await page.getByRole('button', {name: 'Pair', exact: true}).click();
-  await page.waitForFunction(() => location.hash.startsWith('#/server/'));
+  await page.waitForFunction(() => location.hash.startsWith('#/workspace/server-'));
   await waitOnline(page);
   const workspace = await page.evaluate(() => `#/workspace/server-${location.hash.split('/')[2]}`);
-  await page.locator('[data-testid="home-count"]').first().waitFor();
+  await page.locator('[data-listed]').first().waitFor();
 
   // New quest with a giver; the workspace fills from the catalog by itself.
   await page.goto(`${site}/${workspace}/new/quest`);

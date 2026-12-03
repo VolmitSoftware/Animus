@@ -68,7 +68,7 @@ async function pair(page, scopes) {
   await page.goto(`${url}/#/pair/${code}`);
   await page.getByTestId('pair-submit').waitFor();
   await page.getByRole('button', {name: 'Pair', exact: true}).click();
-  await page.waitForFunction(() => location.hash.startsWith('#/server/'));
+  await page.waitForFunction(() => location.hash.startsWith('#/workspace/server-'));
   const serverId = decodeURIComponent((await page.evaluate(() => location.hash)).split('/')[2]);
   return `server-${serverId}`;
 }

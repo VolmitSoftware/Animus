@@ -253,7 +253,7 @@ class _TextAnimationEditorState extends State<TextAnimationEditor> {
                 onChanged: (num? v) => _write(const <JsonStep>['frameIntervalMs'], v),
               )),
           MoreFields(open: show != null, children: <Widget>[
-            guiFieldRow('Show when', r'$.show', problems, help: 'False shows empty text.', tip: showWhenTip, (String id) => AutocompleteInput(
+            guiFieldRow('Show when', r'$.show', problems, tip: _showWhenTip, (String id) => AutocompleteInput(
                   id: id,
                   value: conditionText(show),
                   profile: FieldProfile.guiExpression,
@@ -394,3 +394,6 @@ class _TextAnimationEditorState extends State<TextAnimationEditor> {
 
 /// The most frames the editor adds; core reads up to 1024.
 const int _maxFrames = 256;
+
+/// The tip beside the text animation's "Show when" field.
+const String _showWhenTip = 'False shows empty text; an expression such as viewer.level > 5 decides who sees it. Type to see the names you can use.';

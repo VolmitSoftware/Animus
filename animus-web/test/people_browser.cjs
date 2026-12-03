@@ -147,7 +147,7 @@ async function paired(browser, viewport, label, dark) {
   await page.addInitScript(() => window.localStorage.setItem('animus.mode', 'simple'));
   await page.goto(`${site}/#/pair/${code}`);
   await page.getByRole('button', {name: 'Pair', exact: true}).click();
-  await page.waitForFunction(() => location.hash.startsWith('#/server/'));
+  await page.waitForFunction(() => location.hash.startsWith('#/workspace/server-'));
   const workspace = await page.evaluate(() => `#/workspace/server-${location.hash.split('/')[2]}`);
   await waitOnline(page);
 

@@ -422,7 +422,7 @@ async function run(browser, width, scheme, failures, allowedSeen) {
     await visit('start');
   }
   await page.getByRole('button', {name: 'Open examples'}).click();
-  await page.locator('[data-testid="home-count"]').first().waitFor();
+  await page.locator('[data-listed]').first().waitFor();
   const workspace = /#\/workspace\/([^/?]+)/.exec(page.url())[1];
 
   // The reference: the list page has the header's default New button and
@@ -439,7 +439,7 @@ async function run(browser, width, scheme, failures, allowedSeen) {
   await page.getByRole('heading', {name: 'Continue'}).waitFor();
   await visit('home');
   await hash(`#/workspace/${workspace}`);
-  await page.locator('[data-testid="home-count"]').first().waitFor();
+  await page.locator('[data-listed]').first().waitFor();
   await visit('workspace');
   await walk('examples');
   for (const [name, route] of [
@@ -453,7 +453,7 @@ async function run(browser, width, scheme, failures, allowedSeen) {
   }
   if (wanted('shortcuts dialog')) {
     await hash(`#/workspace/${workspace}`);
-    await page.locator('[data-testid="home-count"]').first().waitFor();
+    await page.locator('[data-listed]').first().waitFor();
     await page.locator('body').click({position: {x: 1, y: viewport.height - 1}});
     await page.keyboard.press('?');
     await page.getByRole('dialog', {name: 'Keyboard shortcuts'}).waitFor();
@@ -497,15 +497,15 @@ async function run(browser, width, scheme, failures, allowedSeen) {
     await page.getByTestId('pair-submit').waitFor();
     await visit('pair');
     await page.getByTestId('pair-submit').click();
-    await page.waitForFunction(() => location.hash.startsWith('#/server/'));
-    await page.locator('[data-testid="home-count"]').first().waitFor();
+    await page.waitForFunction(() => location.hash.startsWith('#/workspace/server-'));
+    await page.locator('[data-listed]').first().waitFor();
     await visit('server');
     // The server's workspace, once its catalog has filled Home's counts
     // (the nav shows none as an icon rail).
     const server = await page.evaluate(() => location.hash.split('/')[2]);
     await hash(`#/workspace/server-${server}`);
     await page.locator('.ui-save-bar').waitFor();
-    await page.waitForFunction(() => /^[1-9]\d*$/.test(document.querySelector('.ui-home-card[data-job="npcs"] [data-testid="home-count"]')?.textContent?.trim() || ''));
+    await page.locator('[data-listed]').first().waitFor();
     if (wanted('review') || wanted('review changes')) {
       const review = page.locator('#ui-review [data-testid="review"]');
       // Up to date, the bar offers no Review; a change, through the Code view.

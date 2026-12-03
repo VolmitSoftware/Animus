@@ -112,7 +112,7 @@ class _ShopPreviewsState extends State<ShopPreviews> {
     final bool advanced = ModeScope.advanced(context);
     final String style = effectiveShopStyle(shop);
     final String window = advanced ? (_window ?? style) : style;
-    final String where = style == 'native' ? 'Players get the trading screen.' : 'Players get the chest window.';
+    final String opensAs = style == 'native' ? 'trading screen' : 'chest window';
     // The shop's own modes, in the header, when the chest window draws them.
     final JsonMap? gui = window == 'native' ? null : _layoutGui;
     final List<String> modes = window == 'native' || gui != null ? const <String>[] : shownShopModes(shop);
@@ -131,7 +131,7 @@ class _ShopPreviewsState extends State<ShopPreviews> {
             _listPage = to;
           }
         });
-    final String status = window == style ? where : 'Players get the ${style == 'native' ? 'trading screen' : 'chest window'}, not this one.';
+    final String status = window == style ? 'Opens as $opensAs' : 'Players get the $opensAs, not this one.';
     return StageFrame(
       title: 'Preview',
       free: true,
@@ -162,8 +162,8 @@ class _ShopPreviewsState extends State<ShopPreviews> {
           _choice('Trading screen', window == 'native', () => setState(() => _window = 'native')),
           _choice('Chest window', window == 'chest', () => setState(() => _window = 'chest')),
           const AppMenuEntry.separator(),
-          _choice('Sold out', _showAs.contains('sold-out'), () => _flip('sold-out'), description: 'Offers with stock or a limit show used up'),
-          _choice('Missing permission', _showAs.contains('no-permission'), () => _flip('no-permission'), description: 'Offers that need one show locked'),
+          _choice('Sold out', _showAs.contains('sold-out'), () => _flip('sold-out')),
+          _choice('Missing permission', _showAs.contains('no-permission'), () => _flip('no-permission')),
         ],
       ],
       actions: <RowAction>[
@@ -186,8 +186,7 @@ class _ShopPreviewsState extends State<ShopPreviews> {
   }
 
   /// A menu row for a view that is on or off, checked while on.
-  static AppMenuEntry _choice(String label, bool on, void Function() pick, {String? description}) =>
-      AppMenuEntry(label, pick, description: description, icon: on ? ArcaneIcon.check() : null);
+  static AppMenuEntry _choice(String label, bool on, void Function() pick) => AppMenuEntry(label, pick, icon: on ? ArcaneIcon.check() : null);
 
   /// [layout] as the player the menu picked sees it.
   ChestLayout _shownAs(ChestLayout layout) => shopShownAs(layout, _shop, soldOut: _showAs.contains('sold-out'), noPermission: _showAs.contains('no-permission'));

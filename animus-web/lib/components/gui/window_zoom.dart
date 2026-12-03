@@ -16,6 +16,10 @@ const int mcSlotPixels = 18 * mcGuiPixel;
 /// The smallest slot a finger can still pick: a small button's height.
 const double minSlotPixels = 32;
 
+/// The slot a coarse pointer gets when the width has room for it: a touch
+/// target, even past the height cap.
+const double touchSlotPixels = 44;
+
 /// The tallest a preview frame in the band above a form may be.
 const double bandFrameHeight = 240;
 
@@ -37,11 +41,14 @@ double windowRoomHeight({required bool band, required double viewportHeight, req
 /// when it fits, else the largest step of one device pixel per game pixel
 /// that fits (never under one step). When that step leaves slots too small
 /// to tap (a phone, the short band), the window fills the room instead,
-/// each slot on whole device pixels, if that is larger.
-double windowZoom({required double natural, required double room, required double dpr, double? naturalHeight, double? roomHeight}) {
+/// each slot on whole device pixels, if that is larger. A [touchSlot] lets
+/// the window outgrow the height cap until its slots reach that size.
+double windowZoom({required double natural, required double room, required double dpr, double? naturalHeight, double? roomHeight, double? touchSlot}) {
   final double wide = _fit(natural, room, dpr);
   if (naturalHeight == null || roomHeight == null) return wide;
-  return math.min(wide, _fit(naturalHeight, roomHeight, dpr));
+  final double tall = _fit(naturalHeight, roomHeight, dpr);
+  final double floor = touchSlot == null ? tall : math.max(tall, math.min(1, touchSlot / mcSlotPixels));
+  return math.min(wide, floor);
 }
 
 double _fit(double natural, double room, double dpr) {

@@ -71,9 +71,8 @@ const Map<String, String> componentTypeLabels = <String, String>{
 
 const Map<String, String> iconTypeLabels = <String, String>{'item': 'Item', 'playerHead': 'Player head', 'text': 'Text', 'block': 'Block', 'entity': 'Entity'};
 
-/// The helper under every "Show when" field.
-const String showWhenHelp = 'Empty shows it to everyone.';
-const String showWhenTip = 'An expression such as viewer.level > 5. Type to see the names you can use.';
+/// The tip beside every "Show when" field.
+const String showWhenTip = 'Empty shows it to everyone; an expression such as viewer.level > 5 limits who sees it. Type to see the names you can use.';
 
 /// A labelled row whose label points at the control by a path-based id;
 /// with [labelled] false (a list of lines) the label is plain text.
@@ -319,7 +318,6 @@ class ComponentEditor extends StatelessWidget {
             'Show when',
             childPath(path, 'show'),
             diagnostics,
-            help: showWhenHelp,
             tip: showWhenTip,
             (String id) => AutocompleteInput(
               id: id,

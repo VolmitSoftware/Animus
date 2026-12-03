@@ -143,7 +143,7 @@ async function groupsAndNpc(page, tag) {
   // An NPC of the group: the add list, then Size added and edited.
   await openDocument(page, workspace, 'npc', 'town/gate-guard');
   attributes = await attributesPart(page);
-  await attributes.getByText('None set. Every attribute has its normal value.').waitFor();
+  await attributes.getByText('None set', {exact: true}).waitFor();
   const rows = await addRows(page, attributes);
   assert.deepEqual([...new Set(rows.map((row) => row.group))], ['Size and movement', 'Combat', 'Senses', 'Player only', 'Other'], `${tag}: groups`);
   assert.equal(rows[0].value, 'scale', `${tag}: scale leads`);

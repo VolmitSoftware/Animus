@@ -194,7 +194,7 @@ async function live(browser) {
   // Pair, then no click: every kind's list counts the server's documents.
   await page.goto(`${site}/#/pair/${code}`);
   await page.getByRole('button', {name: 'Pair', exact: true}).click();
-  await page.waitForFunction(() => location.hash.startsWith('#/server/'));
+  await page.waitForFunction(() => location.hash.startsWith('#/workspace/server-'));
   const paired = Date.now();
   const serverId = decodeURIComponent((await page.evaluate(() => location.hash)).split('/')[2]);
   const workspace = `server-${serverId}`;

@@ -321,7 +321,7 @@ async function run(browser, width, theme, failures, census) {
   await visit('home');
 
   await page.getByRole('button', {name: 'Open examples'}).click();
-  await page.locator('[data-testid="home-count"]').first().waitFor();
+  await page.locator('[data-listed]').first().waitFor();
   const workspace = /#\/workspace\/([^/?]+)/.exec(page.url())[1];
   await visit('workspace');
   await walk('examples');
@@ -360,14 +360,13 @@ async function run(browser, width, theme, failures, census) {
   await page.getByTestId('pair-submit').waitFor();
   await visit('pair');
   await page.getByTestId('pair-submit').click();
-  await page.waitForFunction(() => location.hash.startsWith('#/server/'));
-  await page.locator('[data-testid="home-count"]').first().waitFor();
+  await page.waitForFunction(() => location.hash.startsWith('#/workspace/server-'));
+  await page.locator('[data-listed]').first().waitFor();
   await visit('server');
-  // The workspace fills from the catalog by itself: wait for Home's NPC count
-  // (the nav shows no counts as an icon rail).
+  // The workspace fills from the catalog by itself: wait for Home's list.
   const server = await page.evaluate(() => location.hash.split('/')[2]);
   await hash(`#/workspace/server-${server}`);
-  await page.waitForFunction(() => /^[1-9]\d*$/.test(document.querySelector('.ui-home-card[data-job="npcs"] [data-testid="home-count"]')?.textContent?.trim() || ''));
+  await page.locator('[data-listed]').first().waitFor();
   await visit('server catalog opened');
   await walk('server');
   await page.goto(`${url}/#/`);

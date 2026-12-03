@@ -241,14 +241,3 @@ class _NpcModulesTabState extends State<NpcModulesTab> {
   }
 }
 
-/// The NPC's or group's `attributes` with a one-line note for groups.
-class NpcAttributesNote extends StatelessWidget {
-  const NpcAttributesNote({required this.group, super.key});
-
-  final bool group;
-
-  @override
-  Widget build(BuildContext context) => group
-      ? mutedLine('Members take each value set here unless they set their own.')
-      : const Component.fragment(<Widget>[]);
-}

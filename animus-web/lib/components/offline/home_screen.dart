@@ -1,8 +1,7 @@
 /// The start page. A first visit shows three ways in (pair a server, try the
 /// examples, open my files) with Blank workspace and Import under them. A
 /// returning visit lists what to continue first (paired servers with their
-/// state, then the workspaces kept in this browser) and every way in below,
-/// each with its line.
+/// state, then the workspaces kept in this browser) and every way in below.
 library;
 
 import 'package:arcane_jaspr/arcane_jaspr.dart';
@@ -103,12 +102,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final WorkspaceSnapshot? deleted = store.deleted;
     final bool restorable = deleted != null && !store.workspaces.any((WorkspaceSummary summary) => summary.id == deleted.id);
     return dom.main_(classes: 'ui-start', attributes: const <String, String>{'aria-labelledby': mainHeadingId}, <Widget>[
-      Row(spacing: 16, children: <Widget>[
-        const BrandMark(size: 40, classes: 'ui-start-mark'),
-        stack(spacing: 4, <Widget>[
-          const dom.h1(id: mainHeadingId, classes: 'ui-title', attributes: <String, String>{'tabindex': '-1'}, <Widget>[Component.text('Animus web editor')]),
-          mutedText('Edit NPCs, shops and behaviors in the browser.'),
-        ]),
+      const Row(spacing: 16, children: <Widget>[
+        BrandMark(size: 40, classes: 'ui-start-mark'),
+        dom.h1(id: mainHeadingId, classes: 'ui-title', attributes: <String, String>{'tabindex': '-1'}, <Widget>[Component.text('Animus web editor')]),
       ]),
       if (component.openProblem != null)
         dom.div(attributes: const <String, String>{'data-testid': 'open-problem'}, <Widget>[

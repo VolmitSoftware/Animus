@@ -28,12 +28,9 @@ import 'shell_sidebar.dart' show errorCount;
 import '../ui/stack.dart';
 
 class WorkspaceOverview extends StatelessWidget {
-  const WorkspaceOverview({required this.workspace, required this.ignored, required this.onNavigate, this.upgraded = const <String>[], this.ownRoutes = 0, super.key});
+  const WorkspaceOverview({required this.workspace, required this.ignored, required this.onNavigate, this.upgraded = const <String>[], super.key});
 
   final WorkspaceSnapshot workspace;
-
-  /// NPCs with a route of their own, counted under Movement.
-  final int ownRoutes;
 
   /// Paths in the opened folder or zip that are not editor documents.
   final List<String> ignored;
@@ -59,7 +56,7 @@ class WorkspaceOverview extends StatelessWidget {
     final bool advanced = ModeScope.advanced(context);
     final int hidden = advanced ? 0 : hiddenOnly(counts);
     final List<String> shownUpgrades = advanced ? upgraded : const <String>[];
-    return dom.div(classes: 'ui-home', <Widget>[
+    return dom.div(classes: 'ui-home', attributes: const <String, String>{'data-listed': ''}, <Widget>[
       stack(spacing: 24, <Widget>[
         PageHeader(title: workspace.name),
         if (blank)
@@ -71,14 +68,14 @@ class WorkspaceOverview extends StatelessWidget {
               primary: RowAction('New NPC', () => onNavigate(NewDocumentRoute(workspace.id, DocumentKind.npc))),
             ),
           )
-        else if (hidden > 0)
-          InAdvancedState(count: hidden, landing: hiddenLanding(workspace.id, counts))
         else ...<Widget>[
-          FirstSteps(
-            steps: firstSteps(openedNpc: openedAnNpc(workspace.id), changed: workspace.generation > 1),
-          ),
-          HomeCards(workspaceId: workspace.id, counts: counts, ownRoutes: ownRoutes, server: false),
           NeedsAttention(workspaceId: workspace.id, rows: attention),
+          if (hidden > 0)
+            InAdvancedState(count: hidden, landing: hiddenLanding(workspace.id, counts))
+          else
+            FirstSteps(
+              steps: firstSteps(openedNpc: openedAnNpc(workspace.id), changed: workspace.generation > 1, workspaceId: workspace.id),
+            ),
         ],
         if (shownUpgrades.isNotEmpty || ignored.isNotEmpty)
           dom.section(

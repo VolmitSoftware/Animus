@@ -455,7 +455,7 @@ class _ContextSwitcherState extends State<ContextSwitcher> {
             for (final ServerProfile each in component.hub.servers)
               _row(
                 each.name,
-                ServerRoute(each.id, const <String>[]),
+                WorkspaceRoute(ServerHub.workspaceIdOf(each.id)),
                 current: each.id == serverId,
                 badge: StatusBadge.dotOnly(serverState(component.hub.status(each.id)).$1, tone: serverState(component.hub.status(each.id)).$2),
               ),

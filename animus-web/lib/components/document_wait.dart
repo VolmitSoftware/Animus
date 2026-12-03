@@ -1,7 +1,7 @@
 /// The document frame while a server document opened by its address is not
 /// here yet: a skeleton while it is read, an alert with Retry when the read
-/// fails, and "not in this workspace" when neither the workspace nor the
-/// server's list has it.
+/// fails, and "not found" when neither the workspace nor the
+/// server's list has it. Each state has the page's heading and breadcrumb.
 library;
 
 import 'package:arcane_jaspr/arcane_jaspr.dart';
@@ -12,17 +12,22 @@ import '../state/document_loader.dart';
 import '../state/library.dart';
 import '../state/live_session.dart';
 import '../ui/alert.dart';
+import '../ui/page_header.dart';
+import '../ui/stack.dart';
 import '../ui/skeleton.dart';
 import 'list_page.dart' show listNoun;
 
 class DocumentWait extends StatefulWidget {
-  const DocumentWait({required this.kind, required this.id, required this.entry, required this.onHome, this.session, super.key});
+  const DocumentWait({required this.kind, required this.id, required this.entry, required this.crumbs, required this.onHome, this.session, super.key});
 
   final DocumentKind kind;
   final String id;
 
   /// The catalog's entry for the document; null when it is not listed.
   final LibraryEntry? entry;
+
+  /// The breadcrumb up to the document's job or tab.
+  final List<Crumb> crumbs;
 
   /// The live session of a server workspace; null for a local one.
   final LiveSession? session;
@@ -60,11 +65,17 @@ class _DocumentWaitState extends State<DocumentWait> {
   @override
   Widget build(BuildContext context) {
     final LibraryEntry? entry = component.entry;
-    final String noun = listNoun(component.kind);
+    final String title = entry == null || component.session == null ? missingTitle(component.kind) : entry.name;
+    return stack(spacing: 16, <Widget>[
+      PageHeader(title: title, crumbs: <Crumb>[...component.crumbs, Crumb(title)]),
+      _state(entry),
+    ]);
+  }
+
+  Widget _state(LibraryEntry? entry) {
     if (entry == null || component.session == null) {
       return AppAlert(
         tone: AlertTone.error,
-        title: '${noun[0].toUpperCase()}${noun.substring(1)} not in this workspace',
         message: 'It was renamed or deleted, or the link is from another workspace.',
         action: Button.outline(label: 'Home', size: ButtonSize.sm, onPressed: component.onHome),
       );
@@ -73,7 +84,7 @@ class _DocumentWaitState extends State<DocumentWait> {
     if (result != null && result.missing.isNotEmpty) {
       return AppAlert(
         tone: AlertTone.error,
-        title: '${entry.name} is gone from the server',
+        title: 'Gone from the server',
         message: 'It was deleted or moved on the server.',
         action: Button.outline(label: 'Home', size: ButtonSize.sm, onPressed: component.onHome),
       );
@@ -90,4 +101,10 @@ class _DocumentWaitState extends State<DocumentWait> {
     }
     return Skeleton(rows: 8, label: _reading || entry.loading ? 'Loading ${entry.name}' : 'Waiting for ${entry.name}');
   }
+}
+
+/// The heading of a document address nothing answers to: "NPC not found".
+String missingTitle(DocumentKind kind) {
+  final String noun = listNoun(kind);
+  return '${noun[0].toUpperCase()}${noun.substring(1)} not found';
 }

@@ -67,12 +67,6 @@ class _RigAnimationsPanelState extends State<RigAnimationsPanel> {
           if (entry.value == _rigId) entry.key,
       ]..sort();
 
-  static String? _role(String name) => switch (name) {
-        'idle' => 'Plays while the NPC stands.',
-        'walk' => 'Plays while the NPC walks.',
-        _ => null,
-      };
-
   /// This rig's animations go by what follows the rig's id ("walk" for
   /// town:golem/walk); others keep their whole id.
   String _shortId(String id) => id.startsWith('$_rigId/') ? id.substring(_rigId.length + 1) : id;
@@ -169,7 +163,6 @@ class _RigAnimationsPanelState extends State<RigAnimationsPanel> {
     final bool exists = component.documents.containsKey(id);
     final String? rig = component.documents[id];
     final bool foreign = exists && rig != _rigId;
-    final String? role = _role(name);
     return dom.div(classes: 'animus-rig-name', styles: stackStyles(gap: Gap.xs), attributes: <String, String>{'data-name': name, if (!exists || foreign) 'data-broken': ''}, <Widget>[
       ActionRow(
         leading: <Widget>[
@@ -197,7 +190,6 @@ class _RigAnimationsPanelState extends State<RigAnimationsPanel> {
         ],
         more: <AppMenuEntry>[AppMenuEntry('Remove name', () => _remove(name), destructive: true)],
       ),
-      if (role != null) mutedLine(role),
       if (!exists)
         AppAlert(
           tone: AlertTone.warning,
@@ -245,7 +237,6 @@ class NewAnimationDialog extends StatelessWidget {
           Field(
             label: 'Name',
             forId: 'rig-new-animation-name',
-            hint: 'Behaviors play it by this name.',
             error: problem,
             child: TextInput(
               id: 'rig-new-animation-name',

@@ -18,6 +18,8 @@ import '../../logic/npc/route_model.dart';
 import '../info_tip.dart';
 import '../rig/rig_gizmo.dart' show eventNumber;
 import 'npc_layout.dart';
+import 'route_map.dart' show routeHitPaint, routeHitScale;
+import '../../services/browser.dart' show coarsePointer;
 
 int _nextPositionGridId = 0;
 
@@ -213,11 +215,27 @@ class _PositionGridState extends State<PositionGrid> {
     final (int, double, double)? drag = _drag;
     final double x = drag != null && drag.$1 == index ? drag.$2 : mark.x;
     final double z = drag != null && drag.$1 == index ? drag.$3 : mark.z;
+    void grab(web.Event event) {
+      event.preventDefault();
+      event.stopPropagation();
+      _grab(index, bounds);
+    }
+
     return Component.element(
       tag: 'g',
       key: ValueKey<String>('mark:$index'),
       classes: 'animus-route-node${selected ? ' is-selected' : ''}',
       children: <Component>[
+        if (coarsePointer())
+          dom.circle(
+            const <Component>[],
+            cx: _n(x),
+            cy: _n(z),
+            r: _n(radius * routeHitScale),
+            classes: 'animus-route-hit',
+            attributes: <String, String>{...routeHitPaint, 'data-hit-for': '$_gridId-mark-$index'},
+            events: <String, void Function(web.Event)>{'pointerdown': grab, 'click': (web.Event event) => event.stopPropagation()},
+          ),
         dom.circle(
           const <Component>[],
           cx: _n(x),
@@ -235,11 +253,7 @@ class _PositionGridState extends State<PositionGrid> {
           },
           events: <String, void Function(web.Event)>{
             'keydown': (web.Event event) => _key(event, index),
-            'pointerdown': (web.Event event) {
-              event.preventDefault();
-              event.stopPropagation();
-              _grab(index, bounds);
-            },
+            'pointerdown': grab,
             'click': (web.Event event) => event.stopPropagation(),
           },
         ),

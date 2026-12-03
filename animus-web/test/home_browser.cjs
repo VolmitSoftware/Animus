@@ -97,7 +97,7 @@ async function run(browser, viewport, label) {
   await page.getByRole('button', {name: 'Open examples', exact: true}).click();
   await page.waitForFunction(() => /#\/workspace\/[^/]+$/.test(location.hash));
   await page.getByRole('heading', {level: 1, name: 'Examples'}).waitFor();
-  await page.locator('[data-testid="home-count"]').first().waitFor();
+  await page.locator('[data-listed]').first().waitFor();
   const firstSteps = page.getByTestId('first-steps');
   await firstSteps.waitFor();
   assert.deepEqual(await firstSteps.locator('[data-done]').evaluateAll(items => items.map(item => item.getAttribute('data-done'))), ['false', 'false']);
@@ -151,7 +151,7 @@ async function run(browser, viewport, label) {
   await page.waitForFunction(() => /#\/workspace\/[^/]+$/.test(location.hash));
   const workspace = /#\/workspace\/([^/?]+)/.exec(page.url())[1];
   await page.goto(`${url}/#/workspace/${workspace}/npc/${encodeURIComponent('no/such')}`);
-  await page.getByText('NPC not in this workspace', {exact: true}).waitFor();
+  await page.getByRole('heading', {level: 1, name: 'NPC not found'}).waitFor();
   await page.getByRole('button', {name: 'Home', exact: true}).click();
   await page.getByRole('heading', {level: 1, name: 'Examples'}).waitFor();
 
@@ -159,7 +159,7 @@ async function run(browser, viewport, label) {
   await page.getByRole('button', {name: 'Hide first steps'}).click();
   await page.getByTestId('first-steps').waitFor({state: 'detached'});
   await page.reload();
-  await page.locator('[data-testid="home-count"]').first().waitFor();
+  await page.locator('[data-listed]').first().waitFor();
   assert.equal(await page.getByTestId('first-steps').count(), 0, 'the first steps stay hidden');
 
   // The export fixture as a data folder: Home counts, and the broken NPC needs attention.
@@ -168,8 +168,8 @@ async function run(browser, viewport, label) {
   const attention = page.locator('.ui-attention-row');
   assert.equal(await attention.count(), 1);
   assert.match(await attention.innerText(), /Broken/);
-  const cards = await page.locator('.ui-home-card').evaluateAll(found => found.map(card => [card.getAttribute('data-job'), card.querySelector('[data-testid="home-count"]').textContent]));
-  assert.deepEqual(Object.fromEntries(cards).npcs, '3', `${label}: NPC count on Home`);
+  const npcLink = page.locator('.ui-nav a.sidebar-link[href$="/npcs"] .sidebar-badge');
+  if (await npcLink.count()) assert.equal((await npcLink.textContent()).trim(), '3', `${label}: NPC count in the nav`);
   await attention.click();
   await page.waitForFunction(() => decodeURIComponent(location.hash).includes('/npc/examples/broken'));
   await page.getByRole('heading', {level: 1, name: 'Broken'}).waitFor();
@@ -177,7 +177,7 @@ async function run(browser, viewport, label) {
 
   // Files from an older Animus are upgraded as they open; Advanced lists them.
   await openFolder(page, upgradesFolder);
-  await page.locator('[data-testid="home-count"]').first().waitFor();
+  await page.locator('[data-listed]').first().waitFor();
   assert.equal(await page.locator('[data-testid="upgraded-files"]').count(), 0, 'Simple leaves the file list out');
   await setMode(page, 'advanced');
   const upgraded = page.locator('[data-testid="upgraded-files"]');

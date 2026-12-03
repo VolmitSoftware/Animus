@@ -327,12 +327,12 @@ async function server(browser, width) {
   await page.goto(`${site}/#/pair/${code}`);
   await page.getByTestId('pair-submit').waitFor();
   await page.getByRole('button', {name: 'Pair', exact: true}).click();
-  await page.waitForFunction(() => location.hash.startsWith('#/server/'));
+  await page.waitForFunction(() => location.hash.startsWith('#/workspace/server-'));
   await saveState(page).filter({hasText: 'Up to date'}).waitFor();
   await frameManners(page, width);
   // Home lists the server; the NPC opens by its address. Advanced adds the
   // fields that make its Basics tab longer than a 900 px window.
-  await page.locator('[data-testid="home-count"]').first().waitFor();
+  await page.locator('[data-listed]').first().waitFor();
   await setMode(page, 'advanced');
   await page.evaluate(() => { location.hash = location.hash.replace(/^#\/server\/([^/]+).*$/, '#/workspace/server-$1/npc/examples%2Fgreeter'); });
   await page.waitForFunction(() => decodeURIComponent(location.hash).includes('/npc/examples/greeter'));

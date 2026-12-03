@@ -240,7 +240,6 @@ class _MenuEditorState extends State<MenuEditor> {
             'Show when',
             '$path.show',
             _diagnostics,
-            help: showWhenHelp,
             tip: showWhenTip,
             (String id) => AutocompleteInput(
               id: id,
@@ -294,7 +293,6 @@ class _MenuEditorState extends State<MenuEditor> {
         'Show when',
         r'$.show',
         d,
-        help: showWhenHelp,
         tip: showWhenTip,
         (String id) => AutocompleteInput(
           id: id,

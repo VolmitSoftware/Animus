@@ -534,8 +534,7 @@ class _NewDocumentPageState extends State<NewDocumentPage> {
         ],
       ),
       dom.div(classes: 'ui-doc-form', <Widget>[
-        if (kind == null || mode == EditorMode.advanced) _kindField(kind, mode),
-        if (_returning) const Text('Create takes you back and picks it there.', size: FontSize.sm, color: TextColor.muted, element: 'p'),
+        if (kind == null) _kindChoices(mode) else if (mode == EditorMode.advanced) _kindField(kind, mode),
         ...fields,
         ?problem,
         if (kind != null && kind != DocumentKind.recording)
@@ -569,12 +568,30 @@ class _NewDocumentPageState extends State<NewDocumentPage> {
     );
   }
 
+  /// Every kind this page makes, as links: the page's choices in view.
+  Widget _kindChoices(EditorMode mode) => dom.nav(attributes: const <String, String>{'aria-label': 'Kinds'}, <Widget>[
+        Carpet(minItemWidth: 200, gap: 12, children: <Widget>[
+          for (final DocumentKind each in newPageKinds(mode))
+            Card(
+              href: NewDocumentRoute(component.workspace.id, each).format(),
+              classes: 'ui-new-kind',
+              padding: const EdgeInsets.all(16),
+              attributes: <String, String>{'data-kind': each.wireName},
+              children: <Widget>[
+                stack(spacing: 4, <Widget>[
+                  Text(_sentenceStart(listNoun(each)), weight: FontWeight.w500),
+                  Text(kindPurpose(each), size: FontSize.sm, color: TextColor.muted),
+                ]),
+              ],
+            ),
+        ]),
+      ]);
+
   Widget _kindField(DocumentKind? kind, EditorMode mode) {
     final List<DocumentKind> kinds = newPageKinds(mode, current: kind);
     return Field(
       label: 'Kind',
       forId: 'new-kind',
-      hint: kind == null ? 'Pick what to make.' : null,
       child: AnimusSelect.values(
         id: 'new-kind',
         value: kind?.wireName,

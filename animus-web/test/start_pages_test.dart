@@ -51,11 +51,15 @@ void main() {
       }
     });
 
-    test('should keep a short explanation for every way in on a returning visit', () {
+    test('should keep a line only where a step comes first on a returning visit', () {
       final List<StartWay> ways = startWays(returning: true);
       expect(ways.map((StartWay way) => way.action), <StartAction>[StartAction.pair, StartAction.examples, StartAction.files, StartAction.blank, StartAction.import]);
       for (final StartWay way in ways) {
-        expect(way.line, isNotEmpty, reason: way.title);
+        if (way.action == StartAction.pair) {
+          expect(way.line, contains(pairCommand));
+        } else {
+          expect(way.line, isNull, reason: way.title);
+        }
         expect(way.title.split(' ').length, lessThanOrEqualTo(3), reason: 'a label of 1 to 3 words: ${way.title}');
         expect(way.buttons, isNotEmpty);
       }

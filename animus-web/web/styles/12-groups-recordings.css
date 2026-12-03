@@ -110,7 +110,7 @@
 
 @container (min-width: 52rem) {
   .animus-route-body {
-    grid-template-columns: minmax(0, 60vh) minmax(18rem, 24rem);
+    grid-template-columns: minmax(0, var(--route-view, 60vh)) minmax(18rem, 1fr);
     grid-template-areas: 'view points' 'point points';
     justify-content: start;
   }

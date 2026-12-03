@@ -149,7 +149,7 @@ async function walkScreens(page, {url, fake, width, wanted = () => true, check, 
   const setMode = async mode => {
     await page.evaluate(value => window.localStorage.setItem('animus.mode', value), mode);
     await page.reload();
-    await page.locator('.ui-save-bar, [data-testid="home-count"]').first().waitFor();
+    await page.locator('.ui-save-bar, [data-listed]').first().waitFor();
   };
   const dialog = async (name, open) => {
     if (!wanted(name)) return;
@@ -167,7 +167,7 @@ async function walkScreens(page, {url, fake, width, wanted = () => true, check, 
   await page.getByRole('heading', {name: 'Animus web editor'}).waitFor();
   if (pages) await visit('start');
   await page.getByRole('button', {name: 'Open examples'}).click();
-  await page.locator('[data-testid="home-count"]').first().waitFor();
+  await page.locator('[data-listed]').first().waitFor();
   const workspace = /#\/workspace\/([^/?]+)/.exec(page.url())[1];
 
   // Simple: the shop as an owner first meets it.
@@ -188,7 +188,7 @@ async function walkScreens(page, {url, fake, width, wanted = () => true, check, 
       await page.getByRole('menuitem', {name: 'Delete workspace'}).click();
     });
     await hash(`#/workspace/${workspace}`);
-    await page.locator('[data-testid="home-count"]').first().waitFor();
+    await page.locator('[data-listed]').first().waitFor();
     await visit('workspace');
     await dialog('shortcuts dialog', async () => {
       await page.locator('body').click({position: {x: 1, y: page.viewportSize().height - 1}});
@@ -253,8 +253,8 @@ async function walkScreens(page, {url, fake, width, wanted = () => true, check, 
   await page.getByTestId('pair-submit').waitFor();
   if (pages) await visit('pair');
   await page.getByTestId('pair-submit').click();
-  await page.waitForFunction(() => location.hash.startsWith('#/server/'));
-  await page.locator('[data-testid="home-count"]').first().waitFor();
+  await page.waitForFunction(() => location.hash.startsWith('#/workspace/server-'));
+  await page.locator('[data-listed]').first().waitFor();
   if (pages) await visit('server');
   const server = await page.evaluate(() => location.hash.split('/')[2]);
   await hash(`#/workspace/server-${server}`);

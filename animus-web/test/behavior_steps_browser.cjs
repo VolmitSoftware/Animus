@@ -135,7 +135,7 @@ async function flow(context, viewport, tag, theme) {
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', {name: 'Open folder'}).first().click();
   await (await chooser).setFiles(exportFolder);
-  await page.locator('[data-testid="home-count"]').first().waitFor().catch(() => {});
+  await page.locator('[data-listed]').first().waitFor().catch(() => {});
 
   // New behavior offers the templates, shows the folder and, in
   // Advanced, the id it will get.

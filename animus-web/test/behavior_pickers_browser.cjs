@@ -88,9 +88,9 @@ async function run(browser, viewport, label, theme) {
   await page.goto(`${site}/#/pair/${code}`);
   await page.getByTestId('pair-submit').waitFor();
   await page.getByRole('button', {name: 'Pair', exact: true}).click();
-  await page.waitForFunction(() => location.hash.startsWith('#/server/'));
+  await page.waitForFunction(() => location.hash.startsWith('#/workspace/server-'));
   await page.locator('[data-testid="context-state"]', {hasText: 'Online'}).waitFor({timeout: 20000});
-  await page.locator('[data-testid="home-count"]').first().waitFor();
+  await page.locator('[data-listed]').first().waitFor();
   // Modules is an Advanced tab of the NPC.
   await setMode(page, 'advanced');
   // The workspace fills from the catalog by itself; open the first NPC by its address.

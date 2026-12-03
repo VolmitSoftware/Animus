@@ -63,7 +63,7 @@ class ServerOverview extends StatelessWidget {
     final bool listed = session.catalogLoaded || store.libraryCounts().values.any((int count) => count > 0);
     final ServerBinding? binding = session.binding;
     final int hidden = ModeScope.advanced(context) ? 0 : hiddenOnly(store.libraryCounts());
-    return dom.div(classes: 'ui-home', <Widget>[
+    return dom.div(classes: 'ui-home', attributes: <String, String>{if (listed) 'data-listed': ''}, <Widget>[
       stack(spacing: 24, <Widget>[
         // The top bar already says whether it is online; Advanced shows the details below.
         PageHeader(title: connection.profile.name),
@@ -90,14 +90,14 @@ class ServerOverview extends StatelessWidget {
           ),
         if (!listed)
           const Skeleton(rows: 4, label: 'Loading the server\'s files')
-        else if (hidden > 0)
-          InAdvancedState(count: hidden, landing: hiddenLanding(workspaceId, store.libraryCounts()))
         else ...<Widget>[
-          FirstSteps(
-            steps: firstSteps(openedNpc: openedAnNpc(workspaceId), changed: session.drafts.isNotEmpty || (binding?.history.isNotEmpty ?? false), applied: binding?.history.isNotEmpty ?? false),
-          ),
-          HomeCards(workspaceId: workspaceId, counts: store.libraryCounts(), ownRoutes: store.libraryOwnRoutes(), server: true),
           NeedsAttention(workspaceId: workspaceId, rows: _attention(store)),
+          if (hidden > 0)
+            InAdvancedState(count: hidden, landing: hiddenLanding(workspaceId, store.libraryCounts()))
+          else
+            FirstSteps(
+              steps: firstSteps(openedNpc: openedAnNpc(workspaceId), changed: session.drafts.isNotEmpty || (binding?.history.isNotEmpty ?? false), applied: binding?.history.isNotEmpty ?? false, workspaceId: workspaceId),
+            ),
         ],
         if (ModeScope.advanced(context)) ServerDetails(hub: hub, session: session),
       ]),

@@ -1,6 +1,6 @@
 /// Help on a label or heading: the text followed by the kit's square (i)
-/// button ([TipLabel]), which shows the tip on hover or focus and pins it on
-/// a click or tap, with a Docs link.
+/// button ([TipLabel]), which opens the tip and its Docs link on a click,
+/// tap, Enter or Space.
 library;
 
 import 'package:arcane_jaspr/arcane_jaspr.dart';

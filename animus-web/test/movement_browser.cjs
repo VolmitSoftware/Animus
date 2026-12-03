@@ -123,12 +123,12 @@ async function local(browser, viewport, theme, tag) {
   await page.waitForFunction(() => /#\/workspace\//.test(location.hash));
   const workspace = /#\/workspace\/([^/?]+)/.exec(page.url())[1];
 
-  // Movement: Routes first, with the contrast line, a shared route and an NPC's own.
+  // Movement: Routes first, with how they split, a shared route and an NPC's own.
   await openJob(page, 'Routes');
   await page.getByRole('heading', {name: 'Routes', level: 1}).waitFor();
   const tabs = page.getByRole('tablist', {name: 'Routes'});
   assert.equal(await tabs.getByRole('tab', {name: 'Routes'}).getAttribute('aria-selected'), 'true');
-  await page.locator('.animus-movement-line', {hasText: 'Walks point to point.'}).waitFor();
+  await page.getByText('1 shared, 1 on NPCs', {exact: true}).waitFor();
   // A route with no name of its own reads its id in words.
   assert.deepEqual((await rowTitles(page)).sort(), ['Market round', 'Watchman\'s route']);
   await page.locator('#movement-list .ui-library-row', {hasText: 'Market round'}).getByText('3 points · Used by Porter').waitFor();
@@ -141,7 +141,7 @@ async function local(browser, viewport, theme, tag) {
 
   // Recordings tab, and the old recordings address lands on it.
   await go(page, `#/workspace/${workspace}/recordings`);
-  await page.locator('.animus-movement-line', {hasText: 'Replays what you did.'}).waitFor();
+  await page.getByRole('heading', {name: 'Recordings', level: 1}).waitFor();
   assert.equal(await page.getByRole('tab', {name: 'Recordings'}).getAttribute('aria-selected'), 'true');
   assert.deepEqual(await rowTitles(page), ['Market loop']);
   await page.locator('#movement-list .ui-library-row').getByText('4 s · world · Used by Stall Keeper').waitFor();
@@ -156,7 +156,7 @@ async function local(browser, viewport, theme, tag) {
 
   // New route: a name, Create, and the new route opens.
   await page.getByRole('tab', {name: 'Routes'}).click();
-  await page.locator('.animus-movement-line', {hasText: 'Walks point to point.'}).waitFor();
+  await page.getByRole('heading', {name: 'Routes', level: 1}).waitFor();
   await page.locator('[data-testid="list-new"]').click();
   await page.locator('#new-route').getByLabel('Name').fill('Gate loop');
   await page.locator('#new-route').getByRole('button', {name: 'Create'}).click();
@@ -379,7 +379,7 @@ async function server(browser) {
   page.on('console', (message) => { if (message.type() === 'error' && !/status of 429|404|Failed to load resource/.test(message.text())) errors.push(message.text()); });
   await page.goto(`${site}/#/pair/${code}`);
   await page.getByRole('button', {name: 'Pair', exact: true}).click();
-  await page.waitForFunction(() => location.hash.startsWith('#/server/'));
+  await page.waitForFunction(() => location.hash.startsWith('#/workspace/server-'));
   await waitOnline(page);
   const workspace = `server-${decodeURIComponent((await page.evaluate(() => location.hash)).split('/')[2])}`;
   await go(page, `#/workspace/${encodeURIComponent(workspace)}/list/route`);

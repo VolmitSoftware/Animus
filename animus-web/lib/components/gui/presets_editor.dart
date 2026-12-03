@@ -107,11 +107,10 @@ class _PresetsEditorState extends State<PresetsEditor> {
       classes: 'ui-doc-form',
       attributes: const <String, String>{'role': 'region', 'aria-label': 'Presets'},
       <Widget>[stack(spacing: 16, <Widget>[
-        const AppAlert(message: 'Only Gloss reads presets. Animus refuses a file that names one; its page offers to copy the fields in.'),
         Field(
           label: 'For',
           forId: 'animus-presets-kind',
-          tip: 'The kind of file these defaults and presets fill.',
+          tip: 'The kind of file these defaults and presets fill. Only Gloss reads presets; Animus refuses a file that names one.',
           child: AnimusSelect.values(
             id: 'animus-presets-kind',
             value: _kind,

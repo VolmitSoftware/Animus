@@ -131,7 +131,7 @@ EditorRoute jobRoute(NavJob job, String workspaceId, {Map<DocumentKind, int>? co
 
 /// The job the page at [route] belongs to, for the nav's current entry.
 String? currentJob(EditorRoute route) => switch (route) {
-      WorkspaceRoute() || ServerRoute() => 'home',
+      WorkspaceRoute() => 'home',
       NpcListRoute() => 'npcs',
       RecordingListRoute() => 'movement',
       SyncRoute() => 'send',

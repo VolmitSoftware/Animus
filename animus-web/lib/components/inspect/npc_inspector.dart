@@ -205,7 +205,6 @@ class _NpcInspectorState extends State<NpcInspector> {
       NpcTab.talk => NpcTalkTab(form: form, extras: extras, onReveal: reveal, inUse: inUse),
       NpcTab.combat => _combat(form),
       NpcTab.attributes => tabBody(<Widget>[
-          NpcAttributesNote(group: form.group),
           AttributesEditor(
             value: form.doc[attributesField],
             specs: attributeSpecs(form.schema),

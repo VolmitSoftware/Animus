@@ -56,9 +56,9 @@ async function run(browser, viewport, label, theme) {
 
   await page.goto(`${site}/#/pair/${code}`);
   await page.getByTestId('pair-submit').click();
-  await page.waitForFunction(() => location.hash.startsWith('#/server/'));
+  await page.waitForFunction(() => location.hash.startsWith('#/workspace/server-'));
   await waitOnline(page);
-  await page.locator('[data-testid="home-count"]').first().waitFor();
+  await page.locator('[data-listed]').first().waitFor();
   await page.evaluate((id) => { location.hash = location.hash.replace(/^#\/server\/([^/]+).*$/, `#/workspace/server-$1/npc/${encodeURIComponent(id)}`); }, npc);
   await page.locator('.ui-page-header').waitFor();
 

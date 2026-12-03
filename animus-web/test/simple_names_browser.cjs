@@ -128,7 +128,7 @@ function scan(page, ids) {
   try {
     await page.goto(`${site}/#/pair/${code}`);
     await page.getByRole('button', {name: 'Pair', exact: true}).click();
-    await page.waitForFunction(() => location.hash.startsWith('#/server/'));
+    await page.waitForFunction(() => location.hash.startsWith('#/workspace/server-'));
     await page.waitForFunction(() => /Up to date/.test(document.querySelector('.ui-save-bar')?.innerText || ''), null, {timeout: 60000});
     const workspace = await page.evaluate(() => `server-${location.hash.split('/')[2]}`);
     const go = async hash => {

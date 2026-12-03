@@ -456,7 +456,7 @@ class _CitizensScreenState extends State<CitizensScreen> {
 
   void _openServer() {
     final String? id = _server.serverId;
-    if (id != null) component.onNavigate(ServerRoute(id, const <String>[]));
+    if (id != null) component.onNavigate(WorkspaceRoute(ServerHub.workspaceIdOf(id)));
   }
 
   // Next steps of a browser conversion.
@@ -508,7 +508,13 @@ class _CitizensScreenState extends State<CitizensScreen> {
     final int last = _lastStep;
     if (_step > last) _step = last;
     final List<Widget> page = <Widget>[
-      const PageHeader(title: converterTitle),
+      PageHeader(title: converterTitle, crumbs: <Crumb>[
+        if (component.landmark || component.store.workspace == null)
+          const Crumb('All workspaces', href: '#/')
+        else
+          Crumb(component.store.workspace!.name, href: WorkspaceRoute(component.store.workspace!.id).format()),
+        const Crumb(converterTitle),
+      ]),
       AppTabs(
         id: 'animus-import-steps',
         label: 'Import steps',

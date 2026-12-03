@@ -31,6 +31,7 @@ import '../../ui/action_row.dart';
 import '../../ui/mode.dart';
 import '../../ui/problem_text.dart';
 import '../../model/animus_document.dart';
+import '../../services/browser.dart' show coarsePointer;
 
 /// A problem shown on a slot: `error` or `warning`, and its text.
 typedef SlotProblem = ({String severity, String message});
@@ -274,6 +275,8 @@ class _ItemSlotsState extends State<ItemSlots> {
     return dom.div(styles: _slotsStyles, <Widget>[
       dom.div(
         classes: captioned ? 'animus-item-slots-captioned' : 'animus-chest-screen animus-item-slots-screen',
+        // A finger gets 44 px captioned slots.
+        styles: captioned && coarsePointer() ? const dom.Styles(raw: <String, String>{'--mc-px': 'calc(44px / 18)'}) : null,
         attributes: <String, String>{'role': 'group', 'aria-label': component.label},
         <Widget>[
           dom.div(

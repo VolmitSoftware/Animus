@@ -63,7 +63,7 @@ class _ContinueListState extends State<ContinueList> {
 
   void _open(ContinueRow row) {
     final ServerProfile? server = row.server;
-    component.onNavigate(server != null ? ServerRoute(server.id, const <String>[]) : WorkspaceRoute(row.workspace!.id));
+    component.onNavigate(WorkspaceRoute(server != null ? ServerHub.workspaceIdOf(server.id) : row.workspace!.id));
   }
 
   Future<void> _export(WorkspaceSummary summary) => _run('export ${summary.name}', () async {

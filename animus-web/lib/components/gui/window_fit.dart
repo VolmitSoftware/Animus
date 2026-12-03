@@ -85,6 +85,7 @@ class _WindowFitState extends State<WindowFit> {
       naturalHeight: shown.height / _zoom,
       roomHeight: windowRoomHeight(band: component.band, viewportHeight: web.window.innerHeight.toDouble(), chrome: chrome),
       dpr: web.window.devicePixelRatio,
+      touchSlot: web.window.matchMedia('(pointer: coarse)').matches ? touchSlotPixels : null,
     );
     if ((zoom - _zoom).abs() > 1e-6) setState(() => _zoom = zoom);
   }

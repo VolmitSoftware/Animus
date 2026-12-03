@@ -37,7 +37,6 @@ const mode = page => page.evaluate(() => localStorage.getItem('animus.mode'));
 async function simpleHome(page, count) {
   const home = page.locator('#animus-main .ui-home');
   await home.getByText(`${count} files are in Advanced.`, {exact: true}).waitFor();
-  assert.equal(await home.locator('.ui-home-card').count(), 0, 'no empty job cards');
   assert.equal(await home.getByTestId('switch-to-advanced').count(), 1);
 }
 
@@ -82,7 +81,7 @@ async function simpleHome(page, count) {
     const {code} = await control('pair?paths=both', {});
     await page.goto(`${site}/#/pair/${code}`);
     await page.getByRole('button', {name: 'Pair', exact: true}).click();
-    await page.waitForFunction(() => location.hash.startsWith('#/server/'));
+    await page.waitForFunction(() => location.hash.startsWith('#/workspace/server-'));
     await simpleHome(page, 2);
     const workspace = await page.evaluate(() => `server-${location.hash.split('/')[2]}`);
     console.log('ok paired: Home says 2 in Advanced');

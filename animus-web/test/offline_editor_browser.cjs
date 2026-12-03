@@ -283,7 +283,7 @@ async function run(browser, viewport, label, skinFile) {
   const {code: pairing} = await control('pair?paths=direct', {});
   await go(page, `#/pair/${pairing}`);
   await page.getByRole('button', {name: 'Pair', exact: true}).click();
-  await page.waitForFunction(() => location.hash.startsWith('#/server/'));
+  await page.waitForFunction(() => location.hash.startsWith('#/workspace/server-'));
   await page.locator('.ui-save-bar').waitFor();
   await go(page, `${base}/sync`);
   await page.locator('[data-testid="send-server-state"]', {hasText: 'Online'}).waitFor({timeout: 20000});

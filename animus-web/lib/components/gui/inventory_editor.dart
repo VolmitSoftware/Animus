@@ -33,6 +33,7 @@ import 'gui_fields.dart';
 import 'gui_rows.dart';
 import 'gui_split.dart';
 import 'presets_editor.dart';
+import '../info_tip.dart';
 import '../select/animus_select.dart';
 import '../suggest/autocomplete_input.dart';
 import '../../ui/field.dart';
@@ -186,7 +187,11 @@ class _InventoryEditorState extends State<InventoryEditor> {
           }),
         ),
       ],
-      status: brush == null ? 'Click a slot to edit it.' : 'Painting ${brush == ' ' ? 'empty slots' : 'key $brush'}: click or drag over slots.',
+      status: brush != null
+          ? 'Painting ${brush == ' ' ? 'empty slots' : 'key $brush'}'
+          : _slot == null
+              ? countOf(layout.cells.length, 'slot')
+              : 'Slot $_slot',
       statusTip: 'Each letter is the mask key that draws the slot. Sample viewer: Steve at 12:00; server values show as ?.',
       child: previewPane(<Widget>[
         ChestWindow(
@@ -238,18 +243,18 @@ class _InventoryEditorState extends State<InventoryEditor> {
     final ChestCell cell = layout.cell(slot);
     final List<JsonStep>? definition = cell.definition;
     final List<JsonStep> slotSteps = <JsonStep>[..._owner('slots'), '$slot'];
-    final String where = switch (cell.source) {
-      ChestCellSource.mask => 'Key ${cell.maskChar}: every ${cell.maskChar} slot shows this.',
-      ChestCellSource.slot => 'Own slot, drawn over the mask.',
-      ChestCellSource.list || ChestCellSource.entry => 'List entry. Every entry uses this template.',
-      _ => cell.maskChar == null ? 'Empty slot.' : 'Letter ${cell.maskChar} has no key yet.',
+    final (String where, String? whereTip) = switch (cell.source) {
+      ChestCellSource.mask => ('Key ${cell.maskChar}', 'Every ${cell.maskChar} slot shows this key, so a change here shows in all of them.'),
+      ChestCellSource.slot => ('Own slot', 'Drawn over the mask letter.'),
+      ChestCellSource.list || ChestCellSource.entry => ('List entry', 'Every entry uses this template.'),
+      _ => (cell.maskChar == null ? 'Empty slot' : 'Letter ${cell.maskChar} has no key yet.', null),
     };
     final bool keyed = cell.source != ChestCellSource.slot && cell.source != ChestCellSource.list && cell.source != ChestCellSource.entry;
     return stack(spacing: 16, <Widget>[
       ActionRow(
         label: 'Slot',
         leading: <Widget>[
-          mutedText(where),
+          withTip(mutedText(where), whereTip),
         ],
         more: <AppMenuEntry>[if (cell.source == ChestCellSource.slot) AppMenuEntry('Use the mask', () => _write(slotSteps, null))],
         secondary: <RowAction>[
@@ -348,7 +353,6 @@ class _InventoryEditorState extends State<InventoryEditor> {
         'Show when',
         r'$.show',
         d,
-        help: 'Empty shows it to everyone.',
         tip: showWhenTip,
         (String id) => AutocompleteInput(
           id: id,

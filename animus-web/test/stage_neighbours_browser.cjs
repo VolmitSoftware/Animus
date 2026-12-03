@@ -101,7 +101,7 @@ async function run(browser, viewport, theme, label) {
 
   await page.goto(`${site}/#/pair/${code}`);
   await page.getByRole('button', {name: 'Pair', exact: true}).click();
-  await page.waitForFunction(() => location.hash.startsWith('#/server/'));
+  await page.waitForFunction(() => location.hash.startsWith('#/workspace/server-'));
   const serverId = decodeURIComponent((await page.evaluate(() => location.hash)).split('/')[2]);
   await page.locator('[data-testid="context-state"]', {hasText: 'Online'}).waitFor();
   const workspace = encodeURIComponent(`server-${serverId}`);

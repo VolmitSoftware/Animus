@@ -50,7 +50,8 @@ void main() {
         const DocumentRoute('ws-1', DocumentKind.npc, 'town/guard', ViewMode.visual, 'movement'),
         const DocumentRoute('ws-1', DocumentKind.npc, 'town/guard', ViewMode.code, 'movement'),
         const PairRoute('ANM1.eyJ2IjoxfQ'),
-        const ServerRoute('sha256:ab', <String>['npcs', 'town/guard']),
+        const WorkspaceRoute('server-sha256:ab'),
+        const NotFoundRoute('#/nowhere/at/all'),
       ];
       for (final EditorRoute route in routes) {
         expect(EditorRoute.parse(route.format()), route, reason: route.format());
@@ -63,11 +64,30 @@ void main() {
       expect(EditorRoute.parse('#/pair/ANM1.eyJ2IjoxfQ'), const PairRoute('ANM1.eyJ2IjoxfQ'));
     });
 
-    test('should fall back to home or the workspace for unknown routes', () {
+    test('should name every address no page answers to as not found', () {
       expect(EditorRoute.parse(''), const HomeRoute());
-      expect(EditorRoute.parse('#/nowhere'), const HomeRoute());
-      expect(EditorRoute.parse('#/workspace/ws-1/unknown/x'), const WorkspaceRoute('ws-1'));
+      expect(EditorRoute.parse('#/'), const HomeRoute());
+      for (final String address in <String>[
+        '#/nowhere',
+        '#nowhere',
+        '#/workspace/ws-1/unknown/x',
+        '#/workspace/ws-1/list/unknown',
+        '#/workspace/ws-1/npc/a/b/c',
+        '#/citizens/extra',
+        '#/pair/a/b',
+        '#/server/sha256:ab',
+      ]) {
+        expect(EditorRoute.parse(address), NotFoundRoute(address), reason: address);
+      }
       expect(EditorRoute.parse('#/workspace/ws-1/npc/a%2Fb?view=bogus'), const DocumentRoute('ws-1', DocumentKind.npc, 'a/b'));
+    });
+
+    test('should name the workspace a page belongs to', () {
+      expect(const DocumentRoute('ws-1', DocumentKind.npc, 'a').workspaceIdOrNull, 'ws-1');
+      expect(const CitizensRoute(workspaceId: 'ws-1').workspaceIdOrNull, 'ws-1');
+      expect(const CitizensRoute().workspaceIdOrNull, isNull);
+      expect(const NotFoundRoute('#/x').workspaceIdOrNull, isNull);
+      expect(const HomeRoute().workspaceIdOrNull, isNull);
     });
   });
 

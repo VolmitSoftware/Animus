@@ -87,11 +87,11 @@ async function run(browser, viewport, label, theme) {
   // The pairing page leads with the server's name and its fingerprint.
   await page.getByTestId('pair-submit').waitFor();
   await page.getByRole('button', {name: 'Pair', exact: true}).click();
-  await page.waitForFunction(() => location.hash.startsWith('#/server/'));
+  await page.waitForFunction(() => location.hash.startsWith('#/workspace/server-'));
   await page.locator('[data-testid="context-state"]', {hasText: 'Online'}).waitFor({timeout: 20000});
 
   // The workspace fills from the catalog by itself.
-  await page.locator('[data-testid="home-count"]').first().waitFor();
+  await page.locator('[data-listed]').first().waitFor();
   await openFromSidebar(page, 'server-behaviors');
   await showView(page, 'visual');
   const list = page.locator('.animus-server-behaviors');

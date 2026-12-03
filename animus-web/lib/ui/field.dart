@@ -1,6 +1,7 @@
 /// One form row on the library's shadcn Field: the label sits beside the
-/// control from 28rem and above it when narrower. Problems wait while the
-/// control is being typed in ([TypingPause]).
+/// control from 28rem and above it when narrower; a switch or checkbox stays
+/// beside its label at every width. Problems wait while the control is being
+/// typed in ([TypingPause]).
 library;
 
 import 'package:arcane_jaspr/arcane_jaspr.dart';
@@ -76,6 +77,7 @@ class _FieldState extends State<Field> with TypingPause<Field> {
     final ({String? hint, String? tip}) help = component.tip == null ? splitHelp(component.help) : (hint: component.help, tip: null);
     final String? hint = component.hint ?? help.hint, tip = component.tip ?? help.tip;
     final List<Widget> trailing = <Widget>[if (tip != null && tip.trim().isNotEmpty) InfoButton(tip: tip, docs: component.docs)];
+    final bool toggle = component.child is ArcaneToggleSwitch || component.child is ArcaneCheckbox;
     // The asterisk is for the eye; the control carries "required" itself, so
     // the label still names it "Name", not "Name *".
     final Widget label = component.forId != null
@@ -84,7 +86,7 @@ class _FieldState extends State<Field> with TypingPause<Field> {
     return dom.div(events: typingEvents, <Widget>[
       ArcaneFieldGroup(styles: _row, children: <Widget>[
         ArcaneFormField(
-          orientation: FieldOrientation.responsive,
+          orientation: toggle ? FieldOrientation.horizontal : FieldOrientation.responsive,
           labelWidth: fieldLabelWidth,
           controlId: component.forId,
           invalid: errors.isNotEmpty,
@@ -93,7 +95,7 @@ class _FieldState extends State<Field> with TypingPause<Field> {
             ArcaneFieldContent(children: <Widget>[
               // A switch or checkbox is shorter than a text box: it sits
               // centred on the label's line instead of at its top.
-              if (component.child is ArcaneToggleSwitch || component.child is ArcaneCheckbox) dom.div(styles: _controlLine, <Widget>[component.child]) else component.child,
+              if (toggle) dom.div(styles: _controlLine, <Widget>[component.child]) else component.child,
               if (hint != null && hint.trim().isNotEmpty) ArcaneFieldDescription(hint),
               if (errors.isNotEmpty) ArcaneFieldError.list(errors),
               for (final Diagnostic problem in problems)

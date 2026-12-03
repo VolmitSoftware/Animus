@@ -346,7 +346,8 @@ class _RouteEditorState extends State<RouteEditor> {
       attributes: const <String, String>{'role': 'group', 'aria-label': 'Route editor'},
       <Widget>[
         if (!readOnly) _toolbar(spec, ModeScope.advanced(context)),
-        dom.div(classes: 'animus-route-body', <Widget>[
+        // The map's column is as wide as the map, so the list meets it.
+        dom.div(classes: 'animus-route-body', styles: show3d ? null : dom.Styles(raw: <String, String>{'--route-view': 'min(45vh, ${(bounds.width * 1.5).toStringAsFixed(2)}rem)'}), <Widget>[
           dom.div(classes: 'animus-route-view', styles: stackStyles(), <Widget>[
             if (show3d)
               RouteView3d(

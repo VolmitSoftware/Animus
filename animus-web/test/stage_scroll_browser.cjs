@@ -129,7 +129,7 @@ async function run(browser, {viewport, theme}) {
   const {code} = await control('pair?paths=both', {});
   await page.goto(`${url}/#/pair/${code}`);
   await page.getByRole('button', {name: 'Pair', exact: true}).click();
-  await page.waitForFunction(() => location.hash.startsWith('#/server/'));
+  await page.waitForFunction(() => location.hash.startsWith('#/workspace/server-'));
   const serverId = decodeURIComponent((await page.evaluate(() => location.hash)).split('/')[2]);
   await page.locator('[data-testid="context-state"]', {hasText: 'Online'}).waitFor({timeout: 20000});
   await page.goto(`${url}/#/workspace/${encodeURIComponent(`server-${serverId}`)}/npc/${encodeURIComponent(npc.id)}`);

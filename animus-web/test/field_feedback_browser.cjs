@@ -61,7 +61,7 @@ async function quietFeedback(page, label) {
   {
     await startAction(page, 'Open examples');
   }
-  await page.locator('[data-testid="home-count"]').first().waitFor();
+  await page.locator('[data-listed]').first().waitFor();
   const workspace = await page.evaluate(() => location.hash.split('/')[2]);
 
   // A capability switch: the new required argument is focused and pending.
@@ -102,10 +102,10 @@ async function quietFeedback(page, label) {
   await page.locator('h1').first().click();
   await page.locator('.animus-conv-step.has-error').first().waitFor({timeout: 2000});
 
-  // Help tips, the (i) beside a label (focus opens it at once and Tab moves
-  // into its Docs link, see info_tip_browser): Space pins it, Escape closes
-  // it, and a click on the label keeps it shut while the pointer stays. The
-  // conversation's Start label carries one.
+  // Help tips, the (i) beside a label (focus leaves it shut, see
+  // info_tip_browser): Space opens it, Escape closes it, and a click on the
+  // label keeps it shut while the pointer stays. The conversation's Start
+  // label carries one.
   const startField = page.locator('[data-slot="field"]', {has: page.locator('label[for="conv-start"]')}).first();
   const info = startField.locator('[data-animus-info]');
   const tipOpen = () => info.getAttribute('aria-expanded');

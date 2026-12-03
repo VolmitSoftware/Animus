@@ -1,10 +1,10 @@
 // A tip opened by the keyboard never eats a click. On a new NPC's Basics
-// tab it focuses each (i) with the keyboard until one's tip covers a
-// control, clicks that control through the tip, and fails unless the
-// click reaches the control and the tip closes. The open tip's Docs link stays
-// clickable, and a tip opened by hovering its (i) stays open while the
-// pointer moves onto it; opened by the keyboard later, it lets clicks
-// through again. It needs no fake server.
+// tab it opens each (i) with Enter until one's tip covers a control, clicks
+// that control through the tip, and fails unless the click reaches the
+// control and the tip closes. The open tip's Docs link stays clickable,
+// hovering an (i) leaves its tip shut, a tip opened by a click stays open
+// while the pointer moves onto it, and one hovered earlier and opened by the
+// keyboard lets clicks through again. It needs no fake server.
 //
 //   python3 tool/serve_site.py --port <port>
 //   ANIMUS_WEB_URL=http://127.0.0.1:<port> \
@@ -15,10 +15,11 @@ const {blankWorkspace} = require('./support/shell.cjs');
 
 const url = (process.env.ANIMUS_WEB_URL || (() => { throw new Error('Set ANIMUS_WEB_URL to the served site'); })()).replace(/\/$/, '');
 
-/** Focuses [info] the way Tab does, so it shows its focus ring and its tip. */
-async function keyboardFocus(page, info) {
+/** Focuses [info] the way Tab does and opens its tip with Enter. */
+async function keyboardOpen(page, info) {
   await page.keyboard.press('Shift');
   await info.focus();
+  await page.keyboard.press('Enter');
 }
 
 /**
@@ -54,7 +55,7 @@ async function coveredControl(info) {
 }
 
 (async () => {
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({headless: true, args: ['--mute-audio']});
   const page = await (await browser.newContext({viewport: {width: 1600, height: 900}, colorScheme: 'dark'})).newPage();
   page.setDefaultTimeout(15000);
   const errors = [];
@@ -71,14 +72,14 @@ async function coveredControl(info) {
   await page.locator('[data-npc-tab="basics"]').waitFor();
   await page.waitForTimeout(600);
 
-  // Keyboard focus on an (i) opens its tip over the form.
+  // Enter on an (i) opens its tip over the form.
   const infos = page.locator('[data-npc-tab="basics"] [data-animus-info]').filter({visible: true});
   let point = null;
   let info = null;
   for (let i = 0; i < await infos.count() && !point; i++) {
     info = infos.nth(i);
-    await keyboardFocus(page, info);
-    // Its tip opens, and the one before it closes after its delay.
+    await keyboardOpen(page, info);
+    // Its tip opens, and the one before it closed as focus left it.
     await page.waitForFunction((button) => button.closest('.animus-info').classList.contains('is-open') && document.querySelectorAll('.animus-info.is-open').length === 1, await info.elementHandle());
     point = await coveredControl(info);
   }
@@ -103,21 +104,28 @@ async function coveredControl(info) {
   assert.ok(hit && hit.endsWith(' true'), `the click went to ${hit}, not the covered ${point.control}`);
   assert.equal(await page.locator('.animus-info.is-open').count(), 0, 'the tip closed');
 
-  // A tip opened by hovering its (i) stays open as the pointer moves onto it.
+  // Hovering an (i) leaves its tip shut; a click opens it, and it stays open
+  // as the pointer moves onto it.
   await page.mouse.click(5, 895);
   const hover = infos.first();
   const at = await hover.boundingBox();
   await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+  await page.waitForTimeout(500);
+  assert.equal(await page.locator('.animus-info.is-open').count(), 0, 'hover leaves the tip shut');
+  await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
   await page.locator('.animus-info.is-open').waitFor();
   const tip = await page.locator('.animus-info.is-open [role="tooltip"]').boundingBox();
   await page.mouse.move(tip.x + 12, tip.y + 10, {steps: 8});
   await page.waitForTimeout(500);
-  assert.equal(await page.locator('.animus-info.is-open').count(), 1, 'a hovered tip stays open under the pointer');
+  assert.equal(await page.locator('.animus-info.is-open').count(), 1, 'a clicked tip stays open under the pointer');
 
   // Hovered before, then opened by the keyboard, it lets clicks through again.
-  await page.mouse.move(5, 895, {steps: 4});
+  await page.mouse.click(5, 895);
   await page.waitForFunction(() => document.querySelectorAll('.animus-info.is-open').length === 0);
-  await keyboardFocus(page, hover);
+  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+  await page.mouse.move(5, 895, {steps: 4});
+  await page.waitForTimeout(300);
+  await keyboardOpen(page, hover);
   await page.waitForFunction((button) => button.closest('.animus-info').classList.contains('is-open'), await hover.elementHandle());
   const through = await hover.evaluate((button) => {
     const tip = button.closest('.animus-info').querySelector('[role="tooltip"]');

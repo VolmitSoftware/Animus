@@ -99,7 +99,7 @@ async function pair(browser, viewport, {scopes, base = fake} = {}) {
   await page.goto(`${site}/#/pair/${code}`);
   await page.getByRole('button', {name: 'Pair', exact: true}).click();
   const paired = Date.now();
-  await page.waitForFunction(() => location.hash.startsWith('#/server/'));
+  await page.waitForFunction(() => location.hash.startsWith('#/workspace/server-'));
   const id = decodeURIComponent((await page.evaluate(() => location.hash)).split('/')[2]);
   const workspace = encodeURIComponent(`server-${id}`);
   await page.evaluate((hash) => { location.hash = hash; }, `#/workspace/${workspace}/npcs`);

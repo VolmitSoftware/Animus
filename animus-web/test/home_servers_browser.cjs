@@ -37,7 +37,7 @@ async function state() {
     page.on('pageerror', error => errors.push(String(error)));
     await page.goto(`${site}/#/pair/${code}`);
     await page.getByRole('button', {name: 'Pair', exact: true}).click();
-    await page.waitForFunction(() => location.hash.startsWith('#/server/'));
+    await page.waitForFunction(() => location.hash.startsWith('#/workspace/server-'));
     await page.goto(`${site}/#/`);
     await page.reload();
     await page.getByRole('heading', {name: 'Continue'}).waitFor();
@@ -59,8 +59,8 @@ async function state() {
 
     // Open goes back to the server's Home.
     await servers.getByRole('button', {name: /^Open /}).click();
-    await page.waitForFunction(() => location.hash.startsWith('#/server/'));
-    await page.locator('[data-testid="home-count"]').first().waitFor();
+    await page.waitForFunction(() => location.hash.startsWith('#/workspace/server-'));
+    await page.locator('[data-listed]').first().waitFor();
     assert.deepEqual(errors.filter((text) => !/Failed to load resource|WebSocket connection|net::ERR_/.test(text)), []);
     await context.close();
     console.log('home_servers_browser: ok');

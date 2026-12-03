@@ -24,12 +24,10 @@ async function control(route, body) {
   return response.json();
 }
 
-/** Each Home card's job and count. */
-function homeCounts(page) {
-  return page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.ui-home-card[data-job]')].map(card => [
-    card.getAttribute('data-job'),
-    (card.querySelector('[data-testid="home-count"]')?.textContent || '').trim(),
-  ])));
+/** The nav's count for each of [jobs], by label in lower case; no badge is 0. */
+async function homeCounts(page, jobs) {
+  const all = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.ui-nav a.sidebar-link')].map(link => [(link.querySelector('.sidebar-link-label')?.textContent || '').trim().toLowerCase(), (link.querySelector('.sidebar-badge')?.textContent || '0').trim()])));
+  return Object.fromEntries(jobs.map(job => [job, all[job] ?? '0']));
 }
 
 (async () => {
@@ -65,7 +63,7 @@ function homeCounts(page) {
       button.addEventListener('click', () => {
         const started = performance.now();
         new MutationObserver((_, observer) => {
-          if (!document.querySelector('.ui-home-card[data-job] [data-testid="home-count"]')) return;
+          if (!document.querySelector('[data-listed]')) return;
           window.homeShownMs = Math.round(performance.now() - started);
           observer.disconnect();
         }).observe(document.body, {subtree: true, childList: true});
@@ -73,19 +71,19 @@ function homeCounts(page) {
     });
     await page.getByTestId('pair-submit').click();
     await page.waitForFunction(want => {
-      const counts = Object.fromEntries([...document.querySelectorAll('.ui-home-card[data-job]')].map(card => [card.getAttribute('data-job'), (card.querySelector('[data-testid="home-count"]')?.textContent || '').trim()]));
-      return Object.entries(want).every(([job, value]) => counts[job] === value);
+      const counts = Object.fromEntries([...document.querySelectorAll('.ui-nav a.sidebar-link')].map(link => [(link.querySelector('.sidebar-link-label')?.textContent || '').trim().toLowerCase(), (link.querySelector('.sidebar-badge')?.textContent || '0').trim()]));
+      return Object.entries(want).every(([job, value]) => (counts[job] ?? '0') === value);
     }, expected);
     const shownMs = await page.evaluate(() => window.homeShownMs);
     console.log(`Home with every count ${shownMs} ms after Pair; ${held.length} document reads held`);
     assert.ok(held.length > 0, 'the background read started');
-    assert.deepEqual(await homeCounts(page), expected, 'Simple counts its own jobs from the catalog and leaves the Advanced ones out');
+    assert.deepEqual(await homeCounts(page, Object.keys(expected)), expected, 'Simple counts its own jobs from the catalog and leaves the Advanced ones out');
     assert.equal(await page.locator('[aria-labelledby="home-attention"]').count(), 0, 'nothing needs attention before any document is read');
 
     release();
     const attention = page.locator('[aria-labelledby="home-attention"]');
     await attention.locator('a[href$="/npc/examples%2Fbroken"]').waitFor();
-    assert.deepEqual(await homeCounts(page), expected, 'the counts stay once the documents are read');
+    assert.deepEqual(await homeCounts(page, Object.keys(expected)), expected, 'the counts stay once the documents are read');
     assert.deepEqual(errors, []);
     await context.close();
     console.log('pair_home_browser: ok');

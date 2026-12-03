@@ -109,7 +109,7 @@ async function run(browser, width, height, label, scratch, theme, mode) {
 
   await page.goto(`${site}/#/pair/${code}`);
   await page.getByRole('button', {name: 'Pair', exact: true}).click();
-  await page.waitForFunction(() => location.hash.startsWith('#/server/'));
+  await page.waitForFunction(() => location.hash.startsWith('#/workspace/server-'));
   await page.locator('[data-testid="context-state"]', {hasText: 'Online'}).waitFor({timeout: 20000});
 
   // One main landmark per page: the workspace's Import page sits in the frame's main.

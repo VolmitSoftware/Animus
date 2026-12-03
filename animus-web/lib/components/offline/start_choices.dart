@@ -1,7 +1,7 @@
 /// The ways to start: pair a server (first, with the field for its link),
 /// try the examples, open a copy of the data folder. On a first visit they
 /// are three cards with Blank workspace and Import under them; once there is
-/// something to continue every way in is a row with its line.
+/// something to continue every way in is a row.
 library;
 
 import 'package:arcane_jaspr/arcane_jaspr.dart';
@@ -66,7 +66,6 @@ class StartCards extends StatelessWidget {
     Carpet(minItemWidth: 280, children: <Widget>[
       _card('start-examples', <Widget>[
         sectionHeading('Try the examples'),
-        mutedText('Example NPCs, shops and behaviors to change. Nothing reaches a server.'),
       ], FormFooter(secondary: <RowAction>[RowAction('Open examples', actions.busy ? null : actions.onExamples)])),
       _card('start-files', <Widget>[
         sectionHeading(
@@ -74,15 +73,14 @@ class StartCards extends StatelessWidget {
           tip: 'A copy of plugins/Animus (config/animus on mod servers). Edits stay in this browser until you export or send them.',
           docs: Docs.editor,
         ),
-        mutedText('A copy of your Animus folder, as a folder or a zip.'),
       ], FormFooter(secondary: <RowAction>[RowAction('Open zip', actions.busy ? null : actions.onOpenZip), RowAction('Open folder', actions.busy ? null : actions.onOpenFolder)])),
     ]),
   ]);
 }
 
 /// The ways in as rows ([startWays]): under the first visit's cards a blank
-/// workspace and Import; on a returning visit every way in, each with its
-/// line and labelled buttons. On a phone a row's buttons go under its text.
+/// workspace and Import; on a returning visit every way in with its labelled
+/// buttons. On a phone a row's buttons go under its text.
 class StartList extends StatefulWidget {
   const StartList({required this.actions, this.returning = false, super.key});
 
@@ -138,9 +136,10 @@ class _StartListState extends State<StartList> {
   }
 
   Widget _row(StartWay way) {
+    final String? line = way.line;
     final Widget text = stack(spacing: 2, <Widget>[
       Text(way.title, weight: FontWeight.w500),
-      mutedText(way.line),
+      if (line != null) mutedText(line),
     ]);
     final Widget buttons = ActionRow.footer(secondary: <RowAction>[for (final String button in way.buttons) RowAction(button, _run(button))]);
     return listItem(

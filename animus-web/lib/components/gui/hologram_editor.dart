@@ -338,7 +338,6 @@ class _HologramEditorState extends State<HologramEditor> {
                     Field(
                       label: 'Show when',
                       forId: guiPathId('$path.show'),
-                      help: showWhenHelp,
                       tip: showWhenTip,
                       problems: diagnosticsAt(_diagnostics, '$path.show'),
                       child: AutocompleteInput(
@@ -460,7 +459,6 @@ class _HologramEditorState extends State<HologramEditor> {
             'Show when',
             r'$.show',
             _diagnostics,
-            help: showWhenHelp,
             tip: showWhenTip,
             (String id) => AutocompleteInput(
               id: id,

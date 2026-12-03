@@ -76,7 +76,16 @@ class ServerHub {
   }
 
   /// The workspace id of a server's live workspace.
-  static String workspaceIdOf(String serverId) => 'server-$serverId';
+  static String workspaceIdOf(String serverId) => '$_serverPrefix$serverId';
+
+  /// Whether [workspaceId] is a server's live workspace, paired or not.
+  static bool isServerWorkspace(String workspaceId) => workspaceId.startsWith(_serverPrefix);
+
+  /// The paired server whose live workspace is [workspaceId], if any.
+  ServerProfile? serverOfWorkspace(String workspaceId) =>
+      isServerWorkspace(workspaceId) ? server(workspaceId.substring(_serverPrefix.length)) : null;
+
+  static const String _serverPrefix = 'server-';
 
   ServerBinding bindingFor(ServerProfile profile) => ServerBinding(serverId: profile.id, fingerprint: profile.fingerprint);
 

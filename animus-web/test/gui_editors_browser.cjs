@@ -93,7 +93,7 @@ async function chestGui(page, tag, phone) {
   assert.ok((await legend.getByRole('listitem').count()) >= 4, 'every letter has a legend entry');
   await legend.getByText('Previous').waitFor();
   await page.locator('[data-slot="31"]').click();
-  await form.getByText('Key T: every T slot shows this.').waitFor();
+  await form.getByText('Key T', {exact: true}).waitFor();
   assert.equal(await form.getByRole('tab').count(), 2, 'one tab strip: Slot and Window');
   // The item field is as tall as its control: no empty band under it.
   const itemField = await form.locator('.animus-item-picker').first().evaluate((picker) => ({picker: picker.getBoundingClientRect().height, control: picker.querySelector('input').getBoundingClientRect().height}));
@@ -141,10 +141,11 @@ async function chestGui(page, tag, phone) {
   await page.waitForTimeout(200);
   json = await codeOf(page);
   assert.equal(json.mask[1], '#LLLLLLL#');
-  // The Window tab: title with completion, Show when with its helper, and
-  // keys, list, variants and named actions as sections, not tabs.
+  // The Window tab: title with completion, Show when with no helper line,
+  // and keys, list, variants and named actions as sections, not tabs.
   await form.getByRole('tab', {name: 'Window'}).click();
-  await form.getByText('Empty shows it to everyone.').first().waitFor();
+  await form.getByLabel('Show when', {exact: true}).first().waitFor();
+  assert.equal(await form.getByText('Empty shows it to everyone.').count(), 0, 'Show when has no helper line');
   for (const title of ['Keys', 'List', 'Variants', 'Named actions', 'Refresh']) await form.locator('.ui-section-title', {hasText: new RegExp(`^${title}`)}).first().waitFor();
   const title = form.getByLabel('Title', {exact: true});
   await title.fill('&2Edited board ');
