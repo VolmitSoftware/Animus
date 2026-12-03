@@ -35,6 +35,8 @@ class RegionReadHandBackTest {
         @Override public void suspended(String reason) {}
         @Override public void rested() {}
         @Override public void retired() {}
+        @Override public void failed(RuntimeException failure) {}
+        @Override public boolean quarantined() { return false; }
     }
 
     private static RegionOwner owner(FakeRegions regions, int mailbox) {

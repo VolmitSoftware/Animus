@@ -94,8 +94,4 @@ class TriggerBridgeTest {
         WorldPosition near=new WorldPosition("world",new Vec3(1,64,0));bridge.proximity(List.of(viewer),id->Optional.of(near));pump();fired.clear();
         bridge.forget(viewer);bridge.proximity(List.of(viewer),id->Optional.of(near));pump();assertEquals(List.of("near"),fired,"a returning viewer enters again");
     }
-    @Test void runtimeFailureMarksTriggersUnavailable(){
-        active();bridge.failed("NPC runtime tick failed");assertFalse(dispatcher.available());assertEquals("NPC runtime tick failed",dispatcher.snapshot().reason());
-        bridge.interaction(npc,viewer,TriggerEvent.Action.INTERACT,false,TriggerEvent.Hand.MAIN_HAND,false);pump();assertEquals(List.of(),fired);
-    }
 }

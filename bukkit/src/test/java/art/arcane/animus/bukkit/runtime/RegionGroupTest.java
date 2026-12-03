@@ -48,6 +48,8 @@ class RegionGroupTest {
         @Override public void released() { events.add("released@" + regions.currentRegion()); }
         @Override public void suspended(String reason) { events.add("suspended: " + reason); }
         @Override public void retired() { events.add("retired"); }
+        @Override public void failed(RuntimeException failure) {}
+        @Override public boolean quarantined() { return false; }
         int ticksOn(int region) { AtomicInteger count = ticksByRegion.get(region); return count == null ? 0 : count.get(); }
     }
 

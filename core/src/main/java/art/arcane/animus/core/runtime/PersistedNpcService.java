@@ -33,6 +33,7 @@ import art.arcane.animus.core.npc.NamedPoses;
 import art.arcane.animus.core.npc.NpcAttributes;
 import art.arcane.animus.core.npc.NpcDefinition;
 import art.arcane.animus.core.npc.NpcPose;
+import art.arcane.animus.core.npc.NpcRepository;
 import art.arcane.animus.core.presentation.BodyLook;
 import art.arcane.animus.core.presentation.BodyRules;
 import art.arcane.animus.core.presentation.BodySkin;
@@ -117,7 +118,7 @@ public final class PersistedNpcService<P, I> implements NpcRuntime<P, I>, BuildN
     /** Internal trusted integration lease; replacement/deletion revokes it. Access only on the owning scheduler. */
     public record CombatBinding(VirtualNpcState state, BooleanSupplier current, Consumer<VirtualNpcState.Snapshot> changed) {}
     private record Geometry(double width, double height, int ids, SeatGeometry seat) {}
-    private static final int MAX_DEFINITIONS = 100_000;
+    private static final int MAX_DEFINITIONS = NpcRepository.MAX_DEFINITIONS + NpcRepository.MAX_TEMPORARIES;
     static final int MAX_ACTIVE = 10_000;
     private static final int RECONCILE_WORK = 64;
     static final int MAX_ISSUED_IDS = 8192;
@@ -129,6 +130,11 @@ public final class PersistedNpcService<P, I> implements NpcRuntime<P, I>, BuildN
     /** How long a body that died stays shown lying down, as a vanilla death does. */
     private static final int DYING_TICKS = 20;
     private static final String DISABLED = "disabled in config.toml";
+    /** Ticks a runtime stopped by a failure waits before it binds again, doubled for each failure in a row up to {@link #MAX_RESTART_TICKS}. */
+    static final int RESTART_TICKS = 100;
+    private static final int MAX_RESTART_TICKS = 6000;
+    /** Ticks a restarted runtime runs before its next failure counts as the first again. */
+    private static final int HEALTHY_TICKS = 6000;
     final RuntimeHost<P, I> host;
     final AnimusRuntime runtime;
     /** Owner thread only; a hotload replaces it at the start of a tick. */
@@ -182,6 +188,9 @@ public final class PersistedNpcService<P, I> implements NpcRuntime<P, I>, BuildN
     final RuntimeFailures failures;
     volatile boolean closed;
     long tickNumber;
+    /** Ticks until a runtime a failure stopped binds again, failures in a row, and the tick of the last restart. Owner only. */
+    private int restartIn, restarts;
+    private long restartedAt;
     final PresentationPressure pressure = new PresentationPressure();
     /** The metrics of the server start that built this runtime. */
     final AnimusMetrics metrics = AnimusMetrics.current();
@@ -275,23 +284,54 @@ public final class PersistedNpcService<P, I> implements NpcRuntime<P, I>, BuildN
     /**
      * {@code [npcs] enabled = false}: every viewer is forgotten, which removes its bodies on the client, then every NPC
      * leaves the runtime through the same path as a despawned definition, routes stop and the transport closes. The
-     * tick keeps running so a later hotload can enable the runtime again.
+     * tick keeps running so a later hotload can enable the runtime again. When that orderly part throws, the runtime
+     * still drops every viewer and NPC and closes the transport before the failure goes on.
      */
     private void suspend() {
-        if (available()) {
-            views.forgetAll();
-            for (Entry entry : List.copyOf(entries.values())) remove(entry);
-            mountRuntime.close();
+        boolean bound = available();
+        try {
+            if (bound) {
+                views.forgetAll();
+                for (Entry entry : List.copyOf(entries.values())) remove(entry);
+            }
+        } finally {
+            try { if (bound) mountRuntime.close(); }
+            finally {
+                routes.order.clear(); falls.clear(); rigs.clear(); looks.clear(); homes.clear();
+                reads.cancelAll();
+                views.clear();
+                for (UUID uuid : byUuid.keySet()) index.remove(uuid);
+                entries.clear(); byUuid.clear(); selections.clear(); changes.clear(); definitions.clear();
+                if (navigation != null) navigation.close();
+                navigation = null;
+                if (packets != null) packets.close();
+                packets = null;
+                unavailable = DISABLED;
+                restartIn = 0;
+            }
         }
-        routes.order.clear(); falls.clear(); rigs.clear(); looks.clear(); homes.clear();
-        reads.cancelAll();
-        views.forgetPending();
-        entries.clear(); byUuid.clear(); selections.clear(); changes.clear(); definitions.clear();
-        if (navigation != null) navigation.close();
-        navigation = null;
-        if (packets != null) packets.close();
-        packets = null;
-        unavailable = DISABLED;
+    }
+    /**
+     * A tick failed outside any one NPC or viewer: the runtime suspends as {@code enabled = false} does and binds again
+     * after {@link #RESTART_TICKS}, doubled for each failure in a row, as a hotload that enables it does.
+     */
+    private void stopAfter(RuntimeException failure) {
+        failures.fault("tick", "", failure);
+        try { suspend(); }
+        catch (RuntimeException teardown) { failures.fault("tick", "stopping after a failure", teardown); }
+        scheduleRestart();
+        unavailable = "unavailable after runtime failure: " + concise(failure) + "; restarting in " + restartIn / 20 + "s";
+        host.warn("NPC runtime stopped after a failure; restarting in " + restartIn / 20 + "s");
+    }
+    private void scheduleRestart() {
+        restarts = Math.min(restarts + 1, 7);
+        restartIn = Math.min(MAX_RESTART_TICKS, RESTART_TICKS << (restarts - 1));
+    }
+    private void restart() {
+        bind();
+        if (!available()) { scheduleRestart(); unavailable += "; restarting in " + restartIn / 20 + "s"; return; }
+        restartedAt = tickNumber;
+        host.warn("NPC runtime restarted");
     }
     /** Why the runtime cannot serve a request now. */
     private String down() { return "NPC runtime " + (closed ? "closed" : unavailable); }
@@ -865,8 +905,12 @@ public final class PersistedNpcService<P, I> implements NpcRuntime<P, I>, BuildN
         if (closed) return;
         owner();
         adoptSettings();
-        if (!available()) return;
+        if (!available()) {
+            if (restartIn > 0 && settings.enabled() && --restartIn == 0) restart();
+            return;
+        }
         tickNumber++;
+        if (restarts > 0 && tickNumber - restartedAt >= HEALTHY_TICKS) restarts = 0;
         budget.simulationLeft = settings.simulationPerTick();
         long mark = metrics.start();
         try {
@@ -919,30 +963,21 @@ public final class PersistedNpcService<P, I> implements NpcRuntime<P, I>, BuildN
             int used = views.present();
             metrics.lap(Subsystem.PRESENTATION, mark);
             report.presentation(Math.min(100, used * 100 / Math.max(1, settings.packetsPerTick())));
-        } catch (RuntimeException failure) {
-            failures.record("tick", "", failure);
-            mountRuntime.close();
-            // Capability failure must not leave clients able to interact with stale presentation.
-            for (ViewerPresenter<P, I>.Viewer viewer : List.copyOf(views.viewers.values())) views.disconnect(viewer.player);
-            unavailable = "unavailable after runtime failure: " + failures.last();
-            if (triggers != null) triggers.failed("NPC runtime " + unavailable);
-            closeQuietly(ticker); packets.close(); packets = null;
-            if (navigation != null) navigation.close();
-        }
+        } catch (RuntimeException failure) { stopAfter(failure); }
     }
 
     private void warnActivation(String message) { host.warn(message); }
     void quarantine(Value value, String operation, RuntimeException failure) {
         Entry entry = byUuid.get(value.spec.definition().uuid());
         if (entry != null && entry.value == value) quarantine(entry.id, operation, failure);
-        else failures.record(operation, "npc=" + value.spec.definition().id(), failure);
+        else failures.fault(operation, "npc=" + value.spec.definition().id(), failure);
     }
     /**
      * One NPC's work failed: the failure is recorded and that NPC alone stops, as an owner turn does on Folia. Its body is
      * removed and stays down until its definition changes or the NPCs reload.
      */
     void quarantine(String id, String operation, RuntimeException failure) {
-        failures.record(operation, "npc=" + id, failure);
+        failures.fault(operation, "npc=" + id, failure);
         Entry entry = entries.get(id);
         if (entry == null) return;
         if (entry.task != null) { entry.task.cancelled = true; entry.task = null; }
@@ -1115,8 +1150,8 @@ public final class PersistedNpcService<P, I> implements NpcRuntime<P, I>, BuildN
         float yaw, headYaw, pitch; boolean onGround = true; long poseRevision, arrivals;
         /** A per-player look-close NPC with someone in range: each viewer is shown the NPC looking at them. */
         boolean lookingAtViewers;
-        /** The player look-close looked at last, and when a switching NPC may pick another. */
-        P lookingAt; long nextSwitch;
+        /** The UUID of the player look-close looked at last, and when a switching NPC may pick another. */
+        UUID lookingAt; long nextSwitch;
         /** Arm swings so far and the tick of the last; each viewer sends one swing for any number since its last. */
         long swings, swungAt;
         /** One-off gestures so far, the last one's animate action (or the hurt flash) and its tick; each viewer sends the latest. */

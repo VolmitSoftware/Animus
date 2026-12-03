@@ -136,6 +136,8 @@ final class RegionActor implements RegionOwner.Body {
     /** Where a dormant NPC waits to be woken. */
     volatile ChunkPosition resting;
     volatile String error;
+    /** The definition this NPC failed on; it stays down while that definition is wanted, until the NPCs reload. */
+    volatile Desired failedWith;
     volatile boolean announced;
     /** Set when a dormant NPC is replaced by a fresh one with the same identity: its retirement fires no despawn. */
     volatile boolean replaced;
@@ -389,6 +391,15 @@ final class RegionActor implements RegionOwner.Body {
     @Override public void released() {
         cancelPlan();
         publish(true);
+    }
+    @Override public void failed(RuntimeException failure) {
+        failedWith = desired;
+        error = "stopped after a runtime failure: " + PersistedNpcService.concise(failure);
+        host.ownerFailed(this, failure);
+    }
+    @Override public boolean quarantined() {
+        Desired failed = failedWith;
+        return failed != null && failed == desired;
     }
     @Override public void suspended(String reason) {
         riding.end("npc-waiting", ActorRide.Exit.RESTORE_POSITION);

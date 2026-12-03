@@ -50,6 +50,19 @@ class DefinitionRecoveryTest {
         }
     }
 
+    @Test void damagedRecoveryPointerFallsBackToTheValidSourceFile() throws Exception {
+        try (DocumentStore store = new DocumentStore(root)) {
+            NpcRepository repository = new NpcRepository(store); repository.loadForStartup(); seed(repository);
+        }
+        Files.writeString(root.resolve(POINTER), "{damaged");
+        try (DocumentStore store = new DocumentStore(root)) {
+            NpcRepository repository = new NpcRepository(store);
+            assertEquals(List.of(), repository.loadForStartup());
+            assertEquals("Guard", repository.find("guard").orElseThrow().name());
+            assertNotEquals("{damaged", store.read(POINTER), "the next checkpoint replaces the damaged one");
+        }
+    }
+
     @Test void acceptedDeletionIsNotResurrectedByAnotherBrokenFileOrLaterPathReuse() throws Exception {
         try (DocumentStore store = new DocumentStore(root)) {
             NpcRepository repository = new NpcRepository(store); repository.loadForStartup(); seed(repository);

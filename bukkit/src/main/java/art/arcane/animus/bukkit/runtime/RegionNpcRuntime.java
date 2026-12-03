@@ -41,6 +41,7 @@ import art.arcane.animus.core.behavior.trigger.TriggerEvent;
 import art.arcane.animus.core.navigation.MovementProfile;
 import art.arcane.animus.core.npc.NpcDefinition;
 import art.arcane.animus.core.npc.NpcPose;
+import art.arcane.animus.core.npc.NpcRepository;
 import art.arcane.animus.core.mount.MountDeclaration;
 import art.arcane.animus.core.mount.MountRelations;
 import art.arcane.animus.core.virtual.ChunkPosition;
@@ -102,7 +103,7 @@ import org.bukkit.plugin.java.JavaPlugin;
  */
 public final class RegionNpcRuntime implements NpcRuntime<Player, ItemStack>, Listener {
     static final int MAX_ISSUED_IDS = 8192;
-    private static final int MAX_DEFINITIONS = 100_000, MAX_ACTIVE = 10_000, RECONCILE_WORK = 64, MAX_READS = 8, WAKES_PER_TICK = 64, ADMISSIONS_PER_PASS = 16;
+    private static final int MAX_DEFINITIONS = NpcRepository.MAX_DEFINITIONS + NpcRepository.MAX_TEMPORARIES, MAX_ACTIVE = 10_000, RECONCILE_WORK = 64, MAX_READS = 8, WAKES_PER_TICK = 64, ADMISSIONS_PER_PASS = 16;
     record Geometry(double width, double height, int ids, art.arcane.animus.core.mount.SeatGeometry seat) {}
     private static final RegionActor.Desired REMOVED = new RegionActor.Desired(null, null);
 
@@ -369,7 +370,8 @@ public final class RegionNpcRuntime implements NpcRuntime<Player, ItemStack>, Li
         RegionActor.Publication view = actor.publication;
         NpcOwnership.Phase phase = actor.owner.ownership().state().phase();
         String owner = phase == NpcOwnership.Phase.DORMANT ? "waiting" : phase.name().toLowerCase(java.util.Locale.ROOT);
-        String state = view.live() ? "active" : phase == NpcOwnership.Phase.DORMANT ? "waiting for its chunk to load or a player nearby" : owner;
+        String state = view.live() ? "active" : actor.quarantined() ? "stopped until its definition changes or the NPCs reload"
+                : phase == NpcOwnership.Phase.DORMANT ? "waiting for its chunk to load or a player nearby" : owner;
         return "Runtime " + id + ": " + state + "; uuid=" + actor.uuid + "; revision=" + definition.revision() + "; owner=" + owner
                 + "; health=" + view.snapshot().health() + "; position=" + view.snapshot().position().point() + "; navigation=" + view.navigation()
                 + NpcPresentation.describe(view.spec(), view.equipment().size(), packets.presentationAvailable())
@@ -687,6 +689,8 @@ public final class RegionNpcRuntime implements NpcRuntime<Player, ItemStack>, Li
     }
     /** A failure outside any viewer's session: shown in status and logged once per cause. */
     void noteFailure(String operation, String context, String error) { failures.record(operation, context, error); }
+    /** On the NPC's owner: its turn, wake or adoption threw, and it stays down until its definition changes or the NPCs reload. */
+    void ownerFailed(RegionActor actor, RuntimeException failure) { failures.fault("owner turn", "npc=" + actor.id, failure); }
     /** A chunk load event reported this chunk and no unload has followed. */
     boolean knownLoaded(ChunkPosition chunk) { return loaded.contains(chunk); }
     /** An owner saw the chunk loaded: chunks loaded before Animus enabled become known this way. */
@@ -724,7 +728,7 @@ public final class RegionNpcRuntime implements NpcRuntime<Player, ItemStack>, Li
         if (chunk == null) return;
         join(resting, chunk, actor);
         if (actor.desired.spec() == null) actor.owner.retireUnowned();
-        else if (!closed && loaded.contains(chunk)) wakeRequests.add(actor);
+        else if (!closed && loaded.contains(chunk) && !actor.quarantined()) wakeRequests.add(actor);
     }
     /** Owner bookkeeping for chunk-unload lookups. */
     void anchor(RegionActor actor, ChunkPosition from, ChunkPosition to) {
@@ -767,6 +771,7 @@ public final class RegionNpcRuntime implements NpcRuntime<Player, ItemStack>, Li
             Set<RegionActor> waiting = resting.get(new ChunkPosition(at.world(), x, z));
             if (waiting == null || !regions.owns(world, x, z, x, z) || !world.isChunkLoaded(x, z)) continue;
             for (RegionActor actor : List.copyOf(waiting)) {
+                if (actor.quarantined()) continue;
                 if (budget.take(RegionBudget.Kind.WAKES, 1) == 0) return;
                 actor.owner.wake();
             }
@@ -933,13 +938,16 @@ public final class RegionNpcRuntime implements NpcRuntime<Player, ItemStack>, Li
                 }
                 DefinitionQueue.Change change = changes.peekFirst();
                 if (!definitions.current(change)) { changes.removeFirst(); continue; }
-                if (!reconcile(change)) break;
+                try { if (!reconcile(change)) break; }
+                catch (RuntimeException failure) { activationFailed(change.id(), failure); }
                 changes.removeFirst(); work++;
             }
             for (Iterator<String> pending = rechecks.iterator(); pending.hasNext(); ) {
                 String id = pending.next(); pending.remove();
                 NpcDefinition definition = snapshot.get(id);
-                if (definition != null && !actors.containsKey(id)) reconcile(new DefinitionQueue.Change(id, definition));
+                if (definition == null || actors.containsKey(id)) continue;
+                try { reconcile(new DefinitionQueue.Change(id, definition)); }
+                catch (RuntimeException failure) { activationFailed(id, failure); }
             }
             long now = System.nanoTime();
             for (RegionActor actor : List.copyOf(transfers)) if (actor.owner.expireTransfer(now) || !actor.owner.transferring()) transfers.remove(actor);
@@ -960,8 +968,15 @@ public final class RegionNpcRuntime implements NpcRuntime<Player, ItemStack>, Li
                 }
             }
         } catch (RuntimeException failure) {
-            failures.record("control tick", "", failure);
+            failures.fault("control tick", "", failure);
         }
+    }
+    /** One definition failed to reconcile: it is logged with its stack trace and shown in inspect until it changes or the NPCs reload. */
+    private void activationFailed(String id, RuntimeException failure) {
+        failures.fault("activation", "npc=" + id, failure);
+        String error = "stopped after a runtime failure in activation: " + PersistedNpcService.concise(failure);
+        RegionActor actor = actors.get(id);
+        if (actor != null) actor.error = error; else definitionErrors.put(id, error);
     }
     private void warnActivation(String message) { plugin.getLogger().warning(message); }
     private boolean reconcile(DefinitionQueue.Change change) {
@@ -983,7 +998,11 @@ public final class RegionNpcRuntime implements NpcRuntime<Player, ItemStack>, Li
             return true;
         }
         RegionActor.Desired current = actor == null ? null : actor.desired;
-        if (current != null && current.spec() != null && current.spec().serialized().equals(spec.serialized())) { actor.error = null; actor.reread = true; activationWarnings.cleared(change.id()); return true; }
+        if (current != null && current.spec() != null && current.spec().serialized().equals(spec.serialized())) {
+            actor.error = null; actor.reread = true; activationWarnings.cleared(change.id());
+            if (actor.failedWith != null) { actor.failedWith = null; wakeRequests.add(actor); }
+            return true;
+        }
         if (pending != null) return true;
         if (spec.skin() == null) { apply(spec, null); return true; }
         if (skinReads.size() >= MAX_READS) return false;
@@ -1078,7 +1097,7 @@ public final class RegionNpcRuntime implements NpcRuntime<Player, ItemStack>, Li
         if (waiting == null) return;
         // A wake that misses this event, for budget or because the chunk is not yet ready, is retried once next tick.
         for (RegionActor actor : List.copyOf(waiting))
-            if (budget.take(RegionBudget.Kind.WAKES, 1) == 0 || !actor.owner.wake()) wakeRequests.add(actor);
+            if (!actor.quarantined() && (budget.take(RegionBudget.Kind.WAKES, 1) == 0 || !actor.owner.wake())) wakeRequests.add(actor);
     }
     @EventHandler(priority = EventPriority.MONITOR) public void chunkUnloaded(ChunkUnloadEvent event) {
         ChunkPosition chunk = new ChunkPosition(event.getWorld().getUID().toString(), event.getChunk().getX(), event.getChunk().getZ());

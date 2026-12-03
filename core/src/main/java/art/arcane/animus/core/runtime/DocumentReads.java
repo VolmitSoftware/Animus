@@ -39,12 +39,15 @@ final class DocumentReads<P, I> {
     boolean routeReadsBusy() { return routeReads.size() >= MAX_ROUTE_READS; }
     private DocumentStore documents() { return service.runtime.documents(); }
 
-    /** Starts the skin read an activation waits for; false while every skin read is busy, so reconciliation waits. */
+    /**
+     * Starts the skin read an activation waits for; false while every skin read is busy or the I/O queue is full, so
+     * reconciliation waits and tries again next tick.
+     */
     boolean readSkin(PersistedNpcService<P, I>.Entry entry, DefinitionSpec<I> spec) {
         if (skinTasks.size() >= MAX_SKIN_READS) return false;
         SkinRead task = new SkinRead(entry, spec, documents()); entry.task = task; skinTasks.add(task);
         try { io.execute(task); }
-        catch (RejectedExecutionException rejectedRead) { skinTasks.remove(task); entry.task = null; entry.error = "$.skin: I/O queue is full; retry reload"; }
+        catch (RejectedExecutionException full) { skinTasks.remove(task); entry.task = null; return false; }
         return true;
     }
     void readAppearance(PersistedNpcService<P, I>.Value value, String skin) {
@@ -107,7 +110,10 @@ final class DocumentReads<P, I> {
         } catch (IllegalArgumentException invalid) { return null; }
     }
 
-    /** Finished skin, appearance and route reads, a bounded number of each, then the queued route reads that fit. */
+    /**
+     * Finished skin, appearance and route reads, a bounded number of each, then the queued route reads that fit. A read
+     * the full I/O queue turns away goes back to the front of the queue for the next tick.
+     */
     void drain() {
         for (int i = 0; i < MAX_SKIN_READS; i++) {
             SkinCompletion completion = skinCompletions.poll(); if (completion == null) break;
@@ -137,7 +143,11 @@ final class DocumentReads<P, I> {
                     : new RouteRead(value, value.routeSource, inline, documents());
             value.routeTask = task; routeReads.add(task);
             try { io.execute(task); }
-            catch (RejectedExecutionException full) { routeReads.remove(task); value.routeTask = null; value.routeError = "I/O queue full; retry reload"; }
+            catch (RejectedExecutionException full) {
+                routeReads.remove(task); value.routeTask = null;
+                value.routeReadQueued = true; routeReadQueue.addFirst(value);
+                return;
+            }
         }
     }
     private void finishSkin(SkinCompletion completion) {

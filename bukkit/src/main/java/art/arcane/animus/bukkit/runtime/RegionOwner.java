@@ -46,6 +46,10 @@ final class RegionOwner {
         void rested();
         /** Authority ended permanently. */
         void retired();
+        /** The owner turn, a wake or an adoption threw; the NPC suspends right after. */
+        void failed(RuntimeException failure);
+        /** A failure stopped the NPC and nothing has cleared it since, so it must not wake. Any thread. */
+        boolean quarantined();
     }
     static final long TRANSFER_TIMEOUT_NANOS = 5_000_000_000L;
     private record Slot(NpcOwnership.Token token, RegionScheduler.Task task) {}
@@ -76,6 +80,7 @@ final class RegionOwner {
 
     /** Call on the owner of the body's anchor, such as a chunk load or a nearby viewer. True when it became active here. */
     boolean wake() {
+        if (body.quarantined()) return false;
         ChunkPosition anchor = body.anchor();
         if (!regions.owns(anchor.world(), anchor.x(), anchor.z(), anchor.x(), anchor.z())) return false;
         NpcOwnership.Token token = ownership.activate(anchor);
@@ -85,7 +90,7 @@ final class RegionOwner {
         footprint = body.footprint();
         mailbox.resume();
         try { body.owned(true); }
-        catch (RuntimeException failure) { suspend(token, "waking failed: " + PersistedNpcService.concise(failure)); return false; }
+        catch (RuntimeException failure) { fault(token, "waking failed", failure); return false; }
         return schedule(token, "the anchor region refused the NPC task");
     }
 
@@ -210,7 +215,7 @@ final class RegionOwner {
             footprint = groupFootprint();
             if (!at.equals(token.anchor())) handoff(token, at);
         } catch (RuntimeException failure) {
-            if (ownership.current(token)) suspend(token, "its owner turn failed: " + PersistedNpcService.concise(failure));
+            if (ownership.current(token)) fault(token, "its owner turn failed", failure);
         }
     }
     private void drain() {
@@ -249,7 +254,7 @@ final class RegionOwner {
         if (!ownership.adopt(transfer)) return;
         footprint = now;
         try { body.owned(false); for (RegionOwner rider : riders) rider.body.owned(false); }
-        catch (RuntimeException failure) { suspend(transfer, "adoption failed: " + PersistedNpcService.concise(failure)); return; }
+        catch (RuntimeException failure) { fault(transfer, "adoption failed", failure); return; }
         schedule(transfer, "the destination region refused the NPC task");
     }
     private boolean schedule(NpcOwnership.Token token, String refused) {
@@ -262,6 +267,11 @@ final class RegionOwner {
     }
     private boolean suspend(NpcOwnership.Token token, String reason) {
         return ownership.suspend(token) && settle(token, reason);
+    }
+    /** The body's own work threw: it hears of the failure, which quarantines it, then suspends. */
+    private void fault(NpcOwnership.Token token, String what, RuntimeException failure) {
+        body.failed(failure);
+        suspend(token, what + ": " + PersistedNpcService.concise(failure));
     }
     private boolean abandon(NpcOwnership.Token transfer, String reason) {
         return ownership.abandon(transfer) && settle(transfer, reason);

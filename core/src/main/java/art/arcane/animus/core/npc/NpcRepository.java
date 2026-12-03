@@ -53,6 +53,8 @@ public final class NpcRepository {
     private record ScanResult(List<String> diagnostics, int definitions) {}
     /** A stored definition resolved over its groups: the effective definition, or the error that refused the combination. */
     private record Resolution(NpcDefinition effective, Map<String, String> provenance, String error) {}
+    /** Saved NPC files, and temporary NPCs on top of them; a runtime never holds more definitions than both together. */
+    public static final int MAX_DEFINITIONS = 100_000, MAX_TEMPORARIES = 10_000;
     private static final System.Logger LOG = System.getLogger("Animus");
     private final DocumentStore store;
     private final DefinitionCheckpoints checkpoints;
@@ -131,7 +133,8 @@ public final class NpcRepository {
 
     /**
      * Reads the group files, then every definition file. At startup a file restores from durable recovery when it can;
-     * otherwise it is skipped with a warning, and of two files with one identity the recovery-backed one, then the first
+     * otherwise it is skipped with a warning. A valid file whose recovery copy is damaged loads as is, and the damage is
+     * logged. Of two files with one identity the recovery-backed one, then the first
      * by path, is kept. A live reload applies each file on its own: a file that cannot be read, would take another
      * definition's identity, or was edited to name a missing group or an invalid combination keeps its own last valid
      * version, a new file that fails is skipped, and only that file's error is reported. An unchanged file whose groups
@@ -147,9 +150,14 @@ public final class NpcRepository {
         if (Files.exists(directory, LinkOption.NOFOLLOW_LINKS)) {
             for (Path file : JsonDocumentTree.files(directory, NpcPaths.TREE_DEPTH)) {
                 String path = "npcs/" + directory.relativize(file).toString().replace('\\', '/');
-                if (reads.size() >= 100_000) throw new IOException("NPC definition limit exceeded: 100000");
+                if (reads.size() >= MAX_DEFINITIONS) throw new IOException("NPC definition limit exceeded: " + MAX_DEFINITIONS);
                 try {
-                    DefinitionCheckpoints.Saved saved = startup && NpcPaths.file(path) ? checkpoints.read(path).orElse(null) : null;
+                    DefinitionCheckpoints.Saved saved = null;
+                    String damaged = null;
+                    if (startup && NpcPaths.file(path)) {
+                        try { saved = checkpoints.read(path).orElse(null); }
+                        catch (IOException | RuntimeException unreadable) { damaged = unreadable.getMessage(); }
+                    }
                     if (saved != null) checkpointed.put(path, saved.definition());
                     try {
                         String json = JsonDocuments.read(file);
@@ -157,7 +165,9 @@ public final class NpcRepository {
                         NpcDefinition previous = startup && saved != null ? saved.definition() : stored.get(definition.id());
                         if (!allowOlderRevision && previous != null && definition.revision() < previous.revision()) throw new IOException("$.revision: cannot decrease");
                         reads.put(path, new Read(path, definition, JsonDocuments.hash(json), null));
+                        if (damaged != null) LOG.log(System.Logger.Level.WARNING, "NPC file " + path + ": recovery copy unreadable (" + damaged + "); loaded the file itself");
                     } catch (IOException | RuntimeException invalid) {
+                        if (saved == null && damaged != null) throw new IOException(damaged, invalid);
                         if (saved == null) throw invalid;
                         reads.put(path, new Read(path, saved.definition(), saved.sourceHash(), null));
                         recovered.put(path, invalid.getMessage() + "; retained last valid revision " + saved.definition().revision()
@@ -342,7 +352,7 @@ public final class NpcRepository {
         Temporary claimed = temporaries.get(updated.id());
         if (claimed == null) claimed = temporaries.values().stream().filter((Temporary temporary) -> temporary.definition().uuid().equals(updated.uuid())).findFirst().orElse(null);
         if (claimed != null) throw new IOException("Identity collision: the temporary NPC " + claimed.definition().id() + " from " + claimed.owner() + " has this id or UUID");
-        if (previous == null && stored.size() >= 100_000) throw new IOException("NPC definition limit exceeded: 100000");
+        if (previous == null && stored.size() >= MAX_DEFINITIONS) throw new IOException("NPC definition limit exceeded: " + MAX_DEFINITIONS);
         String serialized = updated.serialize(), sourceHash = JsonDocuments.hash(serialized);
         List<DocumentStore.Change> changes = new ArrayList<>();
         Optional<String> replaced = refusedBase(draft.path(), draft.expectedHash());
@@ -443,10 +453,11 @@ public final class NpcRepository {
 
     /**
      * Publishes a temporary NPC, revision 1, that no saved or temporary NPC shares an id or UUID with. It is checked as a
-     * saved definition is, merged over its trait groups, and never written.
+     * saved definition is, merged over its trait groups, and never written. At most {@link #MAX_TEMPORARIES} exist at once.
      */
     public synchronized NpcDefinition addTemporary(String owner, JsonObject document) throws IOException {
         Objects.requireNonNull(owner);
+        if (temporaries.size() >= MAX_TEMPORARIES) throw new IOException("Temporary NPC limit exceeded: " + MAX_TEMPORARIES);
         JsonObject json = document.deepCopy();
         json.addProperty("revision", 1);
         NpcDefinition definition = NpcDefinition.parse(JsonDocuments.write(json));

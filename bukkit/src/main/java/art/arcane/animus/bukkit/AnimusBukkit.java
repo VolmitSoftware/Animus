@@ -438,59 +438,72 @@ final class AnimusBukkit {
         disable();
     }
 
+    /**
+     * Stops every part, each on its own: one that throws is logged and the rest still stop. The runtime is awaited last
+     * in any case, since it flushes queued writes and releases the data folder lock.
+     */
     void disable() {
         if (released) return;
         released = true;
         stopping = true;
-        // Stop bStats first so no chart callable reads a runtime that is shutting down.
-        updateMetrics(false);
-        NpcApi<Player, ItemStack> service = npcApi;
-        npcApi = null;
-        if (service != null) service.close();
-        if (hotload != null) { hotload.close(); hotload = null; }
-        if (skins != null) { skins.close(); skins = null; }
-        LibsDisguisesIntegration.uninstall();
-        CitizensGuard.clear();
-        EditorService activeEditor = editor;
-        editor = null;
-        if (activeEditor != null) activeEditor.close();
-        director = null;
-        if (recordings != null) { recordings.close(); recordings = null; }
-        ReactBridge bridge = react;
-        react = null;
-        if (bridge != null) bridge.close();
-        debugWatch.clear();
-        if (mythic != null) {
-            try { mythic.close(); }
-            catch (Exception ignored) { /* Its listeners and ticks stop with the plugin. */ }
-            mythic = null;
+        try {
+            // Stop bStats first so no chart callable reads a runtime that is shutting down.
+            stop("metrics", () -> updateMetrics(false));
+            NpcApi<Player, ItemStack> service = npcApi;
+            npcApi = null;
+            if (service != null) stop("NPC API", service::close);
+            if (hotload != null) { stop("config hotload", hotload::close); hotload = null; }
+            if (skins != null) { stop("skins", skins::close); skins = null; }
+            stop("LibsDisguises integration", LibsDisguisesIntegration::uninstall);
+            stop("Citizens guard", CitizensGuard::clear);
+            EditorService activeEditor = editor;
+            editor = null;
+            if (activeEditor != null) stop("web editor", activeEditor::close);
+            director = null;
+            if (recordings != null) { stop("recordings", recordings::close); recordings = null; }
+            ReactBridge bridge = react;
+            react = null;
+            if (bridge != null) stop("React bridge", bridge::close);
+            stop("debug watch", debugWatch::clear);
+            if (mythic != null) {
+                try { mythic.close(); }
+                catch (Exception ignored) { /* Its listeners and ticks stop with the plugin. */ }
+                mythic = null;
+            }
+            if (questPlugins != null) { stop("quest plugins", questPlugins::close); questPlugins = null; }
+            if (serverBehaviors != null) { stop("server behaviors", serverBehaviors::close); serverBehaviors = null; }
+            if (sensing != null) { stop("sensing", sensing::close); sensing = null; }
+            if (behaviors != null) stop("behaviors", behaviors::close);
+            if (builtins != null) stop("built-in capabilities", builtins::close);
+            if (commandGrants != null) { stop("command grants", commandGrants::close); commandGrants = null; }
+            for (AutoCloseable ticks : java.util.Arrays.asList(hireTicks, scheduleTicks, screenTicks, triggerTicks, metricsTicks, bossBarTicks, hintTicks)) {
+                if (ticks == null) continue;
+                try { ticks.close(); }
+                catch (Exception ignored) { /* The scheduler stops with the plugin. */ }
+            }
+            if (bossBars != null) { stop("boss bars", bossBars::close); bossBars = null; }
+            if (toolkit != null) { stop("toolkit", toolkit::close); toolkit = null; }
+            if (screens != null) stop("screens", screens::closeAll);
+            if (quests != null) { stop("quests", quests::close); quests = null; }
+            if (guis != null) stop("GUIs", guis::close);
+            if (shops != null) stop("shops", shops::close);
+            if (extensions != null) stop("extensions", extensions::close);
+            if (builds != null) stop("builds", builds::close);
+            if (combat != null) stop("combat", combat::close);
+            if (living != null) stop("NPC runtime", living::close);
+            if (foliaProof != null) stop("Folia packet proof", foliaProof::close);
+            if (proof != null) stop("packet proof", proof::close);
+        } finally {
+            AnimusRuntime activeRuntime = runtime;
+            runtime = null;
+            if (activeRuntime != null) awaitClosed(activeRuntime);
         }
-        if (questPlugins != null) { questPlugins.close(); questPlugins = null; }
-        if (serverBehaviors != null) { serverBehaviors.close(); serverBehaviors = null; }
-        if (sensing != null) { sensing.close(); sensing = null; }
-        if (behaviors != null) behaviors.close();
-        if (builtins != null) builtins.close();
-        if (commandGrants != null) { commandGrants.close(); commandGrants = null; }
-        for (AutoCloseable ticks : java.util.Arrays.asList(hireTicks, scheduleTicks, screenTicks, triggerTicks, metricsTicks, bossBarTicks, hintTicks)) {
-            if (ticks == null) continue;
-            try { ticks.close(); }
-            catch (Exception ignored) { /* The scheduler stops with the plugin. */ }
-        }
-        if (bossBars != null) { bossBars.close(); bossBars = null; }
-        if (toolkit != null) { toolkit.close(); toolkit = null; }
-        if (screens != null) screens.closeAll();
-        if (quests != null) { quests.close(); quests = null; }
-        if (guis != null) guis.close();
-        if (shops != null) shops.close();
-        if (extensions != null) extensions.close();
-        if (builds != null) builds.close();
-        if (combat != null) combat.close();
-        if (living != null) living.close();
-        if (foliaProof != null) foliaProof.close();
-        if (proof != null) proof.close();
-        AnimusRuntime activeRuntime = runtime;
-        runtime = null;
-        if (activeRuntime != null) awaitClosed(activeRuntime);
+    }
+
+    /** Runs one shutdown step; a failure is logged with its stack trace and shutdown goes on. */
+    private void stop(String part, AutoCloseable step) {
+        try { step.close(); }
+        catch (Exception | LinkageError failure) { host.getLogger().log(Level.WARNING, "Stopping " + part + " failed", failure); }
     }
 
     /**

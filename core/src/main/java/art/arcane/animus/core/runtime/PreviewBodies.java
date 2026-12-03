@@ -61,9 +61,9 @@ public final class PreviewBodies<P, I> {
                         bodies.add(new Shown(spec, body));
                     }
                     staged.accepted().complete(null);
-                } catch (IllegalArgumentException invalid) {
+                } catch (RuntimeException invalid) {
                     bodies.clear();
-                    previews.refuse(staged, invalid.getMessage());
+                    previews.refuse(staged, invalid instanceof IllegalArgumentException ? invalid.getMessage() : PersistedNpcService.concise(invalid));
                 }
             }
         }

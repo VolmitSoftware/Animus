@@ -37,6 +37,8 @@ public final class AnimusRuntime implements AutoCloseable {
     public static final Duration SHUTDOWN_WAIT = Duration.ofSeconds(30);
     /** How often rollback receipts rotate and unnamed generated objects are removed while the server runs. */
     private static final Duration MAINTENANCE_INTERVAL = Duration.ofHours(6);
+    /** How long after start the first maintenance waits, so it does not hold the file lane while NPCs read their files. */
+    private static final Duration MAINTENANCE_DELAY = Duration.ofMinutes(5);
     /** A generated object younger than this may belong to a write still in progress, so maintenance keeps it. */
     private static final Duration OBJECT_GRACE = Duration.ofDays(1);
     private final RuntimeEnvironment environment;
@@ -183,8 +185,8 @@ public final class AnimusRuntime implements AutoCloseable {
 
     /**
      * One daemon timer that only queues {@link #maintain} on the file lane, so maintenance never races a write. The first
-     * run is right after start: a server upgraded from a build without rotation may have thousands of old receipts, and
-     * removing them on the starting thread would stall the server.
+     * run waits {@link #MAINTENANCE_DELAY}: a server upgraded from a build without rotation may have thousands of old
+     * receipts, and removing them on the starting thread, or on the lane while NPCs load, would stall the server.
      */
     private java.util.concurrent.ScheduledExecutorService scheduleMaintenance(MutationLane lane) {
         java.util.concurrent.ScheduledExecutorService timer = java.util.concurrent.Executors.newSingleThreadScheduledExecutor((Runnable job) -> {
@@ -199,7 +201,7 @@ public final class AnimusRuntime implements AutoCloseable {
         timer.scheduleAtFixedRate(() -> {
             try { files.execute(this::maintain); }
             catch (java.util.concurrent.RejectedExecutionException busy) { /* Busy or stopping: the next interval tries again. */ }
-        }, 0, every, java.util.concurrent.TimeUnit.MINUTES);
+        }, MAINTENANCE_DELAY.toMinutes(), every, java.util.concurrent.TimeUnit.MINUTES);
         return timer;
     }
 

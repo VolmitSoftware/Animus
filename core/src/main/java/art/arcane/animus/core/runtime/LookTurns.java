@@ -71,7 +71,10 @@ final class LookTurns<P, I> {
         List<LookClose.Candidate<P>> ranked = look.ranked(eye, candidates);
         if (look.perPlayer() && !ranked.isEmpty()) return true;
         boolean looked = false, due = look.switchTicks() > 0 && service.tickNumber >= value.nextSwitch;
-        Optional<LookClose.Candidate<P>> chosen = look.choose(ranked, value.lookingAt, due, ThreadLocalRandom.current());
+        P current = null;
+        if (value.lookingAt != null) for (LookClose.Candidate<P> candidate : ranked)
+            if (value.lookingAt.equals(service.host.id(candidate.player()))) { current = candidate.player(); break; }
+        Optional<LookClose.Candidate<P>> chosen = look.choose(ranked, current, due, ThreadLocalRandom.current());
         List<LookClose.Candidate<P>> order = new ArrayList<>(ranked);
         chosen.ifPresent((LookClose.Candidate<P> first) -> { order.remove(first); order.addFirst(first); });
         value.lookingAt = null;
@@ -80,7 +83,7 @@ final class LookTurns<P, I> {
             if (look.lineOfSight() && distance > .000001
                     && !service.host.clearSight(candidate.player(), candidate.eye(), eye.subtract(candidate.eye()).normalized(), Math.max(0, distance - .0001))) continue;
             LookClose.facing(eye, candidate.eye()).ifPresent((LookClose.Facing facing) -> turn(value, look, facing));
-            value.lookingAt = candidate.player();
+            value.lookingAt = service.host.id(candidate.player());
             if (due) value.nextSwitch = service.tickNumber + look.switchTicks();
             looked = true;
             break;

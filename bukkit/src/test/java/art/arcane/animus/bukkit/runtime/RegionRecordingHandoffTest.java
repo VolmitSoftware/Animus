@@ -65,6 +65,8 @@ class RegionRecordingHandoffTest {
         @Override public void released() { events.add("released"); }
         @Override public void suspended(String reason) { events.add("suspended " + reason); }
         @Override public void retired() {}
+        @Override public void failed(RuntimeException failure) {}
+        @Override public boolean quarantined() { return false; }
         @Override public ChunkPosition tick() {
             turns++;
             if (walking != null) {

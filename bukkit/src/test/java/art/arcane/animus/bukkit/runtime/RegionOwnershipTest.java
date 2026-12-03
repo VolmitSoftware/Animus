@@ -50,6 +50,10 @@ class RegionOwnershipTest {
         @Override public void released() { released.incrementAndGet(); events.add("released@" + regions.currentRegion()); }
         @Override public void suspended(String reason) { suspended.incrementAndGet(); lastSuspension = reason; events.add("suspended"); }
         @Override public void retired() { retired.incrementAndGet(); events.add("retired"); }
+        final List<RuntimeException> failures = new CopyOnWriteArrayList<>();
+        volatile boolean quarantined;
+        @Override public void failed(RuntimeException failure) { failures.add(failure); quarantined = true; }
+        @Override public boolean quarantined() { return quarantined; }
         int ticksOn(int region) { AtomicInteger count = ticksByRegion.get(region); return count == null ? 0 : count.get(); }
     }
 
@@ -162,6 +166,33 @@ class RegionOwnershipTest {
         assertEquals(NpcOwnership.Phase.DORMANT, owner.ownership().state().phase());
         assertTrue(body.lastSuspension.contains("conflicting"), body.lastSuspension);
         assertEquals(0, regions.liveRepeats());
+    }
+
+    @Test void failingOwnerTurnIsReportedAndTheNpcStaysDownUntilItsQuarantineEnds() {
+        FakeRegions regions = new FakeRegions().assign(1, A);
+        java.util.concurrent.atomic.AtomicBoolean breaking = new java.util.concurrent.atomic.AtomicBoolean(true);
+        Body body = new Body(regions, A) {
+            @Override public ChunkPosition tick() {
+                if (breaking.get()) throw new IllegalStateException("Stale or conflicting runtime snapshot");
+                return super.tick();
+            }
+        };
+        RegionOwner owner = owner(regions, body);
+        wakeOn(regions, 1, owner, new ArrayList<>());
+        regions.tick(1);
+        assertEquals(1, body.failures.size(), "the owner turn reports its failure");
+        assertEquals(NpcOwnership.Phase.DORMANT, owner.ownership().state().phase());
+
+        List<Boolean> woke = new ArrayList<>(); wakeOn(regions, 1, owner, woke);
+        assertEquals(List.of(false), woke, "a quarantined NPC does not wake");
+        assertEquals(1, body.owned.get());
+
+        body.quarantined = false; breaking.set(false);
+        woke.clear(); wakeOn(regions, 1, owner, woke);
+        assertEquals(List.of(true), woke);
+        regions.tick(1);
+        assertEquals(NpcOwnership.Phase.ACTIVE, owner.ownership().state().phase());
+        assertEquals(1, body.failures.size());
     }
 
     @Test void handoffToAChunkNotKnownLoadedIsNeverScheduled() {

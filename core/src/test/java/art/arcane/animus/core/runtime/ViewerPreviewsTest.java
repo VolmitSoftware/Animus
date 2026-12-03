@@ -190,6 +190,17 @@ class ViewerPreviewsTest {
         assertEquals(List.of(), packets.spawnedNames("alex"));
     }
 
+    @Test void candidateThatFailsToBuild_refusesPreviewWithoutThrowing() throws Exception {
+        NpcDefinition guard = DefinitionQueueTest.definition("guard", "Preview Guard", 2);
+        PreviewBodies<String, String> alex = new PreviewBodies<>(previews, ALEX);
+        CompletionStage<Void> presented = previews.present("prev_a", ALEX, List.of(guard), ending("prev_a"));
+        Function<NpcDefinition, DefinitionSpec<String>> broken = (NpcDefinition definition) -> { throw new IllegalStateException("item conversion broke"); };
+        assertDoesNotThrow(() -> alex.update("alex", packets, NEAR, 48, (art.arcane.animus.core.virtual.ChunkPosition chunk) -> true, broken, Runnable::run, 0, 64));
+        ExecutionException failure = assertThrows(ExecutionException.class, () -> await(presented));
+        assertTrue(failure.getCause().getMessage().contains("item conversion broke"), failure.getCause().getMessage());
+        assertEquals(List.of(), packets.spawnedNames("alex"));
+    }
+
     @Test void missingSkin_refusesPreview() throws Exception {
         NpcDefinition skinned = NpcDefinition.parse("""
                 {"schemaVersion":2,"revision":1,"uuid":"00000000-0000-0000-0000-000000000008","id":"skinned","group":"test","name":"Skinned",

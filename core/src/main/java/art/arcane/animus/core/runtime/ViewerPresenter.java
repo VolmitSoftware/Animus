@@ -61,10 +61,12 @@ final class ViewerPresenter<P, I> {
     /** Viewers dropped after a callback overflow, and the tick from which they may be admitted again. */
     private final Map<UUID, Long> resyncs = new HashMap<>();
     /** Packet callbacks from network threads; at most {@link #completionCapacity} wait, a bound a hotload may change. */
-    private final ConcurrentLinkedQueue<Runnable> completions = new ConcurrentLinkedQueue<>();
+    private final ConcurrentLinkedQueue<Completion> completions = new ConcurrentLinkedQueue<>();
     private final AtomicInteger completionCount = new AtomicInteger();
     private volatile int completionCapacity;
     private Iterator<? extends P> admissions = Collections.emptyIterator();
+    /** The log already said {@code maximumViewers} keeps a player out; it may say so again once the cap has room. */
+    private boolean capWarned;
     long accepted, rejected;
 
     ViewerPresenter(PersistedNpcService<P, I> service) { this.service = service; }
@@ -102,17 +104,19 @@ final class ViewerPresenter<P, I> {
         viewerFailures.clear(); resyncs.clear(); admissions = Collections.emptyIterator();
         while (completions.poll() != null) completionCount.decrementAndGet();
     }
-    /** Packet callbacks, at most {@code limit}, independently of connection count and acknowledgments. */
+    /** Packet callbacks, at most {@code limit}, independently of connection count and acknowledgments. One that throws drops its viewer. */
     void drainCompletions(int limit) {
         for (int i = 0; i < limit; i++) {
-            Runnable completion = completions.poll(); if (completion == null) break;
-            completionCount.decrementAndGet(); completion.run();
+            Completion completion = completions.poll(); if (completion == null) break;
+            completionCount.decrementAndGet();
+            try { completion.action.run(); }
+            catch (RuntimeException failure) { crashed(completion.viewer, "packet callback", failure); }
         }
     }
     void enqueue(Viewer viewer, Runnable action) {
         if (service.closed) return;
         if (completionCount.incrementAndGet() > completionCapacity) { completionCount.decrementAndGet(); viewer.failed = true; return; }
-        completions.add(action);
+        completions.add(new Completion(viewer, action));
     }
     boolean current(Viewer viewer) { return !service.closed && viewers.get(service.host.id(viewer.player)) == viewer; }
     Optional<WorldPosition> position(UUID id) {
@@ -124,12 +128,13 @@ final class ViewerPresenter<P, I> {
 
     void admitPlayers() {
         PersistedNpcService.Settings settings = service.settings;
+        if (viewers.size() < settings.maximumViewers()) capWarned = false;
         for (int i = 0; i < settings.updatesPerTick() && viewers.size() < settings.maximumViewers(); i++) {
             P player;
             try { if (!admissions.hasNext()) return; player = admissions.next(); }
             catch (ConcurrentModificationException changed) { readmit(); return; }
             UUID id = service.host.id(player);
-            if (!service.host.online(player) || service.host.dead(player) || viewers.containsKey(id) || viewerFailures.containsKey(id) || resyncs.containsKey(id)) continue;
+            if (!waiting(player, id)) continue;
             Viewer viewer = new Viewer(player); viewers.put(id, viewer); viewerOrder.addLast(viewer);
             try {
                 service.packets.watch(player, (BodyTransport.Interaction input) -> interact(viewer, input)).whenComplete((Void nothing, Throwable failure) -> enqueue(viewer, () -> {
@@ -137,6 +142,20 @@ final class ViewerPresenter<P, I> {
                     if (failure == null) viewer.ready = true; else watchFailed(viewer, failure);
                 }));
             } catch (RuntimeException failure) { watchFailed(viewer, failure); }
+        }
+        if (!capWarned && viewers.size() >= settings.maximumViewers() && service.tickNumber % 20 == 0) warnCap(settings.maximumViewers());
+    }
+    /** An online, living player that is not a viewer and is not waiting out a failure or resync. */
+    private boolean waiting(P player, UUID id) {
+        return service.host.online(player) && !service.host.dead(player) && !viewers.containsKey(id) && !viewerFailures.containsKey(id) && !resyncs.containsKey(id);
+    }
+    /** Logs once that the viewer cap keeps a player from seeing NPCs, when one is waiting. */
+    private void warnCap(int maximum) {
+        for (P player : service.host.onlinePlayers()) {
+            if (!waiting(player, service.host.id(player))) continue;
+            capWarned = true;
+            service.host.warn("NPC runtime: [npcs] maximumViewers (" + maximum + ") reached; other players see no NPCs until a viewer leaves");
+            return;
         }
     }
     /** Every viewer's despawns, moves and spawns, then cosmetic work with what they left. Returns NPC packet budget used. */
@@ -146,21 +165,25 @@ final class ViewerPresenter<P, I> {
         for (Viewer viewer : viewers.values()) if (viewer.glowing != null && tickNumber >= viewer.glowEnds && unglow(viewer)) viewer.glowing = null;
         List<Viewer> updated = new ArrayList<>();
         int used = FairViewerWork.run(viewerOrder, settings.updatesPerTick(), settings.packetsPerTick(), this::current, (Viewer viewer, int remaining) -> {
-            if (viewer.failed) { resync(viewer); return 0; }
-            if (!service.host.online(viewer.player)) { disconnect(viewer.player); return 0; }
-            if (service.host.dead(viewer.player)) { disconnect(viewer.player); return 0; }
-            if (!viewer.world.equals(service.host.position(viewer.player).world())) { disconnect(viewer.player); readmit(); return 0; }
-            if (viewer.guard.issuedCount() >= PersistedNpcService.MAX_ISSUED_IDS - settings.maximumVisible()) {
-                disconnect(viewer.player); readmit(); return 0;
-            }
-            updated.add(viewer);
-            return update(viewer, remaining);
+            try {
+                if (viewer.failed) { resync(viewer); return 0; }
+                if (!service.host.online(viewer.player)) { disconnect(viewer.player); return 0; }
+                if (service.host.dead(viewer.player)) { disconnect(viewer.player); return 0; }
+                if (!viewer.world.equals(service.host.position(viewer.player).world())) { disconnect(viewer.player); readmit(); return 0; }
+                if (viewer.guard.issuedCount() >= PersistedNpcService.MAX_ISSUED_IDS - settings.maximumVisible()) {
+                    disconnect(viewer.player); readmit(); return 0;
+                }
+                updated.add(viewer);
+                return update(viewer, remaining);
+            } catch (RuntimeException failure) { crashed(viewer, "presentation", failure); return 0; }
         });
         if (used >= settings.packetsPerTick()) service.pressure.shortOfBudget(tickNumber);
         // Cosmetic work spends what the despawns, moves and spawns left, split evenly; rig bones have their own budget, so every viewer is visited.
         for (int i = 0; i < updated.size(); i++) {
             Viewer viewer = updated.get(i);
-            if (current(viewer)) used += presentCosmetics(viewer, Math.ceilDiv(Math.max(0, settings.packetsPerTick() - used), updated.size() - i));
+            if (!current(viewer)) continue;
+            try { used += presentCosmetics(viewer, Math.ceilDiv(Math.max(0, settings.packetsPerTick() - used), updated.size() - i)); }
+            catch (RuntimeException failure) { crashed(viewer, "cosmetic presentation", failure); }
         }
         return used;
     }
@@ -785,6 +808,17 @@ final class ViewerPresenter<P, I> {
     private void fail(Viewer viewer, String operation, PersistedNpcService<P, I>.Value value, String error) {
         if (!current(viewer)) return;
         service.failures.record(operation, context(viewer, value), error);
+        drop(viewer, error);
+    }
+    /** This viewer's own work threw: the stack trace is logged and the viewer is dropped as after a failed send. */
+    private void crashed(Viewer viewer, String operation, RuntimeException failure) {
+        if (!current(viewer)) return;
+        if (RuntimeFailures.viewerGone(failure)) { lost(viewer); return; }
+        service.failures.fault(operation, context(viewer, null), failure);
+        drop(viewer, PersistedNpcService.concise(failure));
+    }
+    /** A failed viewer waits for a forced refresh, rejoin, respawn or world change before it is admitted again. */
+    private void drop(Viewer viewer, String error) {
         if (viewerFailures.size() < service.settings.maximumViewers()) viewerFailures.put(service.host.id(viewer.player), error);
         disconnect(viewer.player);
     }
@@ -818,6 +852,11 @@ final class ViewerPresenter<P, I> {
         viewerFailures.remove(id); resyncs.remove(id);
     }
 
+    /** A packet callback and the viewer it belongs to. */
+    private final class Completion {
+        final Viewer viewer; final Runnable action;
+        Completion(Viewer viewer, Runnable action) { this.viewer = viewer; this.action = action; }
+    }
     final class Presented {
         final PersistedNpcService<P, I>.Value value; final BodyTransport.Body body;
         boolean bound, retired, spawnFinished, despawnFinished, moving, equipping, looking;

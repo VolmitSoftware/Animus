@@ -23,18 +23,20 @@ class RuntimeMaintenanceTest {
         return object;
     }
 
-    @Test void startupSweepsUnfinishedImportPreviewsAndUnnamedObjects() throws Exception {
+    @Test void startupSweepsUnfinishedImportPreviewsAndMaintenanceRemovesUnnamedObjects() throws Exception {
         Path object = orphan("{\"old\":1}");
         Files.createDirectories(root.resolve("imports/.preview-42"));
         Files.writeString(root.resolve("imports/.preview-42/source.yml"), "npc: {}");
         try (AnimusRuntime runtime = runtime()) {
             runtime.start();
             assertFalse(Files.exists(root.resolve("imports/.preview-42")));
-            gone(object);
+            assertTrue(Files.exists(object), "the first maintenance waits until NPCs have loaded");
+            runtime.maintain();
+            assertFalse(Files.exists(object));
         }
     }
 
-    @Test void oldReceiptsArePrunedOnTheFileLaneAfterStartReturns() throws Exception {
+    @Test void oldReceiptsArePrunedByMaintenanceNotByStart() throws Exception {
         try (DocumentStore store = new DocumentStore(root)) { store.read("config.toml"); }
         int aged = 205;
         java.util.List<Path> receipts = new java.util.ArrayList<>();
@@ -46,12 +48,10 @@ class RuntimeMaintenanceTest {
             receipts.add(receipt);
         }
         try (AnimusRuntime runtime = runtime()) {
-            // Maintenance takes the runtime's lock on the file lane, so while this thread holds it nothing can have pruned yet.
-            synchronized (runtime) {
-                runtime.start();
-                assertEquals(aged, receipts.stream().filter(Files::exists).count(), "start itself removes nothing");
-            }
-            for (Path oldest : receipts.subList(0, aged - 200)) gone(oldest);
+            runtime.start();
+            assertEquals(aged, receipts.stream().filter(Files::exists).count(), "start itself removes nothing");
+            runtime.maintain();
+            for (Path oldest : receipts.subList(0, aged - 200)) assertFalse(Files.exists(oldest));
             assertEquals(200, receipts.stream().filter(Files::exists).count(), "the newest backupsKept stay");
         }
     }
@@ -67,14 +67,6 @@ class RuntimeMaintenanceTest {
             runtime.start();
             assertEquals("Guard", runtime.npcs().find("guard").orElseThrow().name());
             assertEquals(1, runtime.npcs().all().size());
-        }
-    }
-
-    private static void gone(Path file) throws InterruptedException {
-        long deadline = System.nanoTime() + Duration.ofSeconds(10).toNanos();
-        while (Files.exists(file)) {
-            if (System.nanoTime() > deadline) fail(file + " was not removed by maintenance");
-            Thread.sleep(10);
         }
     }
 
