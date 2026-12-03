@@ -619,7 +619,7 @@ class _InventoryEditorState extends State<InventoryEditor> {
               for (final ChoiceOption<String> field in replaceable) {
                 final String key = field.value;
                 if (next.contains(key) && !out.containsKey(key)) {
-                  out[key] = deepCopy(doc[key] ?? (key == 'title' ? '' : (key == 'mask' ? <Object?>[] : <String, Object?>{})));
+                  out[key] = variantFieldStart(doc, key);
                 } else if (!next.contains(key)) {
                   out = withField(out, key, null);
                 }

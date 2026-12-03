@@ -1472,8 +1472,8 @@ const Map<String, String> sharedSchemaSources = <String, String>{
             "properties": {
               "initial": {
                 "type": "integer",
-                "minimum": -9223372036854775808,
-                "maximum": 9223372036854775807
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
               }
             }
           }
@@ -35732,6 +35732,9 @@ const Map<String, String> sharedSchemaSources = <String, String>{
               ]
             },
             "properties": {
+              "expectedValue": {
+                "type": "string"
+              },
               "trueIcon": {
                 "$ref": "#/$defs/icon"
               },

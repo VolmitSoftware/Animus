@@ -2,6 +2,9 @@ import 'dart:convert';
 
 import 'package:animus_editor/logic/gui/gui_json.dart';
 import 'package:animus_editor/logic/inspect/typed_values.dart';
+import 'package:animus_editor/logic/shared_schemas.dart';
+import 'package:animus_editor/model/animus_document.dart';
+import 'package:animus_editor/model/document_kind.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -84,6 +87,33 @@ void main() {
       expect(edited.keys, <String>['name', 'extra', 'kind', 'added']);
       expect(edited['extra'], 2);
       expect(withUnknownEntries(value, known, unknown), value);
+    });
+  });
+
+  group('exact integers', () {
+    test('should read only integers a browser keeps exactly', () {
+      expect(exactInteger('9007199254740991'), 9007199254740991);
+      expect(exactInteger('-9007199254740991'), -9007199254740991);
+      expect(exactInteger('9007199254740992'), isNull);
+      expect(exactInteger('-9007199254740993'), isNull);
+      expect(exactInteger('12.5'), isNull);
+    });
+
+    test('should flag an integer variable start past the exact range', () {
+      List<String> initialErrors(int initial) => <String>[
+            for (final Diagnostic d in SharedSchemas.embedded.validate(DocumentKind.behavior, <String, Object?>{
+              'schemaVersion': 1,
+              'revision': 1,
+              'id': 'town:counter',
+              'entry': 'main',
+              'variables': <String, Object?>{'count': <String, Object?>{'type': 'integer', 'initial': initial}},
+              'routines': <String, Object?>{'main': <String, Object?>{'type': 'sequence', 'steps': <Object?>[]}},
+            }))
+              if (d.severity == DiagnosticSeverity.error && d.path.contains('initial')) d.path,
+          ];
+      expect(initialErrors(maxExactInteger), isEmpty);
+      expect(initialErrors(-maxExactInteger), isEmpty);
+      expect(initialErrors(maxExactInteger + 1), isNotEmpty);
     });
   });
 }

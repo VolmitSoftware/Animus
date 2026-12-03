@@ -11,6 +11,7 @@ void main() {
     expect(settings.allowedAppOrigins, <String>[
       'https://animus.volmitsoftware.com',
       'https://animus-editor.web.app',
+      'https://animus-editor.firebaseapp.com',
     ]);
     expect(settings.limits.maxFrameBytes, 1024 * 1024);
     expect(settings.limits.requestTimeout, const Duration(seconds: 10));

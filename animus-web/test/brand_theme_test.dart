@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:animus_editor/config/theme_css.dart';
 import 'package:animus_editor/config/brand.dart';
+import 'package:arcane_jaspr/arcane_jaspr.dart' show ArcaneScripts;
 import 'package:test/test.dart';
 
 /// WCAG 2.x contrast ratio between two opaque colours.
@@ -90,7 +91,7 @@ void main() {
     final String index = File('web/index.html').readAsStringSync();
     expect(index, contains('<script defer data-arcane-runtime src="/arcane-runtime.js"></script>'));
     expect(index, isNot(contains('<script>')));
-    expect(File('web/arcane-runtime.js').existsSync(), isTrue, reason: 'dart run tool/write_arcane_runtime.dart');
+    expect(File('web/arcane-runtime.js').readAsStringSync(), ArcaneScripts.all, reason: 'dart run tool/write_arcane_runtime.dart');
   });
 
   test('should leave no old green brand colour in the site files', () {

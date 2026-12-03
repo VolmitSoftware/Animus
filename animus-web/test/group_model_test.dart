@@ -22,7 +22,10 @@ List<AnimusDocument> _documents() {
   return openDataFolder(files, SharedSchemas.embedded).documents;
 }
 
-JsonMap _json(DocumentChange change) => asMap(jsonDecode(change.source!));
+/// What [change] writes over the document as the fixture holds it.
+JsonMap _json(DocumentChange change) => asMap(change.update == null
+    ? jsonDecode(change.source!)
+    : change.update!(_documents().firstWhere((AnimusDocument d) => d.kind == change.kind && d.id == change.id).json));
 
 AnimusDocument _validate(DocumentKind kind, String id, JsonMap json) =>
     validateSource(DocumentLocation(kind, id), documentPath(kind, id), prettyJson(json), SharedSchemas.embedded);
@@ -126,6 +129,14 @@ void main() {
       final NpcBulkResult result = changeGroup(entries, groups, 'harbor', const NpcGroupTarget.tag('guard'), assign: false);
       expect(result.changed, 1, reason: 'gate-guard takes guard from town-guards and lists harbor');
       expect(_json(result.changes.single)['groups'], <String>['town-guards']);
+    });
+
+    test('an assign keeps a save made after the members were listed', () {
+      final NpcBulkResult result = changeGroup(entries, groups, 'harbor', const NpcGroupTarget.ids(<String>{'town/watchman'}), assign: true);
+      final JsonMap latest = <String, Object?>{...entry('town/watchman').json, 'name': 'Typed meanwhile'};
+      final JsonMap written = asMap(result.changes.single.update!(latest));
+      expect(written['name'], 'Typed meanwhile');
+      expect(written['groups'], <String>['harbor']);
     });
 
     test('unassigning the last group removes the field', () {

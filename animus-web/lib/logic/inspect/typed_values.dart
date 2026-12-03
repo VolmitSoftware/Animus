@@ -26,6 +26,15 @@ enum TypedKind {
   }
 }
 
+/// The largest integer a browser keeps exactly; JSON integers past it round.
+const int maxExactInteger = 9007199254740991;
+
+/// [raw] as an integer, or null when it is not one or a browser would round it.
+int? exactInteger(String raw) {
+  final int? parsed = int.tryParse(raw);
+  return parsed != null && parsed.abs() <= maxExactInteger ? parsed : null;
+}
+
 TypedKind typedKindOf(Object? value) => switch (value) {
       String() => TypedKind.text,
       num() => TypedKind.number,

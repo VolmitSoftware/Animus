@@ -95,6 +95,26 @@ void main() {
       }
     });
 
+    test('should not send the secret directly to an address that cannot prove the pinned key', () async {
+      final Map<String, FakeHandler> answers = <String, FakeHandler>{
+        'no proof': serverHandler(prove: false, rest: (ApiRequest request) => _tokenAnswer),
+        'another key': serverHandler(seed: otherSeed, rest: (ApiRequest request) => _tokenAnswer),
+        'bad signature': tamperedProof(serverHandler(rest: (ApiRequest request) => _tokenAnswer)),
+      };
+      for (final MapEntry<String, FakeHandler> answer in answers.entries) {
+        final FakeNetwork network = FakeNetwork(answer.value);
+        await expectLater(
+          pairServer(fakePayload(directUrl: 'http://127.0.0.1:9797'), network.open),
+          throwsA(isA<PairingRefused>().having((PairingRefused refused) => refused.message, 'message', transportErrorCopy['wrong-server']!.text)),
+          reason: answer.key,
+        );
+        expect(network.sent.map(((ConnectionPath, ApiRequest) sent) => sent.$2.path), <String>['/v1/hello'], reason: answer.key);
+      }
+      final FakeNetwork proven = FakeNetwork(serverHandler(rest: (ApiRequest request) => _tokenAnswer));
+      expect((await pairServer(fakePayload(directUrl: 'http://127.0.0.1:9797'), proven.open)).$2, ConnectionPath.direct);
+      expect(proven.sent.first.$2.headers[challengeHeader], hasLength(43));
+    });
+
     test('should not lose an unexpected failure on a path', () async {
       final FakeNetwork network = FakeNetwork((ApiRequest request) => throw StateError('broken answer'));
       await expectLater(

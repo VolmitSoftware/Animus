@@ -155,10 +155,10 @@ Future<(ServerToken, ConnectionPath, String?)> pairServer(
 }
 
 /// Sends `GET /v1/hello` and says whether the answer proves the server
-/// pinned by [fingerprint]. A relay can echo any fingerprint, so there the
-/// server must sign a fresh challenge; the direct path needs no proof.
+/// pinned by [fingerprint]. A relay, or anything else on the network path,
+/// can echo any fingerprint, so on both paths the server must sign a fresh
+/// challenge.
 Future<(ApiResponse, bool)> greetServer(ServerTransport transport, String fingerprint) async {
-  if (transport.path == ConnectionPath.direct) return (await transport.send(const ApiRequest('GET', '/v1/hello')), true);
   final String challenge = newChallenge();
   final ApiResponse hello = await transport.send(ApiRequest('GET', '/v1/hello', headers: <String, String>{challengeHeader: challenge}));
   return (hello, hello.ok && await verifyServerProof(hello.headers, challenge: challenge, fingerprint: fingerprint));

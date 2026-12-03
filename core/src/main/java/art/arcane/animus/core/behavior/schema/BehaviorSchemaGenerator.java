@@ -40,6 +40,8 @@ public final class BehaviorSchemaGenerator {
     private static final String KEY = "^[a-z0-9][a-z0-9_-]{0,63}:[a-z0-9][a-z0-9_-]{0,63}$";
     private static final String BEHAVIOR_ID = "^[a-z0-9_-]{1,64}:[a-z0-9_-]{1,64}(/[a-z0-9_-]{1,64}){0,14}$";
     private static final String NONBLANK = "\\S";
+    /** The largest integer the web editor reads exactly; a JSON integer past it is rounded in the browser. */
+    private static final long EXACT_IN_BROWSER = 9_007_199_254_740_991L;
     private record Field(JsonObject schema, String completion, boolean required) {}
     private BehaviorSchemaGenerator() {}
 
@@ -220,7 +222,7 @@ public final class BehaviorSchemaGenerator {
         for (BehaviorProgram.Type type : BehaviorProgram.Type.values()) {
             JsonObject initial = switch (type) {
                 case BOOLEAN -> type("boolean");
-                case INTEGER -> range("integer", Long.MIN_VALUE, Long.MAX_VALUE);
+                case INTEGER -> range("integer", -EXACT_IN_BROWSER, EXACT_IN_BROWSER);
                 case DECIMAL -> type("number");
                 case STRING -> { JsonObject text = type("string"); text.addProperty("maxLength", BehaviorCompiler.MAX_STRING_BYTES); yield text; }
                 case LIST -> { JsonObject list = type("array"); list.addProperty("maxItems", BehaviorValues.MAX_ITEMS); yield list; }

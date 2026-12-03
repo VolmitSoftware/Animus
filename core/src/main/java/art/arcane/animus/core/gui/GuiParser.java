@@ -106,7 +106,7 @@ final class GuiParser {
         if (value == null || !value.isJsonObject()) { problem(path, "expected icon object"); return fallback; }
         JsonObject object = value.getAsJsonObject();
         unknownFields(object, ICON_FIELDS, path);
-        String type = string(object, "type", path).orElse("item");
+        String type = object.has("type") ? string(object, "type", path).orElse("item") : "item";
         Optional<GuiTemplate> name = object.has("name") ? template(object, "name", path, scopeRoots) : Optional.empty();
         List<GuiTemplate> lore = new ArrayList<>();
         if (object.has("lore")) {

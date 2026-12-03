@@ -296,12 +296,18 @@ void main() {
     });
   });
 
-  test('should send no challenge and need no proof on the direct path', () async {
-    network.handler = serverHandler(prove: false);
+  test('should go online directly only with a proof of a fresh challenge', () async {
     await connection.connect();
     expect(connection.status.phase, ConnectionPhase.online);
     expect(connection.status.path, ConnectionPath.direct);
-    expect(network.sent.every(((ConnectionPath, ApiRequest) sent) => !sent.$2.headers.containsKey(challengeHeader)), isTrue);
+    expect(network.sent.first.$2.headers[challengeHeader], hasLength(43));
+  });
+
+  test('should refuse a direct hello without a proof and send no token', () async {
+    network.handler = serverHandler(prove: false);
+    await connection.connect();
+    expect(connection.status.phase, ConnectionPhase.refused);
+    expect(network.sent.where(((ConnectionPath, ApiRequest) sent) => sent.$2.path != '/v1/hello'), isEmpty);
   });
 
   test('should ask to pair again when the server refuses the token', () async {
@@ -481,6 +487,17 @@ void main() {
       expect(probed.where(((ConnectionPath, ApiRequest) sent) => sent.$1 == ConnectionPath.direct && sent.$2.path != '/v1/hello'), isEmpty);
       expect(directStreams(), isEmpty);
       expect(waits.durations, <Duration>[const Duration(seconds: 30)]);
+    });
+
+    test('should send no token to a direct path that cannot prove the pinned key', () async {
+      await onRelay();
+      network.pathHandlers[ConnectionPath.direct] = serverHandler(prove: false);
+      final int sentBefore = network.sent.length;
+      await probeRecovers();
+      expect(connection.status.path, ConnectionPath.relay);
+      final List<(ConnectionPath, ApiRequest)> probed = network.sent.sublist(sentBefore);
+      expect(probed.where(((ConnectionPath, ApiRequest) sent) => sent.$1 == ConnectionPath.direct && sent.$2.path != '/v1/hello'), isEmpty);
+      expect(directStreams(), isEmpty);
     });
 
     test('should stay on the relay when the direct stream closes during the overlap', () async {

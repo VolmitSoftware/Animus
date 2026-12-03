@@ -10,6 +10,7 @@ import 'package:arcane_jaspr/arcane_jaspr.dart';
 import '../../config/docs_links.dart';
 import '../../logic/diagnostic_text.dart';
 import '../../logic/gui/action_targets.dart';
+import '../../logic/gui/gui_catalog.dart';
 import '../../logic/gui/gui_expression.dart';
 import '../../logic/gui/gui_json.dart';
 import '../../logic/gui/text_animation.dart';
@@ -44,50 +45,6 @@ const Map<String, String> componentDescriptions = <String, String>{
   'list': 'Repeats a template for every entry of a list.',
   'slider': 'Picks a number along a bar.',
   'tabs': 'A row of tabs; the picked one is remembered.',
-};
-
-/// A new menu component of [type] named [id].
-JsonMap newMenuComponent(String type, String id) => <String, Object?>{
-  'id': id,
-  'offset': <double>[0, 0, 0],
-  'data': switch (type) {
-    'button' => <String, Object?>{
-      'type': type,
-      'icon': <String, Object?>{'type': 'text', 'text': '&aClick me'},
-      'actions': <Object?>[],
-    },
-    'toggle' => <String, Object?>{
-      'type': type,
-      'condition': 'session.on == true',
-      'expectedValue': 'true',
-      'trueIcon': <String, Object?>{'type': 'text', 'text': '&aOn'},
-      'falseIcon': <String, Object?>{'type': 'text', 'text': '&cOff'},
-      'trueActions': <Object?>[],
-      'falseActions': <Object?>[],
-    },
-    'list' => <String, Object?>{
-      'type': type,
-      'var': 'entry',
-      'source': "['a', 'b', 'c']",
-      'template': <String, Object?>{
-        'type': 'decoration',
-        'icon': <String, Object?>{'type': 'text', 'text': '{{ entry }}'},
-      },
-    },
-    'slider' => <String, Object?>{'type': type, 'var': 'volume', 'min': 0, 'max': 10, 'step': 1, 'label': '&fVolume {{ session.volume }}'},
-    'tabs' => <String, Object?>{
-      'type': type,
-      'var': 'tab',
-      'tabs': <Object?>[
-        <String, Object?>{'id': 'one', 'label': 'One'},
-        <String, Object?>{'id': 'two', 'label': 'Two'},
-      ],
-    },
-    _ => <String, Object?>{
-      'type': 'decoration',
-      'icon': <String, Object?>{'type': 'text', 'text': '&fText'},
-    },
-  },
 };
 
 class MenuEditor extends StatefulWidget {

@@ -10,6 +10,7 @@ import 'package:web/web.dart' as web;
 
 import 'error_copy.dart';
 import 'page_activity.dart';
+import 'server_proof.dart' show proofHeader, serverKeyHeader;
 import 'transport.dart';
 
 /// Opens [path] at [url] in this browser.
@@ -94,7 +95,11 @@ class DirectTransport implements ServerTransport {
           body = null;
         }
       }
-      return ApiResponse(response.status, body);
+      final Map<String, String> answered = <String, String>{
+        for (final String name in const <String>[serverKeyHeader, proofHeader])
+          if (response.headers.get(name) case final String value) name: value,
+      };
+      return ApiResponse(response.status, body, headers: answered);
     } on TransportFailure {
       rethrow;
     } on Object catch (failure) {

@@ -1,10 +1,12 @@
 /// A number field on the library's text input, at its row's height. Empty
-/// clears the value; text that is not a number yet keeps the last value.
+/// clears the value; text that is not a number yet, or an integer past
+/// [maxExactInteger], keeps the last value.
 library;
 
 import 'package:arcane_jaspr/arcane_jaspr.dart';
 import 'package:jaspr/dom.dart' as dom;
 
+import '../logic/inspect/typed_values.dart';
 import 'density.dart';
 
 class NumberInput extends StatefulWidget {
@@ -51,7 +53,7 @@ class _NumberInputState extends State<NumberInput> {
           component.onChanged(null);
           return;
         }
-        final num? parsed = component.integer ? int.tryParse(raw) : num.tryParse(raw);
+        final num? parsed = component.integer ? exactInteger(raw) : num.tryParse(raw);
         if (parsed != null) component.onChanged(parsed);
       },
       onBlur: () {

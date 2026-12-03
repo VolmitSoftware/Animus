@@ -97,8 +97,8 @@ class FakeApi {
 
   static const Map<String, String> _cors = <String, String>{
     'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
-    'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Animus-Counter, If-None-Match',
-    'Access-Control-Expose-Headers': 'ETag',
+    'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Animus-Counter, If-None-Match, X-Animus-Challenge',
+    'Access-Control-Expose-Headers': 'ETag, X-Animus-Server-Key, X-Animus-Proof',
     'Access-Control-Max-Age': '600',
     'Access-Control-Allow-Private-Network': 'true',
     'Vary': 'Origin',
@@ -273,6 +273,15 @@ class FakeApi {
     throw ApiError(_failCode!, _failMessage ?? 'Failed on purpose by /__fake/fail.', retryAfterMillis: _failRetry, scope: _failScope);
   }
 
+  /// The hello answer; on the direct path a challenge is signed here, as the
+  /// relay signs it on the relay.
+  Future<FakeResponse> _hello(FakeRequest request) async {
+    final FakeResponse answer = FakeResponse(200, body: hello());
+    final String? challenge = request.header('x-animus-challenge');
+    if (request.transport != Transport.direct || challenge == null) return answer;
+    return answer.withHeaders(await identity.prove(challenge));
+  }
+
   void _origin(FakeRequest request) {
     if (request.transport != Transport.direct) return;
     final String? origin = request.header('origin');
@@ -291,7 +300,7 @@ class FakeApi {
       throw ApiError('not-found', 'No endpoint $path.');
     }
     final List<String> segments = path.substring(4).split('/');
-    if (method == 'GET' && path == '/v1/hello') return FakeResponse(200, body: hello());
+    if (method == 'GET' && path == '/v1/hello') return _hello(request);
     if (method == 'POST' && path == '/v1/pair') return _pair(request);
     if (method == 'DELETE' && path == '/v1/token') return _forget(request);
     final FakeToken token = tokens.authenticate(_bearer(request));

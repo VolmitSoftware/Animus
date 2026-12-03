@@ -9,6 +9,7 @@ import 'dart:convert';
 import '../../config/shared_schemas.g.dart';
 import '../../model/document_kind.dart';
 import 'gui_expr_functions.dart';
+import 'gui_json.dart';
 
 /// The supported, Animus-only and refused action lists, read once from the
 /// embedded `gloss/source.json`.
@@ -267,12 +268,12 @@ Map<String, Object?> newAction(String type) => switch (type) {
       'navigate' => <String, Object?>{'type': type, 'mode': 'page', 'target': 'next'},
       'inventory' => <String, Object?>{'type': type, 'id': 'example:menu'},
       'setSession' => <String, Object?>{'type': type, 'var': 'choice', 'value': "'a'"},
-      'give' || 'take' => <String, Object?>{'type': type, 'item': <String, Object?>{'item': 'minecraft:bread'}},
+      'give' || 'take' => <String, Object?>{'type': type, 'item': <String, Object?>{'type': 'item', 'item': 'minecraft:bread'}},
       'economy' => <String, Object?>{'type': type, 'op': 'withdraw', 'amount': '10'},
       'delay' => <String, Object?>{'type': type, 'ticks': 20},
       'sequence' => <String, Object?>{'type': type, 'steps': <Object?>[<String, Object?>{'type': 'message', 'message': 'Step one'}]},
       'if' => <String, Object?>{'type': type, 'when': 'viewer.level > 10', 'then': <Object?>[]},
-      'switch' => <String, Object?>{'type': type, 'on': 'session.choice', 'cases': <String, Object?>{}},
+      'switch' => <String, Object?>{'type': type, 'on': 'session.choice', 'cases': <String, Object?>{'a': <Object?>[]}},
       'chance' => <String, Object?>{'type': type, 'percent': 50, 'then': <Object?>[]},
       'cooldown' => <String, Object?>{'type': type, 'key': 'click', 'ticks': 20},
       'call' => <String, Object?>{'type': type, 'action': 'main'},
@@ -286,6 +287,101 @@ Map<String, Object?> newAction(String type) => switch (type) {
       'animus:open-shop' => <String, Object?>{'type': type, 'shop': 'example:shop'},
       _ => <String, Object?>{'type': type},
     };
+
+/// [data] as a component of [type], keeping what still applies: the icon,
+/// the actions, `show` and the hover fields.
+Map<String, Object?> convertComponent(Map<String, Object?> data, String type, {required bool chest}) {
+  final Map<String, Object?> icon = asMap(data['icon']).isNotEmpty ? asMap(data['icon']) : asMap(data['trueIcon']);
+  final Map<String, Object?> fallback = icon.isNotEmpty
+      ? icon
+      : <String, Object?>{'type': chest ? 'item' : 'text', if (chest) 'item': 'minecraft:stone' else 'text': 'Text'};
+  final Map<String, Object?> hover = <String, Object?>{
+    for (final String key in const <String>['highlightModifier', 'hoverDurationTicks', 'hoverEasing', 'hitbox'])
+      if (data.containsKey(key) && (type == 'button' || type == 'toggle')) key: data[key],
+  };
+  return switch (type) {
+    'button' => <String, Object?>{
+        'type': type,
+        if (data['show'] != null) 'show': data['show'],
+        'icon': fallback,
+        'actions': asList(data['actions']).isNotEmpty ? data['actions'] : asList(data['trueActions']),
+        if (data['tooltip'] != null) 'tooltip': data['tooltip'],
+        ...hover,
+      },
+    'decoration' => <String, Object?>{'type': type, if (data['show'] != null) 'show': data['show'], 'icon': fallback},
+    'toggle' => <String, Object?>{
+        'type': type,
+        if (data['show'] != null) 'show': data['show'],
+        'condition': 'session.on == true',
+        'expectedValue': 'true',
+        'trueIcon': fallback,
+        'falseIcon': fallback,
+        'trueActions': asList(data['actions']),
+        'falseActions': const <Object?>[],
+        ...hover,
+      },
+    'list' => <String, Object?>{
+        'type': type,
+        'var': 'entry',
+        'source': "['a', 'b', 'c']",
+        'template': <String, Object?>{'type': 'decoration', 'icon': fallback},
+      },
+    'slider' => <String, Object?>{'type': type, 'var': 'volume', 'min': 0, 'max': 10, 'step': 1, 'label': '&fVolume {{ session.volume }}'},
+    'tabs' => <String, Object?>{
+        'type': type,
+        'var': 'tab',
+        'tabs': <Object?>[
+          <String, Object?>{'id': 'one', 'label': 'One'},
+          <String, Object?>{'id': 'two', 'label': 'Two'},
+        ],
+      },
+    _ => <String, Object?>{'type': type},
+  };
+}
+
+/// A new menu component of [type] named [id].
+Map<String, Object?> newMenuComponent(String type, String id) => <String, Object?>{
+  'id': id,
+  'offset': <double>[0, 0, 0],
+  'data': switch (type) {
+    'button' => <String, Object?>{
+      'type': type,
+      'icon': <String, Object?>{'type': 'text', 'text': '&aClick me'},
+      'actions': <Object?>[],
+    },
+    'toggle' => <String, Object?>{
+      'type': type,
+      'condition': 'session.on == true',
+      'expectedValue': 'true',
+      'trueIcon': <String, Object?>{'type': 'text', 'text': '&aOn'},
+      'falseIcon': <String, Object?>{'type': 'text', 'text': '&cOff'},
+      'trueActions': <Object?>[],
+      'falseActions': <Object?>[],
+    },
+    'list' => <String, Object?>{
+      'type': type,
+      'var': 'entry',
+      'source': "['a', 'b', 'c']",
+      'template': <String, Object?>{
+        'type': 'decoration',
+        'icon': <String, Object?>{'type': 'text', 'text': '{{ entry }}'},
+      },
+    },
+    'slider' => <String, Object?>{'type': type, 'var': 'volume', 'min': 0, 'max': 10, 'step': 1, 'label': '&fVolume {{ session.volume }}'},
+    'tabs' => <String, Object?>{
+      'type': type,
+      'var': 'tab',
+      'tabs': <Object?>[
+        <String, Object?>{'id': 'one', 'label': 'One'},
+        <String, Object?>{'id': 'two', 'label': 'Two'},
+      ],
+    },
+    _ => <String, Object?>{
+      'type': 'decoration',
+      'icon': <String, Object?>{'type': 'text', 'text': '&fText'},
+    },
+  },
+};
 
 /// Component types each surface accepts, and those it refuses.
 const List<String> chestComponentTypes = <String>['button', 'decoration', 'toggle'];

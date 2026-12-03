@@ -6,6 +6,7 @@ library;
 import '../../model/document_kind.dart';
 import '../../state/editor_store.dart';
 import '../gui/gui_json.dart';
+import '../json_merge.dart';
 import 'group_model.dart';
 import 'npc_catalog.dart';
 import 'npc_integrations.dart';
@@ -24,13 +25,16 @@ class NpcBulkResult {
   final int changed;
 }
 
+/// Each edit is laid over the NPC as it stands when the commit runs, so a
+/// keystroke saved after the list was drawn stays.
 NpcBulkResult _each(List<NpcEntry> entries, JsonMap? Function(NpcEntry entry, Map<String, String> skipped) edit) {
   final List<DocumentChange> changes = <DocumentChange>[];
   final Map<String, String> skipped = <String, String>{};
   for (final NpcEntry entry in entries) {
     final JsonMap? next = edit(entry, skipped);
     if (next == null) continue;
-    changes.add(DocumentChange(DocumentKind.npc, entry.key, prettyJson(next)));
+    final JsonMap shown = entry.json;
+    changes.add(DocumentChange.update(DocumentKind.npc, entry.key, (Object? latest) => rebaseJson(shown, next, latest)));
   }
   return NpcBulkResult(changes, skipped, changes.length);
 }

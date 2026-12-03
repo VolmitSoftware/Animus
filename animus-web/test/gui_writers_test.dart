@@ -35,8 +35,8 @@ void main() {
       expect(changeActionType(<String, Object?>{'type': 'if', 'then': <Object?>[]}, 'message').$2, isEmpty);
     });
 
-    test('should start give and take without forcing an item type', () {
-      expect(newAction('give')['item'], <String, Object?>{'item': 'minecraft:bread'});
+    test('should start give and take with a typed item icon', () {
+      expect(newAction('give')['item'], <String, Object?>{'type': 'item', 'item': 'minecraft:bread'});
     });
 
     test('should humanize JSON keys for labels', () {

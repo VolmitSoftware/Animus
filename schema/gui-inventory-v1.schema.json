@@ -369,6 +369,9 @@
               ]
             },
             "properties": {
+              "expectedValue": {
+                "type": "string"
+              },
               "trueIcon": {
                 "$ref": "#/$defs/icon"
               },

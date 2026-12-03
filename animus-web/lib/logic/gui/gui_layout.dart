@@ -82,6 +82,15 @@ List<JsonStep> chestFieldOwner(JsonMap doc, int? variant, String name) {
   return presentation.containsKey(name) ? <JsonStep>['variants', variant, 'presentation'] : const <JsonStep>[];
 }
 
+/// What a variant's replaced [field] starts as: a copy of the window's own,
+/// with the mask one row per window row, each exactly the window's width.
+Object? variantFieldStart(JsonMap doc, String field) {
+  if (field != 'mask') return deepCopy(doc[field] ?? (field == 'title' ? '' : <String, Object?>{}));
+  final (int width, int rows) = chestSize(asString(doc['resolution']));
+  final JsonList mask = asList(doc['mask']);
+  return <String>[for (int row = 0; row < rows; row++) (row < mask.length ? asString(mask[row]) ?? '' : '').padRight(width).substring(0, width)];
+}
+
 /// The icon a component shows with sample data: a toggle shows its true or
 /// false side.
 JsonMap componentIcon(JsonMap component, {PExprScope? scope}) {

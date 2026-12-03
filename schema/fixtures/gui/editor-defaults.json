@@ -1,0 +1,840 @@
+{
+  "description": "Documents and parts the GUI editors create, written by animus-web/test/gui_defaults_contract_test.dart (ANIMUS_WRITE_FIXTURES=1 dart test test/gui_defaults_contract_test.dart). Each must load in core.",
+  "documents": [
+    {
+      "name": "new inventory",
+      "kind": "inventory",
+      "id": "examples:new",
+      "document": {
+        "schemaVersion": 1,
+        "revision": 1,
+        "title": "&8Menu",
+        "resolution": "9x3",
+        "mask": [
+          "#########",
+          "#   C   #",
+          "#########"
+        ],
+        "keys": {
+          "#": {
+            "type": "decoration",
+            "icon": {
+              "type": "item",
+              "item": "minecraft:gray_stained_glass_pane",
+              "name": " "
+            }
+          },
+          "C": {
+            "type": "button",
+            "icon": {
+              "type": "item",
+              "item": "minecraft:barrier",
+              "name": "&cClose"
+            },
+            "actions": [
+              {
+                "type": "close"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "new menu",
+      "kind": "menu",
+      "id": "examples:new",
+      "document": {
+        "offset": [
+          0.0,
+          1.5,
+          2.0
+        ],
+        "components": [
+          {
+            "id": "title",
+            "offset": [
+              0.0,
+              0.6,
+              0.0
+            ],
+            "data": {
+              "type": "decoration",
+              "icon": {
+                "type": "text",
+                "text": "&6&lMenu"
+              }
+            }
+          },
+          {
+            "id": "close",
+            "offset": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "data": {
+              "type": "button",
+              "icon": {
+                "type": "item",
+                "item": "minecraft:barrier",
+                "name": "&cClose"
+              },
+              "actions": [
+                {
+                  "type": "close"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "new hologram",
+      "kind": "hologram",
+      "id": "examples:new",
+      "document": {
+        "schemaVersion": 3,
+        "revision": 1,
+        "anchor": {
+          "world": "world",
+          "position": [
+            0.0,
+            65.0,
+            0.0
+          ]
+        },
+        "lines": [
+          "&6&lWelcome",
+          "&7Hello, {{ viewer.name }}",
+          {
+            "item": {
+              "type": "item",
+              "item": "minecraft:emerald"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "new text-animation",
+      "kind": "text-animation",
+      "id": "examples:new",
+      "document": {
+        "schemaVersion": 1,
+        "revision": 1,
+        "mode": "ascend",
+        "frameIntervalMs": 500,
+        "frames": [
+          "&e*  ",
+          "&e * ",
+          "&e  *"
+        ]
+      }
+    },
+    {
+      "name": "new shop",
+      "kind": "shop",
+      "id": "examples:new",
+      "document": {
+        "schemaVersion": 1,
+        "revision": 1,
+        "id": "examples:new",
+        "title": "&6Shop",
+        "modes": [
+          "buy",
+          "sell"
+        ],
+        "pages": [
+          {
+            "name": "Goods",
+            "rows": 3,
+            "buy": {
+              "11": {
+                "id": "bread",
+                "type": "buy",
+                "item": {
+                  "id": "minecraft:bread",
+                  "count": 4
+                },
+                "price": 12
+              }
+            },
+            "sell": {
+              "13": {
+                "id": "wheat",
+                "type": "sell",
+                "item": {
+                  "id": "minecraft:wheat",
+                  "count": 16
+                },
+                "price": 4
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "chest components",
+      "kind": "inventory",
+      "id": "examples:components",
+      "document": {
+        "schemaVersion": 1,
+        "revision": 1,
+        "title": "&8Menu",
+        "resolution": "9x3",
+        "mask": [
+          "#########",
+          "#   C   #",
+          "#########"
+        ],
+        "keys": {
+          "#": {
+            "type": "decoration",
+            "icon": {
+              "type": "item",
+              "item": "minecraft:gray_stained_glass_pane",
+              "name": " "
+            }
+          },
+          "C": {
+            "type": "button",
+            "icon": {
+              "type": "item",
+              "item": "minecraft:barrier",
+              "name": "&cClose"
+            },
+            "actions": [
+              {
+                "type": "close"
+              }
+            ]
+          }
+        },
+        "slots": {
+          "9": {
+            "type": "button",
+            "icon": {
+              "type": "item",
+              "item": "minecraft:stone"
+            },
+            "actions": []
+          },
+          "10": {
+            "type": "decoration",
+            "icon": {
+              "type": "item",
+              "item": "minecraft:stone"
+            }
+          },
+          "11": {
+            "type": "toggle",
+            "condition": "session.on == true",
+            "expectedValue": "true",
+            "trueIcon": {
+              "type": "item",
+              "item": "minecraft:stone"
+            },
+            "falseIcon": {
+              "type": "item",
+              "item": "minecraft:stone"
+            },
+            "trueActions": [],
+            "falseActions": []
+          }
+        }
+      }
+    },
+    {
+      "name": "chest actions",
+      "kind": "inventory",
+      "id": "examples:actions",
+      "document": {
+        "schemaVersion": 1,
+        "revision": 1,
+        "title": "&8Menu",
+        "resolution": "9x3",
+        "mask": [
+          "#########",
+          "#   C   #",
+          "#########"
+        ],
+        "keys": {
+          "#": {
+            "type": "decoration",
+            "icon": {
+              "type": "item",
+              "item": "minecraft:gray_stained_glass_pane",
+              "name": " "
+            }
+          },
+          "C": {
+            "type": "button",
+            "icon": {
+              "type": "item",
+              "item": "minecraft:barrier",
+              "name": "&cClose"
+            },
+            "actions": [
+              {
+                "type": "close"
+              }
+            ]
+          }
+        },
+        "slots": {
+          "13": {
+            "type": "button",
+            "icon": {
+              "type": "item",
+              "item": "minecraft:stone"
+            },
+            "actions": [
+              {
+                "type": "command",
+                "command": "say hello"
+              },
+              {
+                "type": "sound",
+                "sound": "minecraft:ui.button.click"
+              },
+              {
+                "type": "message",
+                "message": "&7Hello, {{ viewer.name }}."
+              },
+              {
+                "type": "title",
+                "title": "&6Welcome"
+              },
+              {
+                "type": "actionbar",
+                "text": "&eHello"
+              },
+              {
+                "type": "close"
+              },
+              {
+                "type": "navigate",
+                "mode": "page",
+                "target": "next"
+              },
+              {
+                "type": "inventory",
+                "id": "example:menu"
+              },
+              {
+                "type": "setSession",
+                "var": "choice",
+                "value": "'a'"
+              },
+              {
+                "type": "give",
+                "item": {
+                  "type": "item",
+                  "item": "minecraft:bread"
+                }
+              },
+              {
+                "type": "take",
+                "item": {
+                  "type": "item",
+                  "item": "minecraft:bread"
+                }
+              },
+              {
+                "type": "economy",
+                "op": "withdraw",
+                "amount": "10"
+              },
+              {
+                "type": "delay",
+                "ticks": 20
+              },
+              {
+                "type": "sequence",
+                "steps": [
+                  {
+                    "type": "message",
+                    "message": "Step one"
+                  }
+                ]
+              },
+              {
+                "type": "if",
+                "when": "viewer.level > 10",
+                "then": []
+              },
+              {
+                "type": "switch",
+                "on": "session.choice",
+                "cases": {
+                  "a": []
+                }
+              },
+              {
+                "type": "chance",
+                "percent": 50,
+                "then": []
+              },
+              {
+                "type": "cooldown",
+                "key": "click",
+                "ticks": 20
+              },
+              {
+                "type": "stop"
+              },
+              {
+                "type": "call",
+                "action": "main"
+              },
+              {
+                "type": "teleport",
+                "world": "minecraft:overworld",
+                "x": 0,
+                "y": 64,
+                "z": 0,
+                "yaw": 0,
+                "pitch": 0
+              },
+              {
+                "type": "bossbar",
+                "id": "main",
+                "title": "&eHello"
+              },
+              {
+                "type": "broadcast",
+                "message": "&e{{ viewer.name }} said hello"
+              },
+              {
+                "type": "effect",
+                "effect": "minecraft:speed",
+                "ticks": 200
+              },
+              {
+                "type": "particle",
+                "particle": "minecraft:happy_villager",
+                "count": 8
+              },
+              {
+                "type": "parallel",
+                "branches": [
+                  [],
+                  []
+                ]
+              },
+              {
+                "type": "repeat",
+                "times": 3,
+                "everyTicks": 20,
+                "steps": []
+              },
+              {
+                "type": "animus:open-shop",
+                "shop": "example:shop"
+              }
+            ]
+          }
+        },
+        "actions": {
+          "main": [
+            {
+              "type": "close"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "chest variant",
+      "kind": "inventory",
+      "id": "examples:variants",
+      "document": {
+        "schemaVersion": 1,
+        "revision": 1,
+        "title": "&8Menu",
+        "resolution": "9x3",
+        "mask": [
+          "#########",
+          "#   C   #",
+          "#########"
+        ],
+        "keys": {
+          "#": {
+            "type": "decoration",
+            "icon": {
+              "type": "item",
+              "item": "minecraft:gray_stained_glass_pane",
+              "name": " "
+            }
+          },
+          "C": {
+            "type": "button",
+            "icon": {
+              "type": "item",
+              "item": "minecraft:barrier",
+              "name": "&cClose"
+            },
+            "actions": [
+              {
+                "type": "close"
+              }
+            ]
+          }
+        },
+        "variants": [
+          {
+            "id": "variant1",
+            "priority": 0,
+            "when": "viewer.level > 10",
+            "presentation": {
+              "title": "&8Menu",
+              "mask": [
+                "#########",
+                "#   C   #",
+                "#########"
+              ],
+              "keys": {
+                "#": {
+                  "type": "decoration",
+                  "icon": {
+                    "type": "item",
+                    "item": "minecraft:gray_stained_glass_pane",
+                    "name": " "
+                  }
+                },
+                "C": {
+                  "type": "button",
+                  "icon": {
+                    "type": "item",
+                    "item": "minecraft:barrier",
+                    "name": "&cClose"
+                  },
+                  "actions": [
+                    {
+                      "type": "close"
+                    }
+                  ]
+                }
+              },
+              "slots": {}
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "chest variant without a mask",
+      "kind": "inventory",
+      "id": "examples:variants",
+      "document": {
+        "schemaVersion": 1,
+        "revision": 1,
+        "title": "&8Menu",
+        "resolution": "9x3",
+        "keys": {
+          "#": {
+            "type": "decoration",
+            "icon": {
+              "type": "item",
+              "item": "minecraft:gray_stained_glass_pane",
+              "name": " "
+            }
+          },
+          "C": {
+            "type": "button",
+            "icon": {
+              "type": "item",
+              "item": "minecraft:barrier",
+              "name": "&cClose"
+            },
+            "actions": [
+              {
+                "type": "close"
+              }
+            ]
+          }
+        },
+        "variants": [
+          {
+            "id": "variant1",
+            "priority": 0,
+            "when": "viewer.level > 10",
+            "presentation": {
+              "title": "&8Menu",
+              "mask": [
+                "         ",
+                "         ",
+                "         "
+              ],
+              "keys": {
+                "#": {
+                  "type": "decoration",
+                  "icon": {
+                    "type": "item",
+                    "item": "minecraft:gray_stained_glass_pane",
+                    "name": " "
+                  }
+                },
+                "C": {
+                  "type": "button",
+                  "icon": {
+                    "type": "item",
+                    "item": "minecraft:barrier",
+                    "name": "&cClose"
+                  },
+                  "actions": [
+                    {
+                      "type": "close"
+                    }
+                  ]
+                }
+              },
+              "slots": {}
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "menu components",
+      "kind": "menu",
+      "id": "examples:components",
+      "document": {
+        "offset": [
+          0.0,
+          1.5,
+          2.0
+        ],
+        "components": [
+          {
+            "id": "button1",
+            "offset": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "data": {
+              "type": "button",
+              "icon": {
+                "type": "text",
+                "text": "&aClick me"
+              },
+              "actions": []
+            }
+          },
+          {
+            "id": "decoration1",
+            "offset": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "data": {
+              "type": "decoration",
+              "icon": {
+                "type": "text",
+                "text": "&fText"
+              }
+            }
+          },
+          {
+            "id": "toggle1",
+            "offset": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "data": {
+              "type": "toggle",
+              "condition": "session.on == true",
+              "expectedValue": "true",
+              "trueIcon": {
+                "type": "text",
+                "text": "&aOn"
+              },
+              "falseIcon": {
+                "type": "text",
+                "text": "&cOff"
+              },
+              "trueActions": [],
+              "falseActions": []
+            }
+          },
+          {
+            "id": "list1",
+            "offset": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "data": {
+              "type": "list",
+              "var": "entry",
+              "source": "['a', 'b', 'c']",
+              "template": {
+                "type": "decoration",
+                "icon": {
+                  "type": "text",
+                  "text": "{{ entry }}"
+                }
+              }
+            }
+          },
+          {
+            "id": "tabs1",
+            "offset": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "data": {
+              "type": "tabs",
+              "var": "tab",
+              "tabs": [
+                {
+                  "id": "one",
+                  "label": "One"
+                },
+                {
+                  "id": "two",
+                  "label": "Two"
+                }
+              ]
+            }
+          },
+          {
+            "id": "slider1",
+            "offset": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "data": {
+              "type": "slider",
+              "var": "volume",
+              "min": 0,
+              "max": 10,
+              "step": 1,
+              "label": "&fVolume {{ session.volume }}"
+            }
+          },
+          {
+            "id": "button2",
+            "offset": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "data": {
+              "type": "button",
+              "icon": {
+                "type": "text",
+                "text": "&fText"
+              },
+              "actions": []
+            }
+          },
+          {
+            "id": "decoration2",
+            "offset": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "data": {
+              "type": "decoration",
+              "icon": {
+                "type": "text",
+                "text": "&fText"
+              }
+            }
+          },
+          {
+            "id": "toggle2",
+            "offset": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "data": {
+              "type": "toggle",
+              "condition": "session.on == true",
+              "expectedValue": "true",
+              "trueIcon": {
+                "type": "text",
+                "text": "&fText"
+              },
+              "falseIcon": {
+                "type": "text",
+                "text": "&fText"
+              },
+              "trueActions": [],
+              "falseActions": []
+            }
+          },
+          {
+            "id": "list2",
+            "offset": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "data": {
+              "type": "list",
+              "var": "entry",
+              "source": "['a', 'b', 'c']",
+              "template": {
+                "type": "decoration",
+                "icon": {
+                  "type": "text",
+                  "text": "&fText"
+                }
+              }
+            }
+          },
+          {
+            "id": "tabs2",
+            "offset": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "data": {
+              "type": "tabs",
+              "var": "tab",
+              "tabs": [
+                {
+                  "id": "one",
+                  "label": "One"
+                },
+                {
+                  "id": "two",
+                  "label": "Two"
+                }
+              ]
+            }
+          },
+          {
+            "id": "slider2",
+            "offset": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "data": {
+              "type": "slider",
+              "var": "volume",
+              "min": 0,
+              "max": 10,
+              "step": 1,
+              "label": "&fVolume {{ session.volume }}"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

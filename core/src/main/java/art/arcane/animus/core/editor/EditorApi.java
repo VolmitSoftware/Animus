@@ -49,6 +49,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 
 /**
  * The transport-neutral {@code /animus/v1} API. Every check lives here: origins, bearer tokens, scopes, NPC groups,
@@ -59,11 +60,14 @@ public final class EditorApi implements EditorRequestHandler {
     public static final int PROTOCOL = 1;
     /** How long a token keeps working while the server cannot tell whether its admin still holds {@code animus.editor.pair}. */
     public static final Duration UNCONFIRMED_ADMIN = Duration.ofDays(7);
+    /** A token's expiry slides with use; past this age, or its own lifetime when that is longer, it is refused however often it was used. */
+    public static final Duration MAXIMUM_TOKEN_AGE = Duration.ofDays(90);
     private static final String PAIR = art.arcane.animus.core.command.PermissionNodes.EDITOR_PAIR;
     private static final String COMMANDS_REMOVED = EditorCommands.COMMANDS_PERMISSION + " removed, apply:commands dropped",
             COMMANDS_UNCONFIRMED = EditorCommands.COMMANDS_PERMISSION + " unconfirmed, apply:commands dropped";
     private static final Map<String, String> CORS = Map.of("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS",
-            "Access-Control-Allow-Headers", "Authorization, Content-Type, X-Animus-Counter, If-None-Match", "Access-Control-Expose-Headers", "ETag", "Access-Control-Max-Age", "600",
+            "Access-Control-Allow-Headers", "Authorization, Content-Type, X-Animus-Counter, If-None-Match, X-Animus-Challenge",
+            "Access-Control-Expose-Headers", "ETag, X-Animus-Server-Key, X-Animus-Proof", "Access-Control-Max-Age", "600",
             "Access-Control-Allow-Private-Network", "true", "Vary", "Origin");
 
     /**
@@ -80,6 +84,9 @@ public final class EditorApi implements EditorRequestHandler {
                     warnings, npcs, importHost, timers, clock, minecraftVersion);
         }
     }
+
+    /** A browser challenge: 32 random bytes in base64url without padding. */
+    private static final Pattern CHALLENGE = Pattern.compile("[A-Za-z0-9_-]{43}");
 
     private volatile Parts parts;
     private final EditorSchemas schemas = new EditorSchemas();
@@ -180,7 +187,7 @@ public final class EditorApi implements EditorRequestHandler {
             throw new EditorError(EditorError.Code.NOT_FOUND, "No endpoint " + path + ".");
         }
         String[] segments = path.substring(4).split("/", -1);
-        if (method.equals("GET") && path.equals("/v1/hello")) return done(EditorResponse.json(200, pairing.hello()));
+        if (method.equals("GET") && path.equals("/v1/hello")) return done(hello(request));
         if (method.equals("POST") && path.equals("/v1/pair")) return done(pairing.pair(request));
         if (forgets(method, path)) return done(forget(request));
         EditorTokens.Token<EditorScope> token = authenticate(bearer(request));
@@ -284,10 +291,31 @@ public final class EditorApi implements EditorRequestHandler {
         catch (IOException failure) { throw new EditorError(EditorError.Code.INTERNAL, "The token store could not be written."); }
     }
 
+    /**
+     * The server's identity. A direct hello with a well-formed challenge also carries the server key and its signature over
+     * the challenge, as the relay client adds to a relayed one, so the browser checks the key before it sends a secret.
+     */
+    private EditorResponse hello(EditorRequest request) {
+        EditorResponse hello = EditorResponse.json(200, pairing.hello());
+        if (request.transport() != EditorRequest.Transport.DIRECT) return hello;
+        return request.header(EditorLink.PRODUCT.header("Challenge")).filter((String challenge) -> CHALLENGE.matcher(challenge).matches())
+                .map((String challenge) -> EditorReplies.withHeaders(hello, Map.of(EditorLink.PRODUCT.header("Server-Key"), parts.identity().serverKey(),
+                        EditorLink.PRODUCT.header("Proof"), parts.identity().sign(EditorLink.PRODUCT.proofPrefix() + challenge))))
+                .orElse(hello);
+    }
+
     /** The token a bearer value names, or why it is refused. */
     private EditorTokens.Token<EditorScope> authenticate(String bearer) throws EditorError {
-        try { return parts.tokens().authenticate(bearer); }
+        EditorTokens.Token<EditorScope> token;
+        try { token = parts.tokens().authenticate(bearer); }
         catch (EditorRefusal refused) { throw EditorError.of(refused); }
+        if (outlived(token)) throw new EditorError(EditorError.Code.TOKEN_EXPIRED, "This token expired; pair the browser again.");
+        return token;
+    }
+
+    private boolean outlived(EditorTokens.Token<EditorScope> token) {
+        Duration cap = token.lifetime().compareTo(MAXIMUM_TOKEN_AGE) > 0 ? token.lifetime() : MAXIMUM_TOKEN_AGE;
+        return !token.created().plus(cap).isAfter(parts.clock().instant());
     }
 
     /** Token bucket: requestsPerSecond, bursting to twice that. */
@@ -808,6 +836,11 @@ public final class EditorApi implements EditorRequestHandler {
         for (String expired : parts.tokens().expire()) {
             parts.events().close(expired, "token-expired");
             parts.previews().endToken(expired);
+        }
+        for (EditorTokens.Token<EditorScope> token : parts.tokens().list()) {
+            if (!outlived(token) || parts.events().open(token.id()) == 0) continue;
+            parts.events().close(token.id(), "token-expired");
+            parts.previews().endToken(token.id());
         }
         parts.previews().expire();
     }

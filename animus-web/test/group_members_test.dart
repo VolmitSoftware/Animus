@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -23,6 +22,9 @@ List<AnimusDocument> _documents() {
 }
 
 List<String> _keys(List<NpcEntry> entries) => <String>[for (final NpcEntry entry in entries) entry.key];
+
+/// What [change] writes over its NPC as [entries] hold it.
+JsonMap _written(List<NpcEntry> entries, DocumentChange change) => asMap(change.update!(entries.firstWhere((NpcEntry e) => e.key == change.id).json));
 
 void main() {
   final List<NpcEntry> entries = npcEntries(_documents());
@@ -54,7 +56,7 @@ void main() {
     final Map<String, JsonMap> groups = <String, JsonMap>{'harbor': <String, Object?>{}, 'town-guards': <String, Object?>{}};
     final List<DocumentChange> changes = addGroupMember(entries, groups, 'harbor', 'town/watchman').changes;
     expect(changes.single.id, 'town/watchman');
-    expect(changes.single.source, contains('"harbor"'));
+    expect(jsonStrings(_written(entries, changes.single)['groups']), contains('harbor'));
     expect(addGroupMember(entries, groups, 'harbor', 'harbor/porter').changes, isEmpty, reason: 'already a member');
   });
 
@@ -62,7 +64,7 @@ void main() {
     final Map<String, JsonMap> groups = <String, JsonMap>{'harbor': <String, Object?>{}, 'town-guards': <String, Object?>{}};
     final List<DocumentChange> changes = removeGroupMember(entries, groups, 'harbor', 'harbor/porter').changes;
     expect(changes.single.id, 'harbor/porter');
-    expect(jsonStrings(asMap(jsonDecode(changes.single.source!))['groups']), isNot(contains('harbor')));
+    expect(jsonStrings(_written(entries, changes.single)['groups']), isNot(contains('harbor')));
     expect(removeGroupMember(entries, groups, 'harbor', 'town/watchman').changes, isEmpty, reason: 'not a member');
   });
 }

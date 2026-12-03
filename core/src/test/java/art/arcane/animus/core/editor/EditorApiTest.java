@@ -11,11 +11,18 @@ import art.arcane.volmlib.util.editor.transport.EditorResponse;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.KeyFactory;
+import java.security.PublicKey;
+import java.security.Signature;
+import java.security.spec.X509EncodedKeySpec;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.HashSet;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -95,6 +102,35 @@ class EditorApiTest {
         JsonObject body = valid("hello-response", harness.send("GET", "/v1/hello", null, null));
         assertEquals(harness.api.parts().identity().fingerprint(), body.get("fingerprint").getAsString());
         assertEquals("paper", body.get("platform").getAsString());
+    }
+
+    @Test
+    void hello_direct_signsTheBrowserChallenge() throws Exception {
+        String challenge = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8";
+        Map<String, String> headers = Map.of("Origin", EditorHarness.ORIGIN, "X-Animus-Challenge", challenge);
+        EditorResponse hello = harness.request(new EditorRequest(EditorRequest.Transport.DIRECT, "GET", "/v1/hello", headers, Optional.empty()));
+        String serverKey = harness.api.parts().identity().serverKey();
+        assertEquals(serverKey, hello.headers().get("X-Animus-Server-Key"));
+        assertTrue(verifies(serverKey, "animus-editor-proof/1 " + challenge, Base64.getUrlDecoder().decode(hello.headers().get("X-Animus-Proof"))));
+        assertTrue(hello.headers().get("Access-Control-Expose-Headers").contains("X-Animus-Proof"));
+        assertTrue(hello.headers().get("Access-Control-Allow-Headers").contains("X-Animus-Challenge"));
+        EditorResponse malformed = harness.request(new EditorRequest(EditorRequest.Transport.DIRECT, "GET", "/v1/hello",
+                Map.of("Origin", EditorHarness.ORIGIN, "X-Animus-Challenge", "animus-relay/1 x"), Optional.empty()));
+        assertNull(malformed.headers().get("X-Animus-Proof"));
+        EditorResponse relayed = harness.request(new EditorRequest(EditorRequest.Transport.RELAY, "GET", "/v1/hello", Map.of("X-Animus-Challenge", challenge), Optional.empty()));
+        assertNull(relayed.headers().get("X-Animus-Proof"), "the relay client signs relayed answers itself");
+    }
+
+    private static boolean verifies(String serverKey, String text, byte[] signature) throws Exception {
+        byte[] raw = Base64.getUrlDecoder().decode(serverKey);
+        byte[] encoded = new byte[44];
+        System.arraycopy(HexFormat.of().parseHex("302a300506032b6570032100"), 0, encoded, 0, 12);
+        System.arraycopy(raw, 0, encoded, 12, 32);
+        PublicKey key = KeyFactory.getInstance("Ed25519").generatePublic(new X509EncodedKeySpec(encoded));
+        Signature verifier = Signature.getInstance("Ed25519");
+        verifier.initVerify(key);
+        verifier.update(text.getBytes(StandardCharsets.UTF_8));
+        return verifier.verify(signature);
     }
 
     @Test
@@ -190,6 +226,19 @@ class EditorApiTest {
         String other = harness.token();
         harness.clock.advance(Duration.ofDays(8));
         error("token-expired", 401, harness.send("GET", "/v1/catalog", other, null));
+    }
+
+    @Test
+    void request_tokenUsedEveryFewDays_stillExpiresAtItsAgeCap() throws Exception {
+        String token = harness.token();
+        Duration age = Duration.ZERO;
+        while (age.plus(Duration.ofDays(6)).compareTo(EditorApi.MAXIMUM_TOKEN_AGE) < 0) {
+            harness.clock.advance(Duration.ofDays(6));
+            age = age.plus(Duration.ofDays(6));
+            assertEquals(200, harness.send("GET", "/v1/catalog", token, null).status());
+        }
+        harness.clock.advance(Duration.ofDays(6));
+        error("token-expired", 401, harness.send("GET", "/v1/catalog", token, null));
     }
 
     @Test

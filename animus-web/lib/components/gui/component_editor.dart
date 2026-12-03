@@ -304,7 +304,7 @@ class ComponentEditor extends StatelessWidget {
             labels: <String, String>{...componentTypeLabels, if (refused) type: '$type (not available here)'},
             onChanged: (String? next) {
               if (next == null || next == type) return;
-              onChanged(_convert(data, next));
+              onChanged(convertComponent(data, next, chest: chest));
             },
           )),
       if (refused)
@@ -341,7 +341,7 @@ class ComponentEditor extends StatelessWidget {
             child: ArcaneToggleSwitch(
               value: data['expectedValue'] != false && data['expectedValue'] != 'false',
               label: 'true',
-              onChanged: (bool on) => onChanged(<String, Object?>{...data, 'expectedValue': chest ? on : '$on'}),
+              onChanged: (bool on) => onChanged(<String, Object?>{...data, 'expectedValue': '$on'}),
               size: ComponentSize.sm,
             ),
           ),
@@ -529,53 +529,4 @@ class ComponentEditor extends StatelessWidget {
     ]);
   }
 
-  /// A component of type [type] keeping what still applies.
-  JsonMap _convert(JsonMap data, String type) {
-    final JsonMap icon = asMap(data['icon']).isNotEmpty ? asMap(data['icon']) : asMap(data['trueIcon']);
-    final JsonMap fallback = icon.isNotEmpty
-        ? icon
-        : <String, Object?>{'type': chest ? 'item' : 'text', if (chest) 'item': 'minecraft:stone' else 'text': 'Text'};
-    final JsonMap hover = <String, Object?>{
-      for (final String key in const <String>['highlightModifier', 'hoverDurationTicks', 'hoverEasing', 'hitbox'])
-        if (data.containsKey(key) && (type == 'button' || type == 'toggle')) key: data[key],
-    };
-    return switch (type) {
-      'button' => <String, Object?>{
-          'type': type,
-          if (data['show'] != null) 'show': data['show'],
-          'icon': fallback,
-          'actions': asList(data['actions']).isNotEmpty ? data['actions'] : asList(data['trueActions']),
-          if (data['tooltip'] != null) 'tooltip': data['tooltip'],
-          ...hover,
-        },
-      'decoration' => <String, Object?>{'type': type, if (data['show'] != null) 'show': data['show'], 'icon': fallback},
-      'toggle' => <String, Object?>{
-          'type': type,
-          if (data['show'] != null) 'show': data['show'],
-          'condition': 'session.on == true',
-          'expectedValue': chest ? true : 'true',
-          'trueIcon': fallback,
-          'falseIcon': fallback,
-          'trueActions': asList(data['actions']),
-          'falseActions': const <Object?>[],
-          ...hover,
-        },
-      'list' => <String, Object?>{
-          'type': type,
-          'var': 'entry',
-          'source': "['a', 'b', 'c']",
-          'template': <String, Object?>{'type': 'decoration', 'icon': fallback},
-        },
-      'slider' => <String, Object?>{'type': type, 'var': 'volume', 'min': 0, 'max': 10, 'step': 1, 'label': '&fVolume {{ session.volume }}'},
-      'tabs' => <String, Object?>{
-          'type': type,
-          'var': 'tab',
-          'tabs': <Object?>[
-            <String, Object?>{'id': 'one', 'label': 'One'},
-            <String, Object?>{'id': 'two', 'label': 'Two'},
-          ],
-        },
-      _ => <String, Object?>{'type': type},
-    };
-  }
 }

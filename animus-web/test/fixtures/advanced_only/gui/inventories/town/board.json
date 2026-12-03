@@ -27,7 +27,7 @@
     "T": {
       "type": "toggle",
       "condition": "viewer.sneaking",
-      "expectedValue": true,
+      "expectedValue": "true",
       "trueIcon": {"type": "item", "item": "minecraft:lime_dye", "name": "&aSneaking"},
       "falseIcon": {"type": "item", "item": "minecraft:gray_dye", "name": "&7Standing"},
       "trueActions": [{"type": "message", "message": "&aYou are sneaking."}],

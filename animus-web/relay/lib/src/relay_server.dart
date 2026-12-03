@@ -20,6 +20,7 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 const List<String> defaultAllowedAppOrigins = <String>[
   'https://animus.volmitsoftware.com',
   'https://animus-editor.web.app',
+  'https://animus-editor.firebaseapp.com',
 ];
 
 /// Starts the relay: `/agent` for servers, `/app` for browsers and

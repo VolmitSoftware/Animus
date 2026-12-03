@@ -61,7 +61,7 @@
     "T": {
       "type": "toggle",
       "condition": "viewer.sneaking",
-      "expectedValue": true,
+      "expectedValue": "true",
       "trueIcon": {
         "type": "item",
         "item": "minecraft:lime_dye",

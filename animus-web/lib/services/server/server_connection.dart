@@ -475,7 +475,7 @@ class ServerConnection {
   /// only the probe's own transport. Returns whether the switch committed.
   ///
   /// The order keeps requests and events whole: hello must carry the pinned
-  /// fingerprint, capabilities must accept the token, then the direct event
+  /// fingerprint and the server's proof, capabilities must accept the token, then the direct event
   /// stream opens beside the relay stream for [overlap]. Only when it is still
   /// open after that (a refused event-auth closes it with 4000 + status) do
   /// new requests go direct and the relay stream close. Requests already sent
@@ -489,9 +489,9 @@ class ServerConnection {
     try {
       direct = await open(ConnectionPath.direct, url);
       if (stale()) return false;
-      final ApiResponse hello = await direct.send(const ApiRequest('GET', '/v1/hello'));
+      final (ApiResponse hello, bool proven) = await greetServer(direct, _profile.fingerprint);
       final Object? body = hello.body;
-      if (stale() || !hello.ok || body is! Map<String, Object?> || body['fingerprint'] != _profile.fingerprint || !speaksProtocol(body)) return false;
+      if (stale() || !proven || body is! Map<String, Object?> || body['fingerprint'] != _profile.fingerprint || !speaksProtocol(body)) return false;
       final ApiResponse capabilities = await direct.send(_authorized(const ApiRequest('GET', '/v1/capabilities')));
       if (stale() || !capabilities.ok) return false;
       stream = await direct.subscribe(token!.token);

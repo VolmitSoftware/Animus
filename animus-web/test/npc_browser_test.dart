@@ -36,7 +36,8 @@ NpcEntry _entry(String key) => _entries().firstWhere((NpcEntry entry) => entry.k
 
 List<String> _keys(Iterable<NpcEntry> entries) => <String>[for (final NpcEntry entry in entries) entry.key];
 
-JsonMap _json(DocumentChange change) => asMap(jsonDecode(change.source!));
+/// What [change] writes over the NPC as the fixture holds it.
+JsonMap _json(DocumentChange change) => asMap(change.update == null ? jsonDecode(change.source!) : change.update!(_entry(change.id).json));
 
 Set<String> _taken() => <String>{for (final NpcEntry entry in _entries()) entry.key};
 
@@ -237,6 +238,17 @@ void main() {
       final JsonMap json = <String, Object?>{...asMap(document.json), 'tags': <String>[for (int index = 0; index < npcTagLimit; index++) 't$index']};
       final NpcEntry full = NpcEntry.of(document.copyWith(json: json));
       expect(addTag(<NpcEntry>[full], 'one-more').skipped.values.single, contains('$npcTagLimit'));
+    });
+
+    test('bulk edits keep a save made after the list was drawn', () {
+      final NpcEntry guard = _entry('town/guard-north');
+      final JsonMap latest = <String, Object?>{...guard.json, 'name': 'Typed meanwhile'};
+      final JsonMap tagged = asMap(addTag(<NpcEntry>[guard], 'night').changes.single.update!(latest));
+      expect(tagged['name'], 'Typed meanwhile');
+      expect(tagged['tags'], contains('night'));
+      final JsonMap despawned = asMap(setSpawned(<NpcEntry>[guard], false).changes.single.update!(latest));
+      expect(despawned['name'], 'Typed meanwhile');
+      expect(despawned['spawned'], isFalse);
     });
 
     test('removeTag drops an emptied tags list', () {

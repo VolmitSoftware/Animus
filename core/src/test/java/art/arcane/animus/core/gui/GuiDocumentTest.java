@@ -53,6 +53,20 @@ class GuiDocumentTest {
         assertTrue(problems(GLOSS.replace("{\"type\": \"close\"}", "{\"type\": \"explode\"}")).contains("$.keys.X.actions[0].type: unknown action 'explode'"));
     }
 
+    @Test void anIconWithoutATypeIsAnItem() {
+        assertEquals(List.of(), problems(GLOSS.replace("{\"type\": \"close\"}", "{\"type\": \"give\", \"item\": {\"item\": \"minecraft:bread\"}}")));
+        assertEquals(List.of("$.keys.X.actions[0].item.type: expected string"),
+                problems(GLOSS.replace("{\"type\": \"close\"}", "{\"type\": \"give\", \"item\": {\"type\": 1, \"item\": \"minecraft:bread\"}}")));
+    }
+
+    @Test void aToggleExpectsAStringValue() {
+        String toggle = "{\"type\": \"toggle\", \"condition\": \"session.on == true\", \"expectedValue\": %s, \"trueActions\": [], \"falseActions\": [],"
+                + " \"trueIcon\": {\"type\": \"item\", \"item\": \"minecraft:lime_dye\"}, \"falseIcon\": {\"type\": \"item\", \"item\": \"minecraft:gray_dye\"}}";
+        String base = "{\"type\": \"button\", \"icon\": {\"type\": \"item\", \"item\": \"minecraft:barrier\", \"name\": \"&cClose\"}, \"actions\": [{\"type\": \"close\"}]}";
+        assertEquals(List.of(), problems(GLOSS.replace(base, toggle.formatted("\"false\""))));
+        assertEquals(List.of("$.keys.X.expectedValue: expected string"), problems(GLOSS.replace(base, toggle.formatted("false"))));
+    }
+
     @Test void animusActionsUseTheirNamespace() {
         assertEquals(List.of(), problems(GLOSS.replace("{\"type\": \"close\"}", "{\"type\": \"animus:open-shop\", \"shop\": \"town:baker\"}")));
         assertEquals(List.of("$.keys.X.actions[0].shop: expected a shop id such as town:baker"),
