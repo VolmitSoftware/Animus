@@ -17,6 +17,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiPredicate;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.Server;
 import org.bukkit.World;
 import org.bukkit.block.Block;
@@ -32,7 +33,8 @@ import org.bukkit.util.RayTraceResult;
  * An owned shop's containers on Bukkit. For a trade each block must be in a loaded chunk this thread owns, still hold
  * an inventory, and protection must let the shop's owner open it; a block that is no longer a container, or that
  * protection now keeps from the owner, is lost and closes the shop. Two listed halves of one double chest open once.
- * The same checks decide which blocks a player may make a shop on, add to one, or open as its stock.
+ * The same checks decide which blocks a player may open as stock. A new shop or Add chest also needs a chest, trapped
+ * chest or barrel, none of which pistons, dispensing or crafting can empty, that the player may build at.
  */
 final class BukkitShopStock {
     /** How far a player reaches to pick a container, as for block use. */
@@ -40,6 +42,7 @@ final class BukkitShopStock {
     private static final BlockFace[] SIDES = {BlockFace.NORTH, BlockFace.SOUTH, BlockFace.EAST, BlockFace.WEST};
     private final Server server;
     private final BiPredicate<UUID, Location> mayOpen;
+    private final BiPredicate<Player, Block> mayBuild;
     private final Method chunkOwned;
 
     /** One block checked: its inventory, or why it cannot be used and whether that will not pass on its own. */
@@ -47,10 +50,14 @@ final class BukkitShopStock {
         static Checked refused(String reason, boolean lost) { return new Checked(Optional.empty(), reason, lost); }
     }
 
-    /** @param mayOpen whether protection lets a player, online or not, open the block; it must deny when it cannot decide */
-    BukkitShopStock(Server server, BiPredicate<UUID, Location> mayOpen) {
+    /**
+     * @param mayOpen whether protection lets a player, online or not, open the block; it must deny when it cannot decide
+     * @param mayBuild whether protection lets an online player break the block; it must deny when it cannot decide
+     */
+    BukkitShopStock(Server server, BiPredicate<UUID, Location> mayOpen, BiPredicate<Player, Block> mayBuild) {
         this.server = Objects.requireNonNull(server);
         this.mayOpen = Objects.requireNonNull(mayOpen);
+        this.mayBuild = Objects.requireNonNull(mayBuild);
         Method owned = null;
         try { owned = Server.class.getMethod("isOwnedByCurrentRegion", World.class, int.class, int.class); }
         catch (NoSuchMethodException spigot) { /* Spigot has one main thread; isPrimaryThread decides. */ }
@@ -73,10 +80,16 @@ final class BukkitShopStock {
         return ShopStock.of(ShopStock.combined(parts));
     }
 
-    /** Why {@code player} may not keep shop stock in the block now; empty when they may. */
-    Optional<String> refusal(UUID player, ShopDocument.Container container) {
-        Checked checked = check(player, container, "you");
-        return checked.inventory().isPresent() ? Optional.empty() : Optional.of(checked.reason());
+    /** Why {@code player} may not start keeping shop stock in the block; empty when they may. */
+    Optional<String> refusal(Player player, ShopDocument.Container container) {
+        Checked checked = check(player.getUniqueId(), container, "you");
+        if (checked.inventory().isEmpty()) return Optional.of(checked.reason());
+        Block block = world(container.world()).getBlockAt(container.x(), container.y(), container.z());
+        if (!stockBlock(block.getType())) return Optional.of(ONLY);
+        boolean allowed;
+        try { allowed = mayBuild.test(player, block); }
+        catch (RuntimeException | LinkageError failure) { allowed = false; }
+        return allowed ? Optional.empty() : Optional.of("protection does not let you build at the chest at " + container.x() + " " + container.y() + " " + container.z());
     }
 
     /** Whether the block is loaded on this thread and no longer holds an inventory, as after it was broken. */
@@ -122,8 +135,14 @@ final class BukkitShopStock {
         return hit == null || hit.getHitBlock() == null ? Optional.empty() : spot(player, hit.getHitBlock());
     }
 
-    /** Whether the block holds an inventory, as chests, barrels and shulker boxes do. */
-    static boolean container(Block block) { return block.getState() instanceof Container; }
+    /** Why a block that is not a chest, trapped chest or barrel cannot hold new shop stock. */
+    static final String ONLY = "only a chest, trapped chest or barrel can hold shop stock";
+
+    /** The blocks new shop stock may go in: no piston moves them, and none dispenses, crafts with or hands out its items. */
+    static boolean stockBlock(Material type) { return type == Material.CHEST || type == Material.TRAPPED_CHEST || type == Material.BARREL; }
+
+    /** Whether the block can hold new shop stock: a chest, trapped chest or barrel. */
+    static boolean container(Block block) { return stockBlock(block.getType()) && block.getState() instanceof Container; }
 
     /** The block as a shop container, with the free side nearest the player for its NPC; empty when it is no container or boxed in. */
     static Optional<ShopSpot> spot(Player player, Block block) {

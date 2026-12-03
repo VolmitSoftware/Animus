@@ -156,6 +156,29 @@ class MineSkinTest {
         assertEquals(2, order.size());
     }
 
+    @Test void sign_aKeyNoHeaderCanCarry_isRefusedAndLaterSkinsStillSign() throws Exception {
+        MineSkin client = client();
+        key = "msk_\u00e9t\u00e9";
+        assertEquals("The API key in [skins] mineskinKey has a character no key has; check it in config.toml",
+                refusal(client.sign(new SkinSigner.Request(new SkinSigner.Address("https://example.com/a.png"), false, ""))));
+        assertFalse(MineSkin.sendable("msk_abc\n"));
+        assertTrue(MineSkin.sendable("msk_abc-123"));
+        key = "msk_fixed";
+        replies.add(new MineSkin.Reply(200, completed("classic"), -1));
+        assertEquals(VALUE, client.sign(new SkinSigner.Request(new SkinSigner.Address("https://example.com/a.png"), false, "")).get(5, TimeUnit.SECONDS).skin().textureValue());
+    }
+
+    @Test void sign_workThatThrowsAsItStarts_failsAloneAndTheQueueGoesOn() throws Exception {
+        List<HttpRequest> order = new ArrayList<>();
+        MineSkin client = new MineSkin((HttpRequest request) -> {
+            order.add(request);
+            if (order.size() == 1) throw new IllegalArgumentException("bad header");
+            return CompletableFuture.completedFuture(new MineSkin.Reply(200, completed("classic"), -1));
+        }, () -> "", "Animus/test", timers, System::currentTimeMillis);
+        assertEquals("MineSkin could not sign the skin; try again later", refusal(client.sign(new SkinSigner.Request(new SkinSigner.Address("https://example.com/a.png"), false, ""))));
+        assertEquals(VALUE, client.sign(new SkinSigner.Request(new SkinSigner.Address("https://example.com/b.png"), false, "")).get(5, TimeUnit.SECONDS).skin().textureValue());
+    }
+
     static String refusal(CompletableFuture<SkinSigner.Signed> signing) {
         try { signing.get(5, TimeUnit.SECONDS); }
         catch (java.util.concurrent.ExecutionException failed) {

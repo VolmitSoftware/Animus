@@ -29,9 +29,10 @@ class ShopStyleTest {
     private final MockEconomy economy = new MockEconomy();
     private final ShopLedger ledger = new ShopLedger(change -> {});
     private final ScreenManager<Player, Stack> manager = new ScreenManager<>(host, npc -> true, warning -> { throw new AssertionError(warning); });
+    private final java.util.Map<String, ShopDocument> live = new java.util.HashMap<>();
     private final ShopScreen.Context<Stack> context = new ShopScreen.Context<>(ShopSettings.DEFAULT,
             new ShopTransactions<>(MockInventory.OPS, economy, ledger, () -> NOW), Optional.empty(), () -> NOW, (ShopDocument shop, String reason) -> {},
-            (ShopDocument shop, PlayerShops.Sale sale) -> {});
+            (ShopDocument shop, PlayerShops.Sale sale) -> {}, (String id) -> Optional.ofNullable(live.get(id)));
     private final Player alex = new Player("Alex");
 
     static final String MARKET = """
@@ -58,6 +59,7 @@ class ShopStyleTest {
     }
 
     private boolean open(ShopDocument shop, ShopScreen.View<Player, Stack> view) {
+        live.put(shop.id(), shop);
         return manager.open(alex, Optional.empty(), (ScreenManager<Player, Stack>.Viewer viewer) -> ShopScreen.open(shop, viewer, context, view));
     }
     private static ShopScreen.View<Player, Stack> nativeView() { return new ShopScreen.View<>(ShopDocument.Style.NATIVE, Optional.empty(), Optional.empty(), Optional.empty()); }

@@ -14,7 +14,8 @@ import org.junit.jupiter.api.Test;
 
 class TextPromptsTest {
     final UUID alex = UUID.randomUUID();
-    final TextPrompts prompts = new TextPrompts();
+    long now = 1_000L;
+    final TextPrompts prompts = new TextPrompts(() -> now);
     final List<Optional<String>> answers = new ArrayList<>();
     final List<Runnable> owner = new ArrayList<>();
     final Consumer<Runnable> later = owner::add;
@@ -52,6 +53,21 @@ class TextPromptsTest {
         assertTrue(prompts.start(alex, waiting(TextPrompts.Input.CHAT, null)).isPresent(), "the replaced prompt is handed back");
         run();
         assertEquals(List.of(Optional.<String>empty(), Optional.<String>empty(), Optional.<String>empty()), answers);
+    }
+
+    @Test void aChatPromptTakesTheNextLineUntilItLapses() {
+        prompts.start(alex, waiting(TextPrompts.Input.ANVIL, new Object()));
+        assertFalse(prompts.chatted(alex, "hello"), "chat is not the answer to an anvil");
+        prompts.start(alex, waiting(TextPrompts.Input.CHAT, null));
+        now += TextPrompts.CHAT_NANOS;
+        assertTrue(prompts.chatted(alex, " Baker "));
+        prompts.start(alex, waiting(TextPrompts.Input.CHAT, null));
+        now += TextPrompts.CHAT_NANOS + 1;
+        assertFalse(prompts.chatted(alex, "anyone selling wool?"), "a forgotten prompt no longer swallows chat");
+        assertTrue(prompts.waiting(alex).isEmpty());
+        assertFalse(prompts.chatted(alex, "hello"));
+        run();
+        assertEquals(List.of(Optional.<String>empty(), Optional.of("Baker"), Optional.<String>empty()), answers);
     }
 
     @Test void onlyTheWaitingAnvilsCloseCancels() {

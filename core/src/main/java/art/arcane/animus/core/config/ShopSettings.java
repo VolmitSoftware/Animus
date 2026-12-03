@@ -69,6 +69,8 @@ public record ShopSettings(boolean enabled, String economy, String style, String
         texts.put("shopMissing", "&cThe shop {shop} is not available.");
         texts.put("shopPermission", "&cYou cannot use this shop.");
         texts.put("closed", "&c{shop} is closed: {reason}.");
+        texts.put("changed", "&e{shop} changed; check the offer again.");
+        texts.put("refundFailed", "&cThat trade failed and {price} could not be refunded; tell staff.");
         texts.put("bookCopy", "Copy of {title}");
         texts.put("noPages", "&cThis shop has nothing you can use.");
         texts.put("empty", "&7Nothing here yet");

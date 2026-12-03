@@ -31,6 +31,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -77,6 +78,7 @@ public final class PlayerShops {
     private volatile Map<String, ShopDocument> shops = Map.of();
     private final Map<String, Tally> sales = new ConcurrentHashMap<>();
     private volatile boolean salesRead;
+    private final AtomicBoolean salesQueued = new AtomicBoolean();
 
     /**
      * @param reload reads the catalog again after a write
@@ -302,13 +304,18 @@ public final class PlayerShops {
         return Optional.of(tx);
     }
 
-    private void later(String label, Work work) {
+    /** Queues the work on the file lane; false, and logged, when the lane refused it. */
+    private boolean later(String label, Work work) {
         try {
             files.execute(() -> {
                 try { work.run(); }
                 catch (IOException | RuntimeException failure) { log.accept(label + ": " + failure.getMessage()); }
             });
-        } catch (RejectedExecutionException full) { log.accept(label + ": the file queue is full"); }
+            return true;
+        } catch (RejectedExecutionException full) {
+            log.accept(label + ": the file queue is full");
+            return false;
+        }
     }
 
     /**
@@ -333,9 +340,14 @@ public final class PlayerShops {
         } catch (IOException | RuntimeException unreadable) { log.accept("Shop sales in " + SALES + " are unreadable: " + unreadable.getMessage()); }
     }
 
-    /** Writes every count and switch that is not the default, on the file lane, after the saved ones were read in. */
+    /**
+     * Writes every count and switch that is not the default, on the file lane, after the saved ones were read in. A write
+     * already waiting takes the change, so a busy shop queues one write, not one per sale.
+     */
     private void saveSales() {
-        later("Saving shop sales", () -> {
+        if (!salesQueued.compareAndSet(false, true)) return;
+        boolean queued = later("Saving shop sales", () -> {
+            salesQueued.set(false);
             if (!salesRead) readSales();
             JsonObject listed = new JsonObject();
             for (Map.Entry<String, Tally> shop : new TreeMap<>(sales).entrySet()) {
@@ -350,6 +362,7 @@ public final class PlayerShops {
             saved.add("shops", listed);
             DocumentStore.atomic(store.get().resolve(SALES), JsonDocuments.write(saved));
         });
+        if (!queued) salesQueued.set(false);
     }
 
     private static String upper(String text) { return text.isEmpty() ? "Its chest cannot be used" : Character.toUpperCase(text.charAt(0)) + text.substring(1); }

@@ -26,8 +26,11 @@ import java.util.function.Supplier;
 public final class ShopTransactions<S> {
     public enum Status {
         DONE, NOT_TRADABLE, NO_PERMISSION, LIMIT_REACHED, OUT_OF_STOCK, ECONOMY_UNAVAILABLE, INSUFFICIENT_FUNDS, INVENTORY_FULL,
-        NOT_ENOUGH_ITEMS, NOTHING_TO_SELL, PAYMENT_FAILED, FAILED, CONTAINER_FULL, CONTAINER_UNAVAILABLE, NOT_ENOUGH_LEVELS
+        NOT_ENOUGH_ITEMS, NOTHING_TO_SELL, PAYMENT_FAILED, FAILED, CONTAINER_FULL, CONTAINER_UNAVAILABLE, NOT_ENOUGH_LEVELS, REFUND_FAILED
     }
+    /** How many times a refund the economy refuses is tried before the purchase reports it lost. */
+    static final int REFUND_TRIES = 3;
+    private static final System.Logger LOG = System.getLogger("Animus");
     /** The buyer's experience levels. */
     public interface Levels {
         /** Takes {@code levels} when the player has that many; false, and nothing taken, otherwise. */
@@ -149,10 +152,13 @@ public final class ShopTransactions<S> {
         return Optional.empty();
     }
 
-    /** Gives back what {@link #pay} took. */
-    private void refund(Payment payment) {
-        if (payment.money()) deposit(payment.buyer().id(), payment.price());
+    /** Gives back what {@link #pay} took; false, and logged, when the money did not go back after {@link #REFUND_TRIES} tries. */
+    private boolean refund(Payment payment) {
         if (payment.levels() > 0) payment.buyer().levels().give(payment.levels());
+        if (!payment.money()) return true;
+        for (int attempt = 0; attempt < REFUND_TRIES; attempt++) if (deposit(payment.buyer().id(), payment.price())) return true;
+        LOG.log(System.Logger.Level.ERROR, "Shop refund of " + payment.price().toPlainString() + " to " + payment.buyer().id() + " failed " + REFUND_TRIES + " times; return it by hand");
+        return false;
     }
 
     private Outcome buy(Prepared<S> prepared, Buyer<S> buyer, InventoryTransaction<S> inventory, int units, Payment payment) {
@@ -167,8 +173,7 @@ public final class ShopTransactions<S> {
             if (!entry.dropWhenFull() && !inventory.add(prepared.goods(), units)) throw new IllegalStateException("room vanished");
             inventory.commit();
         } catch (RuntimeException failure) {
-            undo(inventory, Optional.of(payment));
-            return new Outcome(Status.FAILED, 0, price, Optional.of(reason(failure)));
+            return failed(undo(inventory, Optional.of(payment)), price, failure);
         }
         drop(buyer, overflow);
         return new Outcome(Status.DONE, units, price, Optional.empty());
@@ -218,8 +223,7 @@ public final class ShopTransactions<S> {
             paid = true;
             inventory.commit();
         } catch (RuntimeException failure) {
-            undo(inventory, paid ? Optional.of(payment) : Optional.empty());
-            return new Outcome(Status.FAILED, 0, price, Optional.of(reason(failure)));
+            return failed(undo(inventory, paid ? Optional.of(payment) : Optional.empty()), price, failure);
         }
         drop(buyer, overflow);
         return new Outcome(Status.DONE, 1, price, Optional.empty());
@@ -297,19 +301,30 @@ public final class ShopTransactions<S> {
 
     private boolean withdraw(UUID player, BigDecimal price) {
         try { return economy.has(player, price) && economy.withdraw(player, price); }
-        catch (RuntimeException failure) { return false; }
+        catch (RuntimeException failure) {
+            LOG.log(System.Logger.Level.WARNING, "Shop payment of " + price.toPlainString() + " from " + player + " failed", failure);
+            return false;
+        }
     }
 
     private boolean deposit(UUID player, BigDecimal price) {
         try { return economy.deposit(player, price); }
-        catch (RuntimeException failure) { return false; }
+        catch (RuntimeException failure) {
+            LOG.log(System.Logger.Level.WARNING, "Shop deposit of " + price.toPlainString() + " to " + player + " failed", failure);
+            return false;
+        }
     }
 
-    /** Restores the storage even if part of it fails, then refunds what was paid. */
-    private void undo(InventoryTransaction<S> inventory, Optional<Payment> paid) {
+    /** Restores the storage even if part of it fails, then refunds what was paid; false when the refund did not land. */
+    private boolean undo(InventoryTransaction<S> inventory, Optional<Payment> paid) {
         try { inventory.rollback(); }
         catch (RuntimeException ignored) { /* The refund still runs; the failure was reported by the caller's outcome. */ }
-        finally { paid.ifPresent(this::refund); }
+        return paid.map(this::refund).orElse(true);
+    }
+
+    /** A purchase that failed and was undone, or whose refund did not land. */
+    private static Outcome failed(boolean refunded, BigDecimal price, RuntimeException failure) {
+        return new Outcome(refunded ? Status.FAILED : Status.REFUND_FAILED, 0, price, Optional.of(reason(failure)));
     }
 
     /** Why a purchase failed, for the buyer: the failure's message, or that the server log has it, never a Java class name. */

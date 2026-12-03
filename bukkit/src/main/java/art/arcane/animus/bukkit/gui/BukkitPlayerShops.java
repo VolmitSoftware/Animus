@@ -18,6 +18,7 @@ import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.Chest;
+import org.bukkit.block.Container;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
@@ -25,8 +26,12 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockDispenseEvent;
 import org.bukkit.event.block.BlockExplodeEvent;
+import org.bukkit.event.block.BlockPistonExtendEvent;
+import org.bukkit.event.block.BlockPistonRetractEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.block.CrafterCraftEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.inventory.InventoryMoveItemEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
@@ -39,9 +44,9 @@ import org.bukkit.inventory.DoubleChestInventory;
  * Players' shops on Bukkit. Sneaking with the shop item, a right-click on a container starts New shop there, and the
  * next right-click on a container after Add chest answers it; either reads what protection plugins decided about the
  * click first. A shop's chests stay its own: only the owner and staff who run any shop open or break them, explosions
- * leave them, no hopper takes from them, and no chest joins one from beside it. An owner breaking a chest takes it out of
- * the shop. Other plugins' protection probes get the same answers, silently, and change nothing. Runs on each event's own
- * thread; the lookups read the last loaded shops without locks.
+ * and pistons leave them, no hopper takes from them, none dispenses or crafts, and no chest joins one from beside it.
+ * An owner breaking a chest takes it out of the shop. Other plugins' protection probes get the same answers, silently,
+ * and change nothing. Runs on each event's own thread; the lookups read the last loaded shops without locks.
  */
 public final class BukkitPlayerShops implements Listener {
     private final PlayerShops shops;
@@ -58,7 +63,7 @@ public final class BukkitPlayerShops implements Listener {
         if (!picking && !(item && player.isSneaking())) return;
         Block block = event.getClickedBlock();
         if (!BukkitShopStock.container(block)) {
-            if (!picking) BukkitChat.send(player, Palette.error("That is not a chest, barrel or other container"));
+            if (!picking || block.getState() instanceof Container) BukkitChat.send(player, Palette.error("That is not a chest or barrel"));
             return;
         }
         boolean refused = event.useInteractedBlock() == Event.Result.DENY;
@@ -126,6 +131,26 @@ public final class BukkitPlayerShops implements Listener {
     public void drained(InventoryMoveItemEvent event) {
         if (shops.any() && holder(event.getSource()).isPresent()) event.setCancelled(true);
     }
+
+    /** No piston moves or breaks a shop's container, as one would a shulker box an older shop keeps its stock in. */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void pushed(BlockPistonExtendEvent event) { if (shops.any() && moves(event.getBlocks())) event.setCancelled(true); }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void pulled(BlockPistonRetractEvent event) { if (shops.any() && moves(event.getBlocks())) event.setCancelled(true); }
+
+    /** Whether a piston would move or break a listed block; a chest's other half needs no look, as no piston moves a chest. */
+    private boolean moves(List<Block> blocks) {
+        for (Block block : blocks) if (at(block).isPresent()) return true;
+        return false;
+    }
+
+    /** An older shop's dispenser or dropper never fires its stock out, and its crafter never crafts with it. */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void dispensed(BlockDispenseEvent event) { if (shops.any() && at(event.getBlock()).isPresent()) event.setCancelled(true); }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void crafted(CrafterCraftEvent event) { if (shops.any() && at(event.getBlock()).isPresent()) event.setCancelled(true); }
 
     private boolean kept(Block block) { return at(block).isPresent() || partner(block).flatMap(this::at).isPresent(); }
 

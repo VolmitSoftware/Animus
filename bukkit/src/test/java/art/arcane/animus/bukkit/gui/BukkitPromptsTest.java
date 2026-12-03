@@ -1,5 +1,6 @@
 package art.arcane.animus.bukkit.gui;
 
+import static art.arcane.animus.bukkit.Stubs.stub;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -9,14 +10,19 @@ import art.arcane.animus.core.gui.ScreenHost;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import net.md_5.bungee.api.chat.BaseComponent;
 import org.bukkit.Material;
+import org.bukkit.Server;
 import org.bukkit.entity.Player;
+import org.bukkit.event.Cancellable;
 import org.bukkit.event.Event;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.inventory.InventoryOpenEvent;
@@ -29,7 +35,12 @@ import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryView;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.event.player.AsyncPlayerChatEvent;
+import org.bukkit.event.player.PlayerEvent;
 import org.bukkit.inventory.view.AnvilView;
+import org.bukkit.plugin.EventExecutor;
+import org.bukkit.plugin.Plugin;
+import org.bukkit.plugin.PluginManager;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -206,5 +217,46 @@ class BukkitPromptsTest {
         Function<Event, String> text = BukkitPrompts.paperChatText(PaperChat.class);
         assertEquals("Greeter", text.apply(new PaperChat()));
         assertNull(BukkitPrompts.paperChatText(InventoryOpenEvent.class), "an event without a signed message is not Paper's chat");
+    }
+
+    /** Paper's chat event for a player, carrying the line it would broadcast. */
+    public static final class PaperPlayerChat extends PlayerEvent implements Cancellable {
+        private static final HandlerList HANDLERS = new HandlerList();
+        private final String line;
+        private boolean cancelled;
+
+        public PaperPlayerChat(Player player, String line) { super(player); this.line = line; }
+        public Line signedMessage() { return new Line(line); }
+        @Override public boolean isCancelled() { return cancelled; }
+        @Override public void setCancelled(boolean cancel) { cancelled = cancel; }
+        @Override public HandlerList getHandlers() { return HANDLERS; }
+        public static HandlerList getHandlerList() { return HANDLERS; }
+    }
+
+    public record Line(String text) { public String message() { return text; } }
+
+    @Test void anAnswerIsCancelledInBukkitsChatEventAsWellAsPapers() throws Exception {
+        Map<Class<?>, EventExecutor> executors = new HashMap<>();
+        PluginManager plugins = proxy(PluginManager.class, (Object proxy, Method method, Object[] arguments) -> {
+            if (method.getName().equals("registerEvent")) executors.put((Class<?>) arguments[0], (EventExecutor) arguments[3]);
+            return null;
+        });
+        Server server = stub(Server.class, (String method, Object[] arguments) -> method.equals("getPluginManager") ? plugins : null);
+        Plugin plugin = stub(Plugin.class, (String method, Object[] arguments) -> method.equals("getServer") ? server : null);
+        prompts.register(plugin, PaperPlayerChat.class);
+        assertEquals(Set.of(AsyncPlayerChatEvent.class, PaperPlayerChat.class), executors.keySet());
+        ask();
+        AsyncPlayerChatEvent bukkit = new AsyncPlayerChatEvent(true, player, "jeb_", new HashSet<>());
+        executors.get(AsyncPlayerChatEvent.class).execute(prompts, bukkit);
+        assertTrue(bukkit.isCancelled(), "bridges and loggers on Bukkit's chat event never see the answer");
+        ask();
+        PaperPlayerChat paper = new PaperPlayerChat(player, "Notch");
+        executors.get(PaperPlayerChat.class).execute(prompts, paper);
+        assertTrue(paper.isCancelled());
+        run();
+        assertEquals(List.of(Optional.of("jeb_"), Optional.of("Notch")), answers);
+        AsyncPlayerChatEvent later = new AsyncPlayerChatEvent(true, player, "hello", new HashSet<>());
+        executors.get(AsyncPlayerChatEvent.class).execute(prompts, later);
+        assertFalse(later.isCancelled(), "ordinary chat goes through");
     }
 }

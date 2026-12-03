@@ -18,11 +18,13 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
 /**
  * Who hired which NPC and until when, kept in {@code state/hire/contracts.json}. Each change is written whole on the
- * file lane; a restart reads the file back, so a paid hire survives it. One contract per NPC.
+ * file lane; a restart reads the file back, so a paid hire survives it. A write that fails is made again by
+ * {@link #retry} until one lands. One contract per NPC.
  */
 public final class HireContracts {
     public record Contract(UUID npc, UUID player, String playerName, Instant expires) {
@@ -34,6 +36,7 @@ public final class HireContracts {
     private final Executor files;
     private final Consumer<String> log;
     private final Map<UUID, Contract> contracts = new HashMap<>();
+    private final AtomicBoolean unsaved = new AtomicBoolean();
 
     public HireContracts(Path file, Executor files, Consumer<String> log) {
         this.file = Objects.requireNonNull(file);
@@ -73,6 +76,9 @@ public final class HireContracts {
         }
     }
 
+    /** Writes the contracts again when the last write failed; HireService calls it once a second. */
+    public void retry() { if (unsaved.get()) save(); }
+
     private void save() {
         String text;
         synchronized (this) {
@@ -95,9 +101,15 @@ public final class HireContracts {
                 try {
                     Files.createDirectories(file.getParent());
                     DocumentStore.atomic(file, text);
-                } catch (IOException failure) { log.accept("Hire contracts could not be saved: " + failure.getMessage()); }
+                    if (unsaved.getAndSet(false)) log.accept("Hire contracts saved after an earlier failure");
+                } catch (IOException failure) { failed(failure.getMessage()); }
             });
-        } catch (RejectedExecutionException full) { log.accept("Hire contracts could not be saved: the file queue is full"); }
+        } catch (RejectedExecutionException full) { failed("the file queue is full"); }
+    }
+
+    /** Logs the first failure of a run of them; {@link #retry} writes again until one lands. */
+    private void failed(String why) {
+        if (!unsaved.getAndSet(true)) log.accept("Hire contracts could not be saved: " + why + "; trying again every second");
     }
 
     /** For status output. */

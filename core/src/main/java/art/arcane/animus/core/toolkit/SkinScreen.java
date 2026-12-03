@@ -109,6 +109,7 @@ final class SkinScreen<P, S> extends ToolScreen<P, S> {
     private void address(String typed) {
         String url = typed.strip();
         if (!url.matches("https?://\\S{1,248}")) { refuse("A skin address is an http or https link to a 64x64 PNG"); return; }
+        if (!toolkit.lookup(viewer.player())) return;
         toolkit.say(viewer.player(), ChatLine.reply("Signing the skin through MineSkin"));
         String label = SkinSigner.label(url);
         toolkit.skinSigner().sign(new SkinSigner.Request(new SkinSigner.Address(url), false, label)).whenComplete((SkinSigner.Signed signed, Throwable failure) ->
@@ -178,6 +179,7 @@ final class SkinScreen<P, S> extends ToolScreen<P, S> {
     private void named(String typed) {
         String name = typed.strip();
         if (!name.matches(SkinLookup.NAME)) { refuse("'" + name + "' is not a Minecraft name (1-16 letters, digits or _)"); return; }
+        if (!toolkit.lookup(viewer.player())) return;
         toolkit.say(viewer.player(), ChatLine.reply("Looking up " + name + " on Mojang"));
         lookup.find(name).thenAccept((SkinLookup.Found found) -> toolkit.living().players().deliver(viewer.id(), (P online) -> {
             if (!viewer.open() || creating.isPresent() && !creating.get().shows(this)) return;

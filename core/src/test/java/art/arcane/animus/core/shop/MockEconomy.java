@@ -7,11 +7,12 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
-/** Balances in memory; deposits can be made to fail to prove rollback. */
+/** Balances in memory; deposits can be made to fail, the next few or all of them, or to throw, to prove rollback and refunds. */
 final class MockEconomy implements Economy {
     final Map<UUID, BigDecimal> balances = new HashMap<>();
-    boolean failDeposits;
-    int withdrawals, deposits;
+    boolean failDeposits, throwDeposits;
+    int failNextDeposits;
+    int withdrawals, deposits, depositTries;
 
     MockEconomy give(UUID player, String amount) { balances.put(player, new BigDecimal(amount)); return this; }
     BigDecimal balance(UUID player) { return balances.getOrDefault(player, BigDecimal.ZERO); }
@@ -25,7 +26,10 @@ final class MockEconomy implements Economy {
         return true;
     }
     @Override public boolean deposit(UUID player, BigDecimal amount) {
+        depositTries++;
+        if (throwDeposits) throw new IllegalStateException("the economy went away");
         if (failDeposits) return false;
+        if (failNextDeposits > 0) { failNextDeposits--; return false; }
         deposits++;
         balances.put(player, balance(player).add(amount));
         return true;

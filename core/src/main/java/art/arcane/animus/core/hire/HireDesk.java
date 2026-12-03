@@ -11,6 +11,7 @@ import art.arcane.animus.core.inventory.InventoryTransaction;
 import art.arcane.animus.core.inventory.MatchRule;
 import art.arcane.animus.core.npc.NpcItem;
 import art.arcane.animus.core.text.RichText;
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -22,6 +23,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
@@ -38,16 +40,20 @@ public final class HireDesk<P, S> {
         boolean guards(UUID npc, UUID player);
     }
     public static final int GUARD = 4, COST = 11, TIME = 13, PERKS = 15, HIRE = 20, DISMISS = 22, CANCEL = 24;
+    /** How many times a refund the economy refuses is tried before the hirer is told it was lost. */
+    static final int REFUND_TRIES = 3;
     private static final String FILLER = "minecraft:gray_stained_glass_pane";
 
     private final HireContracts contracts;
     private final Guarding guarding;
     private final Supplier<Instant> clock;
+    private final Consumer<String> log;
 
-    public HireDesk(HireContracts contracts, Guarding guarding, Supplier<Instant> clock) {
+    public HireDesk(HireContracts contracts, Guarding guarding, Supplier<Instant> clock, Consumer<String> log) {
         this.contracts = Objects.requireNonNull(contracts);
         this.guarding = Objects.requireNonNull(guarding);
         this.clock = Objects.requireNonNull(clock);
+        this.log = Objects.requireNonNull(log);
     }
 
     public HireContracts contracts() { return contracts; }
@@ -89,7 +95,7 @@ public final class HireDesk<P, S> {
                 return "&cYou need " + price(terms, economy) + "&c to hire " + RichText.plain(npcName);
             }
         }
-        if (money && !economy.withdraw(id, terms.price())) {
+        if (money && !withdraw(economy, id, terms.price())) {
             payment.rollback();
             return "&cYou cannot afford " + economy.format(terms.price());
         }
@@ -98,8 +104,8 @@ public final class HireDesk<P, S> {
             try { guarding.hire(npc, id); }
             catch (RuntimeException refused) {
                 payment.rollback();
-                if (money) economy.deposit(id, terms.price());
-                return "&c" + RichText.plain(npcName) + " cannot work right now: " + Objects.requireNonNullElse(refused.getMessage(), "refused");
+                String why = "&c" + RichText.plain(npcName) + " cannot work right now: " + Objects.requireNonNullElse(refused.getMessage(), "refused");
+                return money && !refund(economy, id, terms.price()) ? why + "; " + economy.format(terms.price()) + " could not be refunded, tell staff" : why;
             }
         }
         payment.commit();
@@ -107,6 +113,25 @@ public final class HireDesk<P, S> {
         HireContracts.Contract contract = new HireContracts.Contract(npc, id, host.name(player), from.plus(terms.duration()));
         contracts.put(contract);
         return (renewal ? "&aRenewed " : "&aHired ") + npcName + "&a for " + duration(terms.duration()) + "&7, &f" + duration(Duration.between(now, contract.expires())) + " &7left";
+    }
+
+    /** Takes the hire price when the player has it; false, with nothing taken, when they do not or the economy fails. */
+    private boolean withdraw(Economy economy, UUID player, BigDecimal price) {
+        try { return economy.has(player, price) && economy.withdraw(player, price); }
+        catch (RuntimeException failure) {
+            log.accept("Hire payment of " + price.toPlainString() + " from " + player + " failed: " + failure);
+            return false;
+        }
+    }
+
+    /** Gives the hire price back, up to {@link #REFUND_TRIES} times; false, and logged, when it never went back. */
+    private boolean refund(Economy economy, UUID player, BigDecimal price) {
+        for (int attempt = 0; attempt < REFUND_TRIES; attempt++) {
+            try { if (economy.deposit(player, price)) return true; }
+            catch (RuntimeException failure) { log.accept("Hire refund of " + price.toPlainString() + " to " + player + " failed: " + failure); }
+        }
+        log.accept("Hire refund of " + price.toPlainString() + " to " + player + " failed " + REFUND_TRIES + " times; return it by hand");
+        return false;
     }
 
     /** Dismisses for the viewer, who must be the hirer. Returns the message to show. */

@@ -212,6 +212,38 @@ class ShopTransactionsTest {
         assertEquals(0, new BigDecimal("20").compareTo(economy.balance(ALEX)));
     }
 
+    @Test void aRefundTheEconomyRefusesAtFirstIsTriedAgain() {
+        economy.give(ALEX, "20");
+        economy.failNextDeposits = 2;
+        MockInventory inventory = new MockInventory() {
+            @Override public void set(int slot, Stack stack) { throw new IllegalStateException("inventory went away"); }
+        };
+        assertEquals(Status.FAILED, transactions(economy).perform("town:baker", prepare(shop("buy", BREAD)), buyer(inventory, Set.of()), false).status());
+        assertEquals(0, new BigDecimal("20").compareTo(economy.balance(ALEX)), "the third try lands");
+    }
+
+    @Test void aRefundThatNeverLandsSaysSoInsteadOfUndone() {
+        economy.give(ALEX, "20");
+        economy.failDeposits = true;
+        MockInventory inventory = new MockInventory() {
+            @Override public void set(int slot, Stack stack) { throw new IllegalStateException("inventory went away"); }
+        };
+        ShopTransactions.Outcome outcome = transactions(economy).perform("town:baker", prepare(shop("buy", BREAD)), buyer(inventory, Set.of()), false);
+        assertEquals(Status.REFUND_FAILED, outcome.status());
+        assertEquals(0, new BigDecimal("12").compareTo(outcome.price()), "the reply names what was not refunded");
+        assertEquals(ShopTransactions.REFUND_TRIES, economy.depositTries, "a bounded number of tries");
+    }
+
+    @Test void aRefundTheEconomyThrowsOnIsTriedAgainAndReported() {
+        economy.give(ALEX, "20");
+        economy.throwDeposits = true;
+        MockInventory inventory = new MockInventory() {
+            @Override public void set(int slot, Stack stack) { throw new IllegalStateException("inventory went away"); }
+        };
+        assertEquals(Status.REFUND_FAILED, transactions(economy).perform("town:baker", prepare(shop("buy", BREAD)), buyer(inventory, Set.of()), false).status());
+        assertEquals(ShopTransactions.REFUND_TRIES, economy.depositTries);
+    }
+
     /** A failure with no message of its own sends the buyer to the server log, never a Java class name; one with a message keeps it. */
     @Test void aFailureWithoutAMessageSendsTheBuyerToTheServerLog() {
         economy.give(ALEX, "40");

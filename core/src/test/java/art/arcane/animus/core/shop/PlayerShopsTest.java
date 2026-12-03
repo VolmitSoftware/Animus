@@ -19,11 +19,13 @@ import com.google.gson.JsonObject;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.RejectedExecutionException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -154,5 +156,28 @@ class PlayerShopsTest {
         shops.reload((ShopCatalog ignored) -> {});
         ShopDocument buyer = shops.players().shop("players:sams-stall").orElseThrow();
         assertEquals("&aSam's stall&a bought 16x Cod from Alex for 1x Emerald", PlayerShops.line(buyer, new PlayerShops.Sale("Alex", "1x Emerald", "16x Cod")));
+    }
+
+    @Test void salesFasterThanTheDiskShareOneWrite() throws IOException {
+        List<Runnable> lane = new ArrayList<>();
+        List<String> logged = new ArrayList<>();
+        boolean[] full = {true};
+        PlayerShops counted = new PlayerShops(runtime::documents, (Runnable work) -> {
+            if (full[0]) throw new RejectedExecutionException("full");
+            lane.add(work);
+        }, () -> ShopSettings.DEFAULT, () -> {}, (UUID player, String text) -> {}, logged::add);
+        ShopDocument stall = shops.players().shop("players:sams-stall").orElseThrow();
+        PlayerShops.Sale sale = new PlayerShops.Sale("Alex", "1x Diamond", "5x Emerald");
+        counted.sold(stall, sale);
+        assertEquals(List.of("Saving shop sales: the file queue is full"), logged);
+        full[0] = false;
+        for (int more = 0; more < 4; more++) counted.sold(stall, sale);
+        assertEquals(1, lane.size(), "one write waits for every sale since the queue refused one");
+        lane.removeFirst().run();
+        counted.sold(stall, sale);
+        assertEquals(1, lane.size(), "a sale after the write queues the next");
+        lane.removeFirst().run();
+        assertEquals(6, JsonDocuments.object(JsonDocuments.read(runtime.documents().resolve(PlayerShops.SALES)))
+                .getAsJsonObject("shops").getAsJsonObject("players:sams-stall").get("sales").getAsInt());
     }
 }

@@ -40,10 +40,11 @@ public final class ShopScreen<P, S> implements Screen {
     /**
      * What every shop screen of one server shares. {@code lost} closes an owned shop whose containers are gone or no
      * longer open to its owner, with the reason, and {@code sold} hears of each trade an owned shop makes; both run on
-     * the buyer's owner thread and must not block.
+     * the buyer's owner thread and must not block. {@code current} is the shop with that id as the catalog holds it now.
      */
     public record Context<S>(ShopSettings settings, ShopTransactions<S> transactions, Optional<ShopStateStore> store, Supplier<Instant> clock,
-                             java.util.function.BiConsumer<ShopDocument, String> lost, java.util.function.BiConsumer<ShopDocument, PlayerShops.Sale> sold) {}
+                             java.util.function.BiConsumer<ShopDocument, String> lost, java.util.function.BiConsumer<ShopDocument, PlayerShops.Sale> sold,
+                             java.util.function.Function<String, Optional<ShopDocument>> current) {}
     /**
      * How this window shows the shop. {@code villager} is the opening NPC's villager look, {@code layout} a chest GUI
      * with a list area, used with the chest style, and {@code screens} what that GUI's buttons open.
@@ -204,6 +205,8 @@ public final class ShopScreen<P, S> implements Screen {
     }
 
     private void purchase(Offer offer, boolean fullStack) {
+        Optional<ShopDocument> live = context.current().apply(shop.id());
+        if (!live.map(shop::equals).orElse(false)) { stale(live); return; }
         ShopDocument.Entry entry = offer.entry();
         ScreenHost<P, S> host = viewer.host();
         P player = viewer.player();
@@ -254,6 +257,7 @@ public final class ShopScreen<P, S> implements Screen {
             case CONTAINER_FULL -> "containerFull";
             case CONTAINER_UNAVAILABLE -> "containerUnavailable";
             case NOT_ENOUGH_LEVELS -> "notEnoughLevels";
+            case REFUND_FAILED -> "refundFailed";
         };
         String reason = outcome.detail().orElse(outcome.status() == ShopTransactions.Status.NOT_ENOUGH_ITEMS ? "the items for that" : "");
         host.message(player, RichText.colorize(fill(text(key).replace("{levels}", Integer.toString(entry.levels())), item, price, reason)));
@@ -270,6 +274,19 @@ public final class ShopScreen<P, S> implements Screen {
                 + entry.type().name().toLowerCase(Locale.ROOT) + " " + entry.id() + ": " + RichText.plain(item) + " for " + outcome.price().toPlainString()
                 + " on page \"" + pages.get(offer.page()).name() + "\""));
         if (entry.closeAfterPurchase() || shop.closeAfterPurchase()) viewer.close();
+    }
+
+    /** The shop changed after this window opened: nothing is traded, and the window shows the shop as it is now or closes. */
+    private void stale(Optional<ShopDocument> live) {
+        ScreenHost<P, S> host = viewer.host();
+        if (live.isEmpty()) {
+            host.message(viewer.player(), RichText.colorize(text("shopMissing").replace("{shop}", shop.title())));
+            viewer.close();
+            return;
+        }
+        if (live.get().closed().isEmpty()) host.message(viewer.player(), RichText.colorize(text("changed").replace("{shop}", live.get().title())));
+        Optional<Screen> next = open(live.get(), viewer, context, view);
+        if (next.isPresent()) viewer.replace(next.get()); else viewer.close();
     }
 
     private ScreenFrame confirmFrame() {

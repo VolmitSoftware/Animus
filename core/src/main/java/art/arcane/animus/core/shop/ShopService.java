@@ -102,7 +102,7 @@ public final class ShopService<P, S> implements Screens<P, S>, AutoCloseable {
 
     private ShopScreen.Context<S> context(ShopSettings active) {
         ShopTransactions<S> transactions = new ShopTransactions<>(host.items(), economy(active, host.economy()), store.ledger(), Instant::now);
-        return new ShopScreen.Context<>(active, transactions, Optional.of(store), Instant::now, players::lost, players::sold);
+        return new ShopScreen.Context<>(active, transactions, Optional.of(store), Instant::now, players::lost, players::sold, (String id) -> catalog.shop(id));
     }
 
     /** Re-renders every open shop and chest GUI window on its viewer's owner, after a hotload changed what they show. */
@@ -295,7 +295,7 @@ public final class ShopService<P, S> implements Screens<P, S>, AutoCloseable {
         if (!host.containerShops() || menu.isEmpty()) { actor.tell(Palette.error(ScreenHost.NO_PLAYER_SHOPS)); return; }
         deliver(actor, Optional.empty(), (P player) -> {
             Optional<ShopSpot> spot = host.lookedAtContainer(player);
-            if (spot.isEmpty()) actor.tell(Palette.error("Look at your chest, barrel or other container, within 5 blocks"));
+            if (spot.isEmpty()) actor.tell(Palette.error("Look at your chest or barrel, within 5 blocks"));
             else menu.get().newShop(id, spot.get());
         });
     }

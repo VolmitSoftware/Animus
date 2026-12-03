@@ -45,7 +45,7 @@ public final class HireService<P, S> {
         this.log = Objects.requireNonNull(log);
         this.clock = Instant::now;
         Path file = runtime.documents().resolve(ShopCatalog.SHOP_FOLDER).getParent().resolve("state").resolve("hire").resolve("contracts.json");
-        desk = new HireDesk<>(new HireContracts(file, files, log), bridge, clock);
+        desk = new HireDesk<>(new HireContracts(file, files, log), bridge, clock, log);
     }
 
     public String status() {
@@ -69,6 +69,7 @@ public final class HireService<P, S> {
     /** Every owner tick; does its work once a second. */
     public void tick() {
         if (++ticks % CHECK_TICKS != 0) return;
+        desk.contracts().retry();
         Instant now = clock.get();
         Map<UUID, HireTerms> available = bindings();
         for (HireContracts.Contract contract : desk.contracts().all()) {

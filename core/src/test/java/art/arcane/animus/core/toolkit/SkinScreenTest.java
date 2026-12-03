@@ -218,6 +218,22 @@ class SkinScreenTest extends ToolkitHarness {
         assertEquals(before, new SkinFiles(npcs, store).skins().size());
     }
 
+    @Test void aPlayerStartsFourSkinLookupsAMinute() {
+        answer = SkinLookup.Found.missing("No Minecraft account is named Ghost");
+        for (int lookups = 0; lookups < Toolkit.LOOKUPS; lookups++) {
+            click("Player name", Click.LEFT);
+            MockScreenHost.answer(alex, Optional.of("Ghost"));
+        }
+        click("Player name", Click.LEFT);
+        MockScreenHost.answer(alex, Optional.of("Ghost"));
+        assertEquals("Too many skin lookups; try again in a minute", last());
+        assertEquals(Toolkit.LOOKUPS, looked.size(), "the fifth never reaches Mojang");
+        now += Toolkit.LOOKUP_NANOS;
+        click("Player name", Click.LEFT);
+        MockScreenHost.answer(alex, Optional.of("Ghost"));
+        assertEquals(Toolkit.LOOKUPS + 1, looked.size(), "a minute later one more goes");
+    }
+
     @Test void aSkinAddressIsSignedThroughMineSkinAndWornByTheSelection() throws IOException {
         String texture = Base64.getEncoder().encodeToString("{\"textures\":{\"SKIN\":{\"url\":\"http://textures.minecraft.net/texture/abc\"}}}".getBytes(java.nio.charset.StandardCharsets.UTF_8));
         List<art.arcane.animus.core.skin.SkinSigner.Request> asked = new ArrayList<>();

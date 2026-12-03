@@ -147,7 +147,7 @@ final class PlayerShopFlow<P, S> {
             chosen.accept(spot);
             viewer.refresh();
         });
-        toolkit.bar(player, "Add chest: right-click a chest, barrel or other container");
+        toolkit.bar(player, "Add chest: right-click a chest or barrel");
     }
 
     boolean picking(UUID player) { return chests.containsKey(player); }

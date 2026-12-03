@@ -23,6 +23,7 @@ import art.arcane.animus.bukkit.toolkit.BukkitWand;
 import art.arcane.animus.core.text.ChatLine;
 import art.arcane.animus.core.text.Palette;
 import art.arcane.animus.core.toolkit.Toolkit;
+import art.arcane.volmlib.util.event.ProtectionProbe;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -123,7 +124,7 @@ public final class BukkitScreens implements ScreenHost<Player, ItemStack>, Liste
         if (regions != null && regions.failure().isPresent()) logger.warning(regions.describe("chest shops stay closed"));
         merchants = new BukkitMerchants(server, later, () -> manager);
         prompts = new BukkitPrompts(later);
-        stocks = new BukkitShopStock(server, regions == null ? (UUID owner, Location at) -> true : new RegionContainerAccess(regions.flags()));
+        stocks = new BukkitShopStock(server, regions == null ? (UUID owner, Location at) -> true : new RegionContainerAccess(regions.flags()), this::mayBuild);
     }
 
     /** Vault when its plugin is installed; nothing from Vault is loaded otherwise. */
@@ -347,7 +348,16 @@ public final class BukkitScreens implements ScreenHost<Player, ItemStack>, Liste
     @Override public boolean holdsWand(Player player) { return BukkitWand.held(player); }
     @Override public boolean containerShops() { return true; }
     @Override public Optional<art.arcane.animus.core.shop.ShopSpot> lookedAtContainer(Player player) { return BukkitShopStock.looked(player); }
-    @Override public Optional<String> stockRefusal(Player player, art.arcane.animus.core.shop.ShopDocument.Container container) { return stocks.refusal(player.getUniqueId(), container); }
+    @Override public Optional<String> stockRefusal(Player player, art.arcane.animus.core.shop.ShopDocument.Container container) { return stocks.refusal(player, container); }
+
+    /** Whether protection plugins let the player break the block, asked with a probe Animus's own listeners skip; denied when a listener fails. */
+    private boolean mayBuild(Player player, org.bukkit.block.Block block) {
+        try { return ProtectionProbe.breakAllowed(player, block, Set.of(plugin)); }
+        catch (org.bukkit.event.EventException | RuntimeException failure) {
+            logger.warning("A shop chest check failed, so the chest was refused: " + failure);
+            return false;
+        }
+    }
     @Override public Optional<String> openContainer(Player player, art.arcane.animus.core.shop.ShopDocument.Container container) { return stocks.show(player, container); }
     @Override public boolean containerGone(art.arcane.animus.core.shop.ShopDocument.Container container) { return stocks.gone(container); }
     @Override public WandGift giveShopItem(Player player) {

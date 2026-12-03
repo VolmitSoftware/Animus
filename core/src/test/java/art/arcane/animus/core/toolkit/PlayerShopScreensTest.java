@@ -206,6 +206,22 @@ class PlayerShopScreensTest extends ToolkitHarness {
         assertEquals("Gem stall", npcs.find("alex-s-shop").orElseThrow().name());
     }
 
+    @Test void aPlayersShopNameLosesItsColourCodesButAnAdminsKeepsThem() throws IOException {
+        make("Selling", "Villager");
+        click("Rename", Click.LEFT);
+        alex.prompt.answer().accept(Optional.of("&4Gem &lstall"));
+        assertEquals("Gem stall", stored(SHOP).get("title").getAsString());
+        click("Rename", Click.LEFT);
+        alex.prompt.answer().accept(Optional.of("&&cc&k<red>Gem</red> stall"));
+        String title = stored(SHOP).get("title").getAsString();
+        assertFalse(art.arcane.animus.core.text.RichText.formatted(title), title);
+        assertTrue(title.endsWith("Gem stall"), title);
+        alex.permissions.add(PermissionNodes.ADMIN);
+        click("Rename", Click.LEFT);
+        alex.prompt.answer().accept(Optional.of("&6Gem stall"));
+        assertEquals("&6Gem stall", stored(SHOP).get("title").getAsString());
+    }
+
     @Test void theKindChangesWhileTheOffersFitIt() throws IOException {
         make("Selling", "Villager");
         click("Kind: Selling", Click.LEFT);

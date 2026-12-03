@@ -91,6 +91,9 @@ public final class MineSkin implements SkinSigner {
 
     private boolean keyed() { return !key.get().isBlank(); }
 
+    /** Whether every character of the key can go in an HTTP header: printable ASCII, no spaces. */
+    static boolean sendable(String secret) { return secret.chars().allMatch((int c) -> c > ' ' && c < 0x7F); }
+
     @Override public CompletableFuture<Signed> sign(Request request) {
         if (request.source() instanceof Image image) {
             Optional<String> problem = SkinPng.problem(image.png());
@@ -103,15 +106,21 @@ public final class MineSkin implements SkinSigner {
         return queued(() -> submit(request, 0));
     }
 
-    /** Runs {@code work} after the requests already waiting, one at a time. */
+    /** Runs {@code work} after the requests already waiting, one at a time; work that throws as it starts still lets the next one run. */
     private CompletableFuture<Signed> queued(Supplier<CompletableFuture<Signed>> work) {
+        if (!sendable(key.get())) return CompletableFuture.failedFuture(new Refused("The API key in [skins] mineskinKey has a character no key has; check it in config.toml"));
         CompletableFuture<Signed> result = new CompletableFuture<>();
         synchronized (this) {
             if (waiting.size() >= MAXIMUM_WAITING) return CompletableFuture.failedFuture(new Refused("MineSkin is busy with " + MAXIMUM_WAITING + " skins from this server; try again in a minute"));
-            waiting.add(() -> work.get().whenComplete((Signed signed, Throwable failure) -> {
-                if (failure != null) result.completeExceptionally(refusal(failure)); else result.complete(signed);
-                next();
-            }));
+            waiting.add(() -> {
+                CompletableFuture<Signed> started;
+                try { started = work.get(); }
+                catch (RuntimeException failure) { started = CompletableFuture.failedFuture(failure); }
+                started.whenComplete((Signed signed, Throwable failure) -> {
+                    if (failure != null) result.completeExceptionally(refusal(failure)); else result.complete(signed);
+                    next();
+                });
+            });
             if (!running) next();
         }
         return result;

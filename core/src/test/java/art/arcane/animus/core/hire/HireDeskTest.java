@@ -30,9 +30,26 @@ class HireDeskTest {
     final MockScreenHost host = new MockScreenHost();
     final ScreenManager<Player, Stack> manager = new ScreenManager<>(host, (UUID npc) -> true, (String warning) -> { throw new AssertionError(warning); });
     final Player alex = new Player("Alex"), sam = new Player("Sam");
-    final List<String> calls = new ArrayList<>();
+    final List<String> calls = new ArrayList<>(), logged = new ArrayList<>();
     final Map<UUID, UUID> guarded = new HashMap<>();
-    boolean refuse;
+    final Map<UUID, BigDecimal> balances = new HashMap<>();
+    boolean refuse, overdraws;
+    int refusedDeposits;
+    final Economy bank = new Economy() {
+        @Override public Optional<String> unavailable() { return Optional.empty(); }
+        @Override public boolean has(UUID player, BigDecimal amount) { return balances.getOrDefault(player, BigDecimal.ZERO).compareTo(amount) >= 0; }
+        @Override public boolean withdraw(UUID player, BigDecimal amount) {
+            if (!overdraws && !has(player, amount)) return false;
+            balances.put(player, balances.getOrDefault(player, BigDecimal.ZERO).subtract(amount));
+            return true;
+        }
+        @Override public boolean deposit(UUID player, BigDecimal amount) {
+            if (refusedDeposits > 0) { refusedDeposits--; return false; }
+            balances.merge(player, amount, BigDecimal::add);
+            return true;
+        }
+        @Override public String format(BigDecimal amount) { return "$" + amount.toPlainString(); }
+    };
     final HireDesk.Guarding guarding = new HireDesk.Guarding() {
         @Override public void hire(UUID npc, UUID player) {
             if (refuse) throw new IllegalStateException("combat is off");
@@ -43,7 +60,7 @@ class HireDeskTest {
     };
 
     HireContracts contracts() { return new HireContracts(folder.resolve("contracts.json"), Runnable::run, (String line) -> fail(line)); }
-    HireDesk<Player, Stack> desk(HireContracts contracts) { return new HireDesk<>(contracts, guarding, () -> now); }
+    HireDesk<Player, Stack> desk(HireContracts contracts) { return new HireDesk<>(contracts, guarding, () -> now, logged::add); }
     static HireTerms terms(String module) {
         return HireTerms.parse(JsonParser.parseString("{\"modules\":{\"animus:hire\":" + module + "}}").getAsJsonObject()).orElseThrow();
     }
@@ -127,18 +144,8 @@ class HireDeskTest {
         assertTrue(alex.messages.getLast().startsWith("Hiring for money is unavailable"), alex.messages.getLast());
         assertEquals(1, alex.inventory.total("minecraft:emerald"));
 
-        Map<UUID, BigDecimal> balances = new HashMap<>(Map.of(alex.id, new BigDecimal("80")));
-        host.economy = new Economy() {
-            @Override public Optional<String> unavailable() { return Optional.empty(); }
-            @Override public boolean has(UUID player, BigDecimal amount) { return balances.getOrDefault(player, BigDecimal.ZERO).compareTo(amount) >= 0; }
-            @Override public boolean withdraw(UUID player, BigDecimal amount) {
-                if (!has(player, amount)) return false;
-                balances.put(player, balances.get(player).subtract(amount));
-                return true;
-            }
-            @Override public boolean deposit(UUID player, BigDecimal amount) { balances.merge(player, amount, BigDecimal::add); return true; }
-            @Override public String format(BigDecimal amount) { return "$" + amount.toPlainString(); }
-        };
+        balances.put(alex.id, new BigDecimal("80"));
+        host.economy = bank;
         refuse = true;
         open(desk, alex, paid);
         click(alex, HireDesk.HIRE);
@@ -152,6 +159,57 @@ class HireDeskTest {
         click(alex, HireDesk.HIRE);
         assertEquals(0, new BigDecimal("30").compareTo(balances.get(alex.id)));
         assertEquals(0, alex.inventory.total("minecraft:emerald"));
+    }
+
+    @Test void aRefundTheEconomyRefusesIsTriedAgainAndALostOneIsReported() {
+        HireDesk<Player, Stack> desk = desk(contracts());
+        HireTerms paid = terms("{\"price\": 50}");
+        balances.put(alex.id, new BigDecimal("80"));
+        host.economy = bank;
+        refuse = true;
+        refusedDeposits = HireDesk.REFUND_TRIES - 1;
+        open(desk, alex, paid);
+        click(alex, HireDesk.HIRE);
+        assertEquals(0, new BigDecimal("80").compareTo(balances.get(alex.id)), "the last try lands");
+        assertEquals("Bodyguard cannot work right now: combat is off", alex.messages.getLast());
+
+        refusedDeposits = Integer.MAX_VALUE;
+        open(desk, alex, paid);
+        click(alex, HireDesk.HIRE);
+        assertEquals("Bodyguard cannot work right now: combat is off; $50 could not be refunded, tell staff", alex.messages.getLast());
+        assertEquals("Hire refund of 50 to " + alex.id + " failed 3 times; return it by hand", logged.getLast());
+    }
+
+    @Test void anEconomyThatWouldOverdrawIsAskedFirst() {
+        HireDesk<Player, Stack> desk = desk(contracts());
+        balances.put(alex.id, new BigDecimal("20"));
+        host.economy = bank;
+        overdraws = true;
+        open(desk, alex, terms("{\"price\": 50}"));
+        click(alex, HireDesk.HIRE);
+        assertEquals("You cannot afford $50", alex.messages.getLast());
+        assertEquals(0, new BigDecimal("20").compareTo(balances.get(alex.id)));
+        assertTrue(guarded.isEmpty());
+    }
+
+    @Test void aPaidHireWhoseSaveFailsIsWrittenOnceTheDiskRecovers() throws Exception {
+        Path blocker = folder.resolve("blocked");
+        Files.writeString(blocker, "");
+        Path file = blocker.resolve("contracts.json");
+        HireContracts contracts = new HireContracts(file, Runnable::run, logged::add);
+        HireDesk<Player, Stack> desk = desk(contracts);
+        balances.put(alex.id, new BigDecimal("80"));
+        host.economy = bank;
+        open(desk, alex, terms("{\"price\": 50}"));
+        click(alex, HireDesk.HIRE);
+        assertEquals(alex.id, contracts.of(GUARD).orElseThrow().player(), "the paid hire stands");
+        assertEquals(1, logged.size(), logged.toString());
+        contracts.retry();
+        assertEquals(1, logged.size(), "a failure that repeats is logged once");
+        Files.delete(blocker);
+        contracts.retry();
+        assertEquals("Hire contracts saved after an earlier failure", logged.getLast());
+        assertEquals(alex.id, new HireContracts(file, Runnable::run, (String line) -> fail(line)).of(GUARD).orElseThrow().player(), "the contract survives a restart");
     }
 
     @Test void expiryEndsTheContractAndResumeRestoresALostGuard() throws Exception {

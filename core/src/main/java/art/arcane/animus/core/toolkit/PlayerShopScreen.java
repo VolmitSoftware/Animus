@@ -85,7 +85,7 @@ final class PlayerShopScreen<P, S> extends ToolScreen<P, S> {
                 });
         button(RENAME, "minecraft:name_tag", title("Rename"), lore(List.of("&fNow: " + RichText.plain(RichText.colorize(found.title()))), any("type a new name")),
                 (GuiModel.Click click) -> prompt("Shop name", RichText.plain(RichText.colorize(found.title())),
-                        (String typed) -> toolkit.write(viewer, (ToolkitFiles ignored) -> files().rename(id, typed.strip()), this::changed)));
+                        (String typed) -> toolkit.write(viewer, (ToolkitFiles ignored) -> files().rename(id, shopName(typed)), this::changed)));
         Optional<NpcDefinition> npc = shop.get().npcs().stream().findFirst().flatMap(toolkit.npcs()::find);
         String body = npc.map((NpcDefinition definition) -> PropertyScreen.type(definition.json())).orElse("");
         if (body.equals(ToolkitFiles.PLAYER) && npc.isPresent()) {
@@ -139,5 +139,13 @@ final class PlayerShopScreen<P, S> extends ToolScreen<P, S> {
         if (found.containers().isEmpty()) { refuse("The shop has no chest; add one in Chests"); return; }
         Optional<String> refused = toolkit.host().openContainer(viewer.player(), found.containers().getFirst());
         if (refused.isPresent()) refuse("Cannot open the chest: " + refused.get());
+    }
+
+    /** A typed shop name, without colour or format codes unless the player is an admin. */
+    private String shopName(String typed) {
+        String title = typed.strip();
+        if (holds(PermissionNodes.ADMIN)) return title;
+        while (RichText.formatted(title)) title = RichText.plain(RichText.colorize(title)).strip();
+        return title;
     }
 }

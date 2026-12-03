@@ -44,6 +44,9 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockDispenseEvent;
+import org.bukkit.event.block.BlockPistonExtendEvent;
+import org.bukkit.event.block.BlockPistonRetractEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.EquipmentSlot;
@@ -51,6 +54,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataContainer;
+import org.bukkit.util.Vector;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -144,6 +148,31 @@ class BukkitPlayerShopsTest {
                 alex.getInventory().getItemInMainHand(), alex, true, EquipmentSlot.HAND), listener);
         assertTrue(placed.isCancelled());
         assertEquals(List.of("[Animus]: A chest here would join Sam's shop"), told);
+    }
+
+    @Test void aShulkerBoxIsNoShopContainer() {
+        Player sam = player(SAM);
+        PlayerInteractEvent click = new PlayerInteractEvent(sam, Action.RIGHT_CLICK_BLOCK, sam.getInventory().getItemInMainHand(), block(5, 64, 5, Material.SHULKER_BOX), BlockFace.UP, EquipmentSlot.HAND);
+        EventChain.fire(click, listener);
+        assertNotEquals(Event.Result.DENY, click.useInteractedBlock(), "the box opens as usual");
+        assertEquals(List.of("[Animus]: That is not a chest or barrel"), told);
+    }
+
+    @Test void noPistonMovesOrBreaksAShopsContainer() {
+        Block piston = block(1, 64, 0, Material.PISTON);
+        BlockPistonExtendEvent push = EventChain.fire(new BlockPistonExtendEvent(piston, List.of(block(1, 64, 1, Material.STONE), block(1, 64, 2, Material.SHULKER_BOX)), BlockFace.SOUTH), listener);
+        assertTrue(push.isCancelled(), "a shulker box an older shop keeps its stock in stays put");
+        BlockPistonRetractEvent pull = EventChain.fire(new BlockPistonRetractEvent(piston, List.of(block(2, 64, 2, Material.SHULKER_BOX)), BlockFace.NORTH), listener);
+        assertTrue(pull.isCancelled());
+        BlockPistonExtendEvent elsewhere = EventChain.fire(new BlockPistonExtendEvent(piston, List.of(block(1, 64, 1, Material.STONE)), BlockFace.SOUTH), listener);
+        assertFalse(elsewhere.isCancelled(), "other blocks move as usual");
+    }
+
+    @Test void aShopsDispenserNeverFiresItsStock() {
+        BlockDispenseEvent shot = EventChain.fire(new BlockDispenseEvent(block(1, 64, 2, Material.DISPENSER), new ItemStack(Material.ARROW), new Vector()), listener);
+        assertTrue(shot.isCancelled());
+        BlockDispenseEvent other = EventChain.fire(new BlockDispenseEvent(block(9, 64, 9, Material.DISPENSER), new ItemStack(Material.ARROW), new Vector()), listener);
+        assertFalse(other.isCancelled());
     }
 
     /** Sneaking at 5.5 64 7.5 with the shop item in hand, and no shop permissions. */

@@ -23,9 +23,10 @@ class ShopScreenTest {
     private final ScreenManager<Player, Stack> manager = new ScreenManager<>(host, npc -> true, warning -> { throw new AssertionError(warning); });
     private final java.util.List<String> lost = new java.util.ArrayList<>();
     private final java.util.List<String> sold = new java.util.ArrayList<>();
+    private final java.util.Map<String, ShopDocument> live = new java.util.HashMap<>();
     private final ShopScreen.Context<Stack> context = new ShopScreen.Context<>(ShopSettings.DEFAULT,
             new ShopTransactions<>(MockInventory.OPS, economy, ledger, () -> NOW), Optional.empty(), () -> NOW, (ShopDocument shop, String reason) -> lost.add(shop.id() + ": " + reason),
-            (ShopDocument shop, PlayerShops.Sale sale) -> sold.add(shop.id() + ": " + sale));
+            (ShopDocument shop, PlayerShops.Sale sale) -> sold.add(shop.id() + ": " + sale), (String id) -> Optional.ofNullable(live.get(id)));
     private final Player alex = new Player("Alex");
 
     static final String BAKERY = """
@@ -47,7 +48,11 @@ class ShopScreenTest {
         return result.shop().orElseThrow();
     }
 
-    private boolean open(ShopDocument shop) { return manager.open(alex, Optional.empty(), (ScreenManager<Player, Stack>.Viewer viewer) -> ShopScreen.open(shop, viewer, context)); }
+    /** Opens the shop as the catalog holds it now. */
+    private boolean open(ShopDocument shop) {
+        live.put(shop.id(), shop);
+        return manager.open(alex, Optional.empty(), (ScreenManager<Player, Stack>.Viewer viewer) -> ShopScreen.open(shop, viewer, context));
+    }
     private void click(int slot, Click click) { manager.click(alex, alex.window, slot, click); }
 
     @Test void theFirstPageShowsItsEntriesAndControls() {
@@ -75,7 +80,7 @@ class ShopScreenTest {
     @Test void withoutAnEconomyPricesReadInPriceFormat() {
         ShopScreen.Context<Stack> none = new ShopScreen.Context<>(ShopSettings.DEFAULT,
                 new ShopTransactions<>(MockInventory.OPS, art.arcane.animus.core.inventory.Economy.none("Vault is not installed"), ledger, () -> NOW), Optional.empty(), () -> NOW, (ShopDocument shop, String reason) -> {},
-                (ShopDocument shop, PlayerShops.Sale sale) -> {});
+                (ShopDocument shop, PlayerShops.Sale sale) -> {}, (String id) -> Optional.empty());
         manager.open(alex, Optional.empty(), (ScreenManager<Player, Stack>.Viewer viewer) -> ShopScreen.open(parse(BAKERY), viewer, none));
         assertTrue(alex.frame.items().get(10).lore().stream().map(RichText::plain).anyMatch((String line) -> line.equals("Price: 12")),
                 alex.frame.items().get(10).lore().toString());
@@ -84,7 +89,9 @@ class ShopScreenTest {
     @Test void aNameThatCannotBeWrittenIntoACommandRefusesThePurchase() {
         Player selector = new Player("@a");
         economy.give(selector.id, "100");
-        manager.open(selector, Optional.empty(), (ScreenManager<Player, Stack>.Viewer viewer) -> ShopScreen.open(parse(BAKERY), viewer, context));
+        ShopDocument bakery = parse(BAKERY);
+        live.put(bakery.id(), bakery);
+        manager.open(selector, Optional.empty(), (ScreenManager<Player, Stack>.Viewer viewer) -> ShopScreen.open(bakery, viewer, context));
         manager.click(selector, selector.window, 10, Click.LEFT);
         assertTrue(host.console.isEmpty(), host.console.toString());
         assertEquals(0, selector.inventory.total("minecraft:bread"));
@@ -243,5 +250,49 @@ class ShopScreenTest {
         assertEquals(List.of("town:baker: there is no chest at world 0 64 0"), lost);
         assertEquals("The shop's chest cannot be used: there is no chest at world 0 64 0", alex.messages.getLast());
         assertEquals(5, alex.inventory.total("minecraft:emerald"), "the buyer keeps what they had");
+    }
+
+    @Test void aRepricedShopRefusesTheOldPriceAndShowsTheNewOne() {
+        economy.give(alex.id, "100");
+        open(parse(BAKERY));
+        live.put("town:baker", parse(BAKERY.replace("\"revision\": 1", "\"revision\": 2").replace("\"price\": 12", "\"price\": 20")));
+        click(10, Click.LEFT);
+        assertEquals(0, alex.inventory.total("minecraft:bread"), "nothing is traded on terms the shop no longer offers");
+        assertEquals(0, new BigDecimal("100").compareTo(economy.balance(alex.id)));
+        assertEquals("Bakery changed; check the offer again.", alex.messages.getLast());
+        assertTrue(alex.frame.items().get(10).lore().stream().map(RichText::plain).anyMatch((String line) -> line.equals("Price: $20")), "the window shows the new price");
+        click(10, Click.LEFT);
+        assertEquals(0, new BigDecimal("80").compareTo(economy.balance(alex.id)), "the next click buys at the new price");
+    }
+
+    @Test void anEntryRemovedSinceTheWindowOpenedIsNotSold() {
+        economy.give(alex.id, "100");
+        open(parse(BAKERY));
+        live.put("town:baker", parse(BAKERY.replace("\"10\": {\"id\": \"bread\"", "\"11\": {\"id\": \"bread\"")));
+        click(10, Click.LEFT);
+        assertEquals(0, alex.inventory.total("minecraft:bread"));
+        assertNull(alex.frame.items().get(10), "the window shows the shop as it is now");
+        assertTrue(host.console.isEmpty(), "no command runs for a refused purchase");
+    }
+
+    @Test void aShopClosedOrRemovedSinceTheWindowOpenedTradesNothing() {
+        MockInventory chest = new MockInventory(27).with(0, Stack.of("minecraft:writable_book", 1)).with(1, new Stack("minecraft:written_book", 1, "Tales", ""));
+        host.stocks = (ShopDocument shop) -> ShopStock.of(chest);
+        alex.inventory.with(0, Stack.of("minecraft:emerald", 5));
+        open(parse(STALL));
+        live.put("town:baker", parse(STALL.replace("\"kind\"", "\"closed\": \"Its chest was broken\", \"kind\"")));
+        click(10, Click.LEFT);
+        assertEquals("Sam's stall is closed: its chest was broken.", alex.messages.getLast());
+        assertNull(alex.window, "a closed shop's window closes");
+        assertEquals(5, alex.inventory.total("minecraft:emerald"));
+        assertEquals(List.of(), sold);
+
+        open(parse(BAKERY));
+        live.remove("town:baker");
+        economy.give(alex.id, "100");
+        click(10, Click.LEFT);
+        assertEquals("The shop Bakery is not available.", alex.messages.getLast());
+        assertNull(alex.window);
+        assertEquals(0, new BigDecimal("100").compareTo(economy.balance(alex.id)));
     }
 }

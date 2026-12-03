@@ -9,16 +9,21 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import java.util.function.LongSupplier;
 
 /**
  * The text prompts waiting on a platform, one per player, shared by the Bukkit and mod hosts. Each prompt is answered
  * exactly once: with the typed line, or empty when the player typed {@value #CANCEL}, closed the input, left, died or
  * opened another prompt. The answer runs through the owner given at the start, so it reaches the player's own thread.
+ * A chat prompt lapses after {@link #CHAT_NANOS}: the next line is chat again and the prompt is answered empty.
  */
 public final class TextPrompts {
     /** Typing this word, in any case, cancels the prompt. */
     public static final String CANCEL = "cancel";
+    /** How long a chat prompt keeps the player's next line out of chat. */
+    public static final long CHAT_NANOS = TimeUnit.MINUTES.toNanos(2);
     private static final String CONFIRM = Palette.TEXT + "Click to confirm", ESCAPE = Palette.GREY + "Esc to cancel";
     /** How an anvil prompt is answered, said on screen as it opens. */
     public static final String HOW = "Click the paper to confirm, Esc to cancel";
@@ -46,21 +51,28 @@ public final class TextPrompts {
         public Waiting { Objects.requireNonNull(prompt); Objects.requireNonNull(input); Objects.requireNonNull(owner); }
     }
 
-    private final Map<UUID, Waiting> waiting = new ConcurrentHashMap<>();
+    private record Started(Waiting waiting, long at) {}
+
+    private final Map<UUID, Started> waiting = new ConcurrentHashMap<>();
+    private final LongSupplier nanos;
+
+    public TextPrompts() { this(System::nanoTime); }
+
+    TextPrompts(LongSupplier nanos) { this.nanos = Objects.requireNonNull(nanos); }
 
     /** Starts a prompt for the player; one already waiting is answered empty first. Returns that previous prompt. */
     public Optional<Waiting> start(UUID player, Waiting next) {
-        Waiting previous = waiting.put(player, Objects.requireNonNull(next));
-        if (previous != null) previous.owner().accept(() -> previous.prompt().answer().accept(Optional.empty()));
-        return Optional.ofNullable(previous);
+        Started previous = waiting.put(player, new Started(Objects.requireNonNull(next), nanos.getAsLong()));
+        if (previous != null) answer(previous, Optional.empty());
+        return Optional.ofNullable(previous).map(Started::waiting);
     }
 
-    public Optional<Waiting> waiting(UUID player) { return Optional.ofNullable(waiting.get(player)); }
+    public Optional<Waiting> waiting(UUID player) { return Optional.ofNullable(waiting.get(player)).map(Started::waiting); }
 
     /** Whether {@code window} is the anvil of the player's waiting prompt. */
     public boolean owns(UUID player, Object window) {
-        Waiting current = waiting.get(player);
-        return current != null && current.window() != null && current.window().equals(window);
+        Started current = waiting.get(player);
+        return current != null && current.waiting().window() != null && current.waiting().window().equals(window);
     }
 
     /**
@@ -68,19 +80,29 @@ public final class TextPrompts {
      * the platform lets the line through.
      */
     public boolean typed(UUID player, String line) {
-        Waiting current = waiting.remove(player);
+        Started current = waiting.remove(player);
         if (current == null) return false;
-        String text = line.strip();
-        Optional<String> answer = text.toLowerCase(Locale.ROOT).equals(CANCEL) ? Optional.empty() : Optional.of(text);
-        current.owner().accept(() -> current.prompt().answer().accept(answer));
+        answer(current, line(line));
         return true;
+    }
+
+    /**
+     * A chat line. True when it answered the player's chat prompt, so the platform must not broadcast it; false for
+     * ordinary chat, an anvil prompt, or a chat prompt older than {@link #CHAT_NANOS}, which this answers empty.
+     */
+    public boolean chatted(UUID player, String line) {
+        Started current = waiting.get(player);
+        if (current == null || current.waiting().input() != Input.CHAT || !waiting.remove(player, current)) return false;
+        boolean lapsed = nanos.getAsLong() - current.at() > CHAT_NANOS;
+        answer(current, lapsed ? Optional.empty() : line(line));
+        return !lapsed;
     }
 
     /** The player closed the input, left or died. False when no prompt was waiting. */
     public boolean cancel(UUID player) {
-        Waiting current = waiting.remove(player);
+        Started current = waiting.remove(player);
         if (current == null) return false;
-        current.owner().accept(() -> current.prompt().answer().accept(Optional.empty()));
+        answer(current, Optional.empty());
         return true;
     }
 
@@ -89,10 +111,19 @@ public final class TextPrompts {
      * prompt replaced does nothing. False when it was not the waiting prompt's window.
      */
     public boolean closed(UUID player, Object window) {
-        Waiting current = waiting.get(player);
-        if (current == null || current.window() == null || !current.window().equals(window) || !waiting.remove(player, current)) return false;
-        current.owner().accept(() -> current.prompt().answer().accept(Optional.empty()));
+        Started current = waiting.get(player);
+        if (current == null || current.waiting().window() == null || !current.waiting().window().equals(window) || !waiting.remove(player, current)) return false;
+        answer(current, Optional.empty());
         return true;
+    }
+
+    private static Optional<String> line(String line) {
+        String text = line.strip();
+        return text.toLowerCase(Locale.ROOT).equals(CANCEL) ? Optional.empty() : Optional.of(text);
+    }
+
+    private static void answer(Started current, Optional<String> answer) {
+        current.waiting().owner().accept(() -> current.waiting().prompt().answer().accept(answer));
     }
 
     /** Shutdown: forgets every prompt without answering, since no owner thread runs any more. Returns who was waiting. */

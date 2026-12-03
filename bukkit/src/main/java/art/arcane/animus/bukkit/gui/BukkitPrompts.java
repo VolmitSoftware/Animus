@@ -43,7 +43,8 @@ import org.bukkit.plugin.Plugin;
 /**
  * Text prompts on Bukkit. The player gets an anvil whose left slot holds a paper named with the starting text; they
  * edit the name and click the result. Closing the anvil, typing {@value TextPrompts#CANCEL}, leaving or dying
- * cancels. When the anvil cannot be opened the prompt falls back to the next chat line, which is never broadcast.
+ * cancels. When the anvil cannot be opened the prompt falls back to the next chat line, which is never broadcast; a
+ * chat prompt left unanswered for {@link TextPrompts#CHAT_NANOS} lets the next line through.
  * Every click and drag in a prompt anvil is cancelled, and the anvil is emptied before it closes, so the paper never
  * reaches the player. Answers run on the player's owner through {@code later}.
  */
@@ -58,21 +59,24 @@ final class BukkitPrompts implements Listener {
 
     BukkitPrompts(BiPredicate<Player, Runnable> later) { this.later = Objects.requireNonNull(later); }
 
-    /** Listens for anvil results and for chat answers, through Paper's chat event when the server has it. */
-    void register(Plugin plugin) {
+    /** Listens for anvil results and for chat answers, through Paper's chat event as well when the server has it. */
+    void register(Plugin plugin) { register(plugin, paperChat()); }
+
+    /**
+     * Chat answers are cancelled in Bukkit's chat event and, with {@code paper}, in Paper's too: Paper fires both, the
+     * Bukkit one first for the chat bridges and loggers that still listen to it, and carries its cancel over.
+     */
+    void register(Plugin plugin, Class<? extends Event> paper) {
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
-        Class<? extends Event> paper = paperChat();
-        Function<Event, String> text = paper == null ? null : paperChatText(paper);
-        if (text != null) {
-            plugin.getServer().getPluginManager().registerEvent(paper, this, EventPriority.LOWEST, (Listener listener, Event event) -> {
-                if (!paper.isInstance(event) || !(event instanceof PlayerEvent chat) || !(event instanceof Cancellable cancellable)) return;
-                String line = text.apply(event);
-                if (line != null && chatted(chat.getPlayer(), line)) cancellable.setCancelled(true);
-            }, plugin, false);
-            return;
-        }
         plugin.getServer().getPluginManager().registerEvent(AsyncPlayerChatEvent.class, this, EventPriority.LOWEST, (Listener listener, Event event) -> {
             if (event instanceof AsyncPlayerChatEvent chat && chatted(chat.getPlayer(), chat.getMessage())) chat.setCancelled(true);
+        }, plugin, false);
+        Function<Event, String> text = paper == null ? null : paperChatText(paper);
+        if (text == null) return;
+        plugin.getServer().getPluginManager().registerEvent(paper, this, EventPriority.LOWEST, (Listener listener, Event event) -> {
+            if (!paper.isInstance(event) || !(event instanceof PlayerEvent chat) || !(event instanceof Cancellable cancellable)) return;
+            String line = text.apply(event);
+            if (line != null && chatted(chat.getPlayer(), line)) cancellable.setCancelled(true);
         }, plugin, false);
     }
 
@@ -172,10 +176,7 @@ final class BukkitPrompts implements Listener {
     }
 
     /** A chat line; true when it answered a prompt and must not be broadcast. Safe on the async chat thread. */
-    boolean chatted(Player player, String line) {
-        Optional<TextPrompts.Waiting> waiting = prompts.waiting(player.getUniqueId());
-        return waiting.isPresent() && waiting.get().input() == TextPrompts.Input.CHAT && prompts.typed(player.getUniqueId(), line);
-    }
+    boolean chatted(Player player, String line) { return prompts.chatted(player.getUniqueId(), line); }
 
     /**
      * A click in a prompt anvil, the player's own rows included: always cancelled, so the paper never leaves and nothing

@@ -28,6 +28,7 @@ import art.arcane.animus.core.virtual.Vec3;
 import art.arcane.animus.core.virtual.VirtualNpcState;
 import art.arcane.animus.core.virtual.WorldPosition;
 import java.io.IOException;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -76,6 +77,9 @@ public final class Toolkit<P, S> implements AutoCloseable {
     static final long MISS_NANOS = 2_000_000_000L;
     /** A wand swing at nothing says "No NPC there" only this near an NPC, or while sneaking; holding the wand elsewhere stays quiet. */
     static final double MISS_REACH = 6;
+    /** Skin lookups, Mojang names and MineSkin signings together, one player may start per {@link #LOOKUP_NANOS}. */
+    static final int LOOKUPS = 4;
+    static final long LOOKUP_NANOS = 60_000_000_000L;
     /** Ticks a wand click on air or a block waits for an NPC click from the same press, which some servers deliver later. */
     static final int WAND_WAIT = 2;
     static final String CLICK_SOUND = "minecraft:ui.button.click";
@@ -126,6 +130,8 @@ public final class Toolkit<P, S> implements AutoCloseable {
         volatile Boolean others;
         Miss miss;
         int waited;
+        /** When the player's recent skin lookups started, oldest first. */
+        final ArrayDeque<Long> lookups = new ArrayDeque<>();
     }
 
     @FunctionalInterface interface FileWork { String run(ToolkitFiles files) throws IOException; }
@@ -270,6 +276,19 @@ public final class Toolkit<P, S> implements AutoCloseable {
     void clicked(P player) { host().sound(player, CLICK_SOUND, "master", 0.3f, 1f); }
 
     private PlayerState state(UUID player) { return players.computeIfAbsent(player, (UUID ignored) -> new PlayerState()); }
+
+    /** Counts a skin lookup the player starts; false, and refused, past {@link #LOOKUPS} in a minute. On the player's owner. */
+    boolean lookup(P player) {
+        ArrayDeque<Long> started = state(host().id(player)).lookups;
+        long now = parts.clock().getAsLong();
+        while (!started.isEmpty() && now - started.peekFirst() >= LOOKUP_NANOS) started.removeFirst();
+        if (started.size() >= LOOKUPS) {
+            refuse(player, "Too many skin lookups; try again in a minute");
+            return false;
+        }
+        started.addLast(now);
+        return true;
+    }
 
     /** Players the platform ticks: those with a selection to outline, a route being made, a recording starting or a wand click waiting. */
     public Set<UUID> watching() {
