@@ -42,6 +42,7 @@ final class CommandCompletions {
             "minecraft:llama", "minecraft:armadillo", "minecraft:ender_dragon");
 
     private final AnimusCommandTree tree;
+    private final BriefCache listings = new BriefCache(System::nanoTime);
 
     CommandCompletions(AnimusCommandTree tree) { this.tree = tree; }
 
@@ -87,9 +88,9 @@ final class CommandCompletions {
             case GUI_ID -> namespaces(Stream.concat(services.guis().guiIds().stream(), services.guis().menuIds().stream()).toList());
             case ACTION -> capabilities(services.extensions() == null ? List.of() : services.extensions().capabilities(), Capabilities.Kind.ACTION);
             case CONDITION -> capabilities(services.extensions() == null ? List.of() : services.extensions().capabilities(), Capabilities.Kind.CONDITION);
-            case SHOP_SOURCE -> CompletionFiles.inboxFolders(data());
-            case GLOSS_SOURCE -> CompletionFiles.glossSources(data());
-            case IMPORT_FILE -> CompletionFiles.inboxFiles(data());
+            case SHOP_SOURCE -> listings.get(SHOP_SOURCE, () -> CompletionFiles.inboxFolders(data()));
+            case GLOSS_SOURCE -> listings.get(GLOSS_SOURCE, () -> CompletionFiles.glossSources(data()));
+            case IMPORT_FILE -> listings.get(IMPORT_FILE, () -> CompletionFiles.inboxFiles(data()));
             case PLAYER_UUID -> Stream.concat(actor.player().stream(), actor.nearbyPlayers().stream()).map(UUID::toString).distinct().toList();
             case CHOICE_TOKEN -> ChoiceCommands.tokens(actor, tree.questions());
             case CHOICE_OPTION -> ChoiceCommands.answers(actor, tree.questions(), given.getOrDefault("token", ""));
@@ -105,8 +106,8 @@ final class CommandCompletions {
             case "state" -> { BehaviorCommands current = services.behaviors().get(); yield current == null ? List.of() : current.stateBehaviors(); }
             case "execution" -> { BehaviorCommands current = services.behaviors().get(); yield current == null ? List.of() : current.executionIds(); }
             case "group" -> List.copyOf(tree.runtime().npcs().groups().groups().keySet());
-            case "folder", "folders" -> folders();
-            case "tag" -> tree.runtime().npcs().all().stream().flatMap((NpcDefinition definition) -> definition.tags().stream()).distinct().sorted().toList();
+            case "folder", "folders" -> listings.get("folder", this::folders);
+            case "tag" -> listings.get(parameter, () -> tree.runtime().npcs().all().stream().flatMap((NpcDefinition definition) -> definition.tags().stream()).distinct().sorted().toList());
             case "attribute" -> NpcCommands.ids();
             case "setting" -> HealthSetting.NAMES;
             case "part" -> ModelSetting.NAMES;
@@ -178,15 +179,15 @@ final class CommandCompletions {
             case "format" -> List.of("folder", "bundle");
             case "copy" -> List.of("copy");
             case "entity", "vehicle", "riders" -> services.proof().bodies(actor).stream().map(String::valueOf).toList();
-            case "file" -> CompletionFiles.skinImages(data());
+            case "file" -> listings.get(parameter, () -> CompletionFiles.skinImages(data()));
             case "follow", "from-name" -> List.of("true", "false");
-            case "source" -> CompletionFiles.inbox(data());
-            case "saves" -> CompletionFiles.inboxFiles(data()).stream().filter((String name) -> name.endsWith(".yml")).toList();
-            case "preview" -> CompletionFiles.previews(data());
-            case "application" -> CompletionFiles.applications(data());
-            case "transaction" -> CompletionFiles.transactions(data());
+            case "source" -> listings.get(parameter, () -> CompletionFiles.inbox(data()));
+            case "saves" -> listings.get(IMPORT_FILE, () -> CompletionFiles.inboxFiles(data())).stream().filter((String name) -> name.endsWith(".yml")).toList();
+            case "preview" -> listings.get(parameter, () -> CompletionFiles.previews(data()));
+            case "application" -> listings.get(parameter, () -> CompletionFiles.applications(data()));
+            case "transaction" -> listings.get(parameter, () -> CompletionFiles.transactions(data()));
             case "change" -> actor.player().map(tree.changes()::ids).orElse(List.of());
-            case "skin" -> CompletionFiles.skins(data());
+            case "skin" -> listings.get(parameter, () -> CompletionFiles.skins(data()));
             case "time" -> List.of("day", "noon", "night", "midnight", "1000", "13000");
             case "chance" -> List.of("100", "50", "25");
             case "stay" -> List.of("60", "60-120", "300");

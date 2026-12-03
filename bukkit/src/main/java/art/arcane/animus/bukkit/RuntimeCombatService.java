@@ -184,7 +184,7 @@ final class RuntimeCombatService implements Listener, AutoCloseable {
                 if (!(manual(mob) instanceof Mob controlled)) throw new IllegalArgumentException("Target control requires an existing supported mob");
                 BukkitCombatBridge.MobLease lease = registration(npc).combatant().control(controlled, MobProfile.DEFAULT);
                 leases.put(mob, lease);
-                return npc + " now leads that mob for " + MobProfile.DEFAULT.lifetimeTicks() / 20 + " seconds; /animus combat mob " + npc + " stop lets it go";
+                return CombatControl.leads(npc, MobProfile.DEFAULT.lifetimeTicks());
             }
             @Override public String releaseMobs(String npc) {
                 if (regions != null) return regionManual.releaseMobs(npc);

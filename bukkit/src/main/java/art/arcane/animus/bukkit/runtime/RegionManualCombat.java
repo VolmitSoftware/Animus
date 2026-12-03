@@ -1,6 +1,8 @@
 package art.arcane.animus.bukkit.runtime;
 
+import art.arcane.animus.core.AnimusLog;
 import art.arcane.animus.core.command.CombatControl;
+import art.arcane.animus.core.text.Palette;
 
 import art.arcane.animus.bukkit.combat.BukkitCombatWorld;
 import art.arcane.animus.bukkit.combat.MobAttackAnimation;
@@ -28,6 +30,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
@@ -65,6 +68,8 @@ public final class RegionManualCombat implements AutoCloseable {
     private final StrikeGate strikes = new StrikeGate(MAXIMUM_ATTACKERS);
     private final MobLeases leases = new MobLeases(MAXIMUM_MOBS);
     private final Map<MobLeases.Claim, Control> controls = new ConcurrentHashMap<>();
+    /** The command reply each NPC's hit in flight answers; one hit per NPC is in flight at a time. */
+    private final Map<UUID, Consumer<String>> replies = new ConcurrentHashMap<>();
     private final AtomicLong attacks = new AtomicLong(), applied = new AtomicLong(), refused = new AtomicLong(), mobHits = new AtomicLong();
     private volatile boolean closed;
 
@@ -88,12 +93,12 @@ public final class RegionManualCombat implements AutoCloseable {
                 + (mobUnavailable == null ? "" : " | " + mobUnavailable);
     }
 
-    /** One manual hit, from a command on any thread. The checks run where the NPC and the target live; the result goes to the log. */
+    /** One manual hit, from a command on any thread. The checks run where the NPC and the target live; the result answers {@link CombatControl#LATER}. */
     public String attack(String npc, UUID target, double damage) {
         RegionActor actor = actor(npc);
         return attack(npc, actor, living(target), new AttackProfile(damage, AttackProfile.DEFAULT.reach(), AttackProfile.DEFAULT.cooldownTicks()));
     }
-    /** Lends a mob to the NPC, from a command on any thread. The mob's own region takes it over; the result goes to the log. */
+    /** Lends a mob to the NPC, from a command on any thread. The mob's own region takes it over; the result answers {@link CombatControl#LATER}. */
     public String control(String npc, UUID mob) {
         RegionActor actor = actor(npc);
         if (!(living(mob) instanceof Mob controlled)) throw new IllegalArgumentException("Target control requires an existing supported mob");
@@ -127,7 +132,9 @@ public final class RegionManualCombat implements AutoCloseable {
         if (view == null || !view.live()) throw new IllegalStateException("NPC must have an active runtime before combat");
         return actor;
     }
-    private void log(String line) { host.plugin.getLogger().info(line); }
+    /** A line for debug mode, or the reply of a command that has none. */
+    private void log(String line) { if (AnimusLog.shared().debug()) host.plugin.getLogger().info(line); }
+    private static Consumer<String> later(Consumer<String> otherwise) { return CombatControl.LATER.isBound() ? CombatControl.LATER.get() : otherwise; }
 
     // ---- One hit: captured on the NPC's region, applied on the target's ----
 
@@ -136,12 +143,14 @@ public final class RegionManualCombat implements AutoCloseable {
         if (admission == StrikeGate.Admission.IN_FLIGHT || admission == StrikeGate.Admission.COOLDOWN) return id + " is still recovering from its last hit; try again in a moment";
         if (admission == StrikeGate.Admission.FULL) return "Too many hits are on their way; try again in a moment";
         attacks.incrementAndGet();
+        boolean waiting = CombatControl.LATER.isBound();
+        if (waiting) replies.put(actor.uuid, CombatControl.LATER.get());
         boolean queued = actor.owner.submit(new OwnerMailbox.Work() {
             @Override public void run() { strike(id, actor, target, attack); }
             @Override public void refuse(String reason) { finish(id, actor, "INACTIVE " + reason, false); }
         });
-        if (!queued) { strikes.release(actor.uuid); refused.incrementAndGet(); return id + " is not active, so it cannot hit; it becomes active when a player comes near"; }
-        return id + " swings; on Folia the result goes to the server log";
+        if (!queued) { replies.remove(actor.uuid); strikes.release(actor.uuid); refused.incrementAndGet(); return id + " is not active, so it cannot hit; it becomes active when a player comes near"; }
+        return waiting ? "" : id + " swings";
     }
     /** On the NPC's region: where the NPC stands now goes with the hit to the target's own scheduler. */
     private void strike(String id, RegionActor actor, LivingEntity target, AttackProfile attack) {
@@ -167,15 +176,18 @@ public final class RegionManualCombat implements AutoCloseable {
             DamageSource source = DamageSource.builder(DamageType.MOB_ATTACK).withDamageLocation(new Location(target.getWorld(), origin.x(), origin.y(), origin.z())).build();
             NpcKills.landing(actor.displayName(), false, () -> target.damage(event.getDamage(), source));
             double newHealth = target.getHealth(), done = Math.max(0, oldTotal - newHealth - target.getAbsorptionAmount());
-            finish(id, actor, CombatControl.attacked(id, done > 0 ? "APPLIED" : "NO_CHANGE", done, oldHealth, newHealth), done > 0);
+            settle(id, actor, CombatControl.attacked(id, done > 0 ? "APPLIED" : "NO_CHANGE", done, oldHealth, newHealth), done > 0);
         } catch (RuntimeException failure) {
             finish(id, actor, "FAILED " + PersistedNpcService.concise(failure), false);
         }
     }
-    private void finish(String id, RegionActor actor, String result, boolean struck) {
+    /** The hit did nothing, for the reason {@code code} gives. */
+    private void finish(String id, RegionActor actor, String code, boolean struck) { settle(id, actor, CombatControl.attacked(id, code, 0, null, null), struck); }
+    private void settle(String id, RegionActor actor, String line, boolean struck) {
+        Consumer<String> reply = replies.remove(actor.uuid);
         strikes.release(actor.uuid);
         if (struck) applied.incrementAndGet(); else refused.incrementAndGet();
-        log("Attack " + id + ": " + result);
+        if (reply != null) reply.accept(line); else log("Attack " + id + ": " + line);
     }
     /**
      * On the target's region: the target is alive in the NPC's world, the NPC is still active within a short step of
@@ -204,15 +216,17 @@ public final class RegionManualCombat implements AutoCloseable {
         if (mobs == null) throw new IllegalStateException(mobUnavailable);
         MobLeases.Claim claim = leases.claim(mob.getUniqueId(), actor.uuid);
         if (claim == null) throw new IllegalStateException("Mob already controlled or control limit reached");
-        boolean handed = host.regions.execute(mob, () -> begin(id, actor, mob, claim), () -> { leases.release(claim); log("Mob control " + id + ": INVALID_TARGET the mob is gone"); });
+        boolean waiting = CombatControl.LATER.isBound();
+        Consumer<String> reply = later(this::log);
+        boolean handed = host.regions.execute(mob, () -> begin(id, actor, mob, claim, reply), () -> { leases.release(claim); reply.accept(Palette.error("Combat: the mob is gone")); });
         if (!handed) { leases.release(claim); throw new IllegalStateException("The mob's region refused the control request"); }
-        return id + " takes the mob over; on Folia the result goes to the server log";
+        return waiting ? "" : id + " takes the mob over";
     }
-    /** On the mob's region. */
-    private void begin(String id, RegionActor actor, Mob mob, MobLeases.Claim claim) {
+    /** On the mob's region; {@code reply} gets the command's answer. */
+    private void begin(String id, RegionActor actor, Mob mob, MobLeases.Claim claim, Consumer<String> reply) {
         MobProfile profile = MobProfile.DEFAULT;
         try {
-            if (closed || !leases.current(claim)) { leases.release(claim); return; }
+            if (closed || !leases.current(claim)) { leases.release(claim); reply.accept(Palette.error("Combat: " + id + " let the mob go before taking it over")); return; }
             RegionActor.Publication view = actor.publication;
             if (view == null || !view.live() || !mob.isValid() || mob.isDead() || !mob.getWorld().getUID().toString().equals(view.snapshot().position().world())
                     || mob.getLocation().toVector().distance(vector(view.snapshot().position().point())) > profile.pursuitRange())
@@ -222,10 +236,11 @@ public final class RegionManualCombat implements AutoCloseable {
             Control control = new Control(id, actor, mob, claim, lease, profile);
             controls.put(claim, control);
             control.task = host.regions.repeat(mob, control::tick, control::retired, 1, 1);
+            reply.accept(CombatControl.leads(id, profile.lifetimeTicks()));
             log("Mob control started npc=" + id + " mob=" + mob.getUniqueId() + " lifetime-ticks=" + profile.lifetimeTicks());
         } catch (ReflectiveOperationException | RuntimeException failure) {
             leases.release(claim);
-            log("Mob control " + id + ": REFUSED " + (failure instanceof ReflectiveOperationException ? PersistedNpcService.concise(failure) : failure.getMessage()));
+            reply.accept(Palette.error("Combat: " + (failure instanceof ReflectiveOperationException ? PersistedNpcService.concise(failure) : failure.getMessage())));
         }
     }
     /** Ends this NPC's mob control; each mob is let go on its own region. */
@@ -391,6 +406,6 @@ public final class RegionManualCombat implements AutoCloseable {
         for (Control control : controls.values()) { control.cancel(); control.lease.forget(); control.ended = true; kept++; }
         controls.clear();
         strikes.clear();
-        if (kept > 0) log("Mob control stopped with " + kept + " mobs still held; they get their own goals back when their chunks load again");
+        if (kept > 0) host.plugin.getLogger().info("Mob control stopped with " + kept + " mobs still held; they get their own goals back when their chunks load again");
     }
 }

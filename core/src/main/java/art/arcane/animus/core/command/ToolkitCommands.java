@@ -27,8 +27,9 @@ import java.util.function.Supplier;
 final class ToolkitCommands extends CommandGroup {
     /**
      * {@code MENU} is the hidden command {@code /animus tools} alone runs, {@code HOME} the hidden one {@code /animus gui}
-     * alone runs, and {@code CAPTURE} the hidden one the chat chips of a route being made run. Help and completion never
-     * show them. {@code GUI} is the word that, alone, opens the menu; with more words it names the chest GUI commands.
+     * alone runs, and {@code CAPTURE} the hidden one the chat chips of a route being made run. Help and server completion
+     * never show them; a Paper client's command tree carries them so the chips parse. {@code GUI} is the word that, alone,
+     * opens the menu; with more words it names the chest GUI commands.
      */
     static final String GROUP = "tools", ALIAS = "tool", MENU = "menu", HOME = "home", CAPTURE = "capture", STEP = "route-step", NAME = "name", GUI = "gui";
     static final List<String> STEPS = List.of("add", "undo", "save", "cancel");

@@ -67,13 +67,15 @@ public final class NativePacketAdapter implements BodyTransport<Player, ItemStac
         private final UUID[] displayUuids;
         private final UUID seatUuid = UUID.randomUUID();
         private final Object[] nameTeam;
+        /** The name {@link #nameTeam} holds: a player body's profile name, any other body's UUID; null without a team. */
+        private final String teamMember;
         /** This body's traffic, bound on its first write so probe bodies never register. */
         private volatile Load traffic;
         private Body(NativePacketAdapter owner, int entityId, int baseIds, UUID uuid, String typeKey, double width, double height,
-                     SeatGeometry seat, Object nativeType, Object playerInfo, BodyLook look, Object[] nameTeam) {
+                     SeatGeometry seat, Object nativeType, Object playerInfo, BodyLook look, Object[] nameTeam, String teamMember) {
             this.owner = owner; this.entityId = entityId; this.reservedIds = baseIds + look.extraIds(); this.uuid = uuid;
             this.typeKey = typeKey; this.width = width; this.height = height; this.seat = seat; this.nativeType = nativeType; this.playerInfo = playerInfo;
-            this.look = look; this.nameTeam = nameTeam;
+            this.look = look; this.nameTeam = nameTeam; this.teamMember = teamMember;
             displayIds = new int[look.rows().size()];
             displayUuids = new UUID[displayIds.length];
             for (int row = 0; row < displayIds.length; row++) { displayIds[row] = entityId + baseIds + row; displayUuids[row] = UUID.randomUUID(); }
@@ -221,10 +223,20 @@ public final class NativePacketAdapter implements BodyTransport<Player, ItemStac
         int reserved = BodyRules.reservedIds(typeKey);
         Object playerInfo = typeKey.equals("minecraft:player") ? nativeApi.playerInfo(uuid, look.profileName(), skin, look.traits().listed(), look.traits().variant().choices().getOrDefault("gameMode", "survival")) : null;
         int entityId = shared.ids.reserve(reserved + look.extraIds());
-        Object[] team = look.team() && nativeApi.presentation != null
-                ? nativeApi.presentation.bodyTeam(entityId, typeKey.equals("minecraft:player") ? look.profileName() : uuid.toString(), look) : null;
+        String member = look.team() && nativeApi.presentation != null ? (typeKey.equals("minecraft:player") ? look.profileName() : uuid.toString()) : null;
+        Object[] team = member != null ? nativeApi.presentation.bodyTeam(entityId, member, look) : null;
         return new Body(this, entityId, reserved, uuid, typeKey, ((Number) nativeApi.typeWidth.invoke(type)).doubleValue(),
-                ((Number) nativeApi.typeHeight.invoke(type)).doubleValue(), nativeApi.seat(type), type, playerInfo, look, team);
+                ((Number) nativeApi.typeHeight.invoke(type)).doubleValue(), nativeApi.seat(type), type, playerInfo, look, team, member);
+    }
+
+    /**
+     * Whether the body's team goes to viewers: never when an online player has its name, as a client would put that
+     * player in the body's team and take it out with the body.
+     */
+    private boolean teamed(Body body) {
+        if (body.nameTeam == null) return false;
+        Player named = body.playerInfo == null ? null : plugin.getServer().getPlayerExact(body.teamMember);
+        return named == null || !named.getName().equals(body.teamMember);
     }
 
     /** Uses the scheduler given to {@link #bind(Plugin, String, Scheduler)}. */
@@ -264,10 +276,12 @@ public final class NativePacketAdapter implements BodyTransport<Player, ItemStac
                     || session.spawning.values().stream().anyMatch(value -> value.body.uuid.equals(body.uuid))) return failed("A body with this UUID is already presented to the viewer");
             if (session.visible.containsKey(body.entityId) || session.spawning.putIfAbsent(body.entityId, presentation) != null) return failed("Body is already visible or spawning");
         }
+        boolean teamed = teamed(body);
         CompletableFuture<Void> result = new CompletableFuture<>();
         submit(session, result, false, () -> {
             if (session.spawning.get(body.entityId) != presentation) throw new CancellationException("Body spawn was cancelled");
-            List<Object> packets = nativeApi.spawnPackets(body, pose);
+            List<Object> packets = nativeApi.spawnPackets(body, pose, teamed);
+            if (teamed) synchronized (session) { session.teams.joined(body.teamMember, body); }
             write(session, body, PacketKind.SPAWN, packets).whenComplete((nothing, failure) -> {
                 boolean published = false;
                 synchronized (session) {
@@ -743,7 +757,7 @@ public final class NativePacketAdapter implements BodyTransport<Player, ItemStac
         if (!present) return CompletableFuture.completedFuture(null);
         CompletableFuture<Void> result = new CompletableFuture<>();
         Bones removed = attached;
-        try { session.channel.eventLoop().execute(() -> removePackets(session, body, removed).whenComplete((nothing, failure) -> complete(result, failure))); }
+        try { session.channel.eventLoop().execute(() -> removePackets(session, body, removed, true).whenComplete((nothing, failure) -> complete(result, failure))); }
         catch (RejectedExecutionException e) { result.completeExceptionally(e); }
         return result;
     }
@@ -810,8 +824,9 @@ public final class NativePacketAdapter implements BodyTransport<Player, ItemStac
         } catch (RuntimeException e) { return CompletableFuture.failedFuture(e); }
         return CompletableFuture.allOf(results.toArray(CompletableFuture[]::new));
     }
-    private CompletionStage<Void> removePackets(Session session, Body body) { return removePackets(session, body, null); }
-    private CompletionStage<Void> removePackets(Session session, Body body, Bones bones) {
+    private CompletionStage<Void> removePackets(Session session, Body body) { return removePackets(session, body, null, true); }
+    /** {@code rejoin}: another body of the same name that stays takes the name back into its team, as it held it before. */
+    private CompletionStage<Void> removePackets(Session session, Body body, Bones bones, boolean rejoin) {
         try {
             List<Object> packets = new ArrayList<>();
             int[] ids = body.entityIds();
@@ -822,7 +837,16 @@ public final class NativePacketAdapter implements BodyTransport<Player, ItemStac
             }
             packets.add(shared.removeEntities.newInstance((Object) ids));
             if (body.playerInfo != null) packets.add(nativeApi.removePlayerInfo.newInstance(List.of(body.uuid)));
-            if (body.nameTeam != null) packets.add(body.nameTeam[1]);
+            if (body.nameTeam != null) {
+                boolean held;
+                Body stays;
+                synchronized (session) {
+                    held = session.teams.holds(body.teamMember, body);
+                    stays = session.teams.left(body.teamMember, body);
+                }
+                if (held) packets.add(body.nameTeam[1]);
+                if (rejoin && stays != null) { packets.add(stays.nameTeam[1]); packets.add(stays.nameTeam[0]); }
+            }
             return write(session, body, PacketKind.DESPAWN, packets);
         } catch (ReflectiveOperationException e) { return CompletableFuture.failedFuture(e); }
     }
@@ -854,7 +878,7 @@ public final class NativePacketAdapter implements BodyTransport<Player, ItemStac
             session.channel.eventLoop().execute(() -> {
                 for (Body body : bodies) {
                     Bones attached = retiredBones.get(body.entityId);
-                    removePackets(session, body, attached != null && attached.body == body ? attached : null);
+                    removePackets(session, body, attached != null && attached.body == body ? attached : null, false);
                 }
                 ViewerPipeline.detach(session.channel, (ViewerPipeline.Tap tap) -> tap instanceof InputHandler input && input.session == session);
             });
@@ -886,6 +910,9 @@ public final class NativePacketAdapter implements BodyTransport<Player, ItemStac
                     }
                 } else if (nativeApi.clientTickEndPacket.isInstance(message)) control.inbox.heartbeat(System.nanoTime());
             }
+            if (nativeApi.clientTickEndPacket.isInstance(message)) { session.echoes.tickEnded(); return false; }
+            boolean use = nativeApi.useItemInput.isInstance(message);
+            if (use || nativeApi.swingInput.isInstance(message)) return use ? echoedUse(message) : echoedSwing(message);
             boolean attack = shared.attackPacket.isInstance(message);
             if (!attack && !shared.interactPacket.isInstance(message)) return false;
             int entityId = ((Number) (attack ? shared.attackId : shared.interactId).invoke(message)).intValue();
@@ -894,6 +921,7 @@ public final class NativePacketAdapter implements BodyTransport<Player, ItemStac
             Body body = presentation.body;
             try {
                 long now = System.nanoTime();
+                session.echoes.clicked(now);
                 if (now - session.lastInputNanos < BodyRules.MIN_INPUT_INTERVAL_NANOS || !session.inputScheduled.compareAndSet(false, true)) { metrics.inbound(session.traffic, false); return true; }
                 session.lastInputNanos = now;
                 metrics.inbound(session.traffic, true);
@@ -910,6 +938,28 @@ public final class NativePacketAdapter implements BodyTransport<Player, ItemStac
                     if (!accepted) session.inputScheduled.set(false);
                 } catch (RuntimeException e) { session.inputScheduled.set(false); reportInputFailure(session, e); }
             } finally { ReferenceCountUtil.release(message); }
+            return true;
+        }
+        /**
+         * Drops the use of the held item that follows a click on an NPC in the same tick, which would throw the pearl or
+         * cast the rod the player clicked with. The client already counted the use, so the player's inventory goes again.
+         */
+        private boolean echoedUse(Object message) {
+            if (!session.echoes.echo(System.nanoTime()) || !current(session)) return false;
+            ReferenceCountUtil.release(message);
+            Player viewer = session.viewer;
+            try { session.scheduler.execute(viewer, viewer::updateInventory); }
+            catch (RuntimeException e) { reportInputFailure(session, e); }
+            return true;
+        }
+        /** Drops the arm swing that follows a click on an NPC, which the server would read as a click on air, and swings the arm for others instead. */
+        private boolean echoedSwing(Object message) throws ReflectiveOperationException {
+            if (!session.echoes.echo(System.nanoTime()) || !current(session)) return false;
+            boolean offHand = String.valueOf(nativeApi.swingInputHand.invoke(message)).equals("OFF_HAND");
+            ReferenceCountUtil.release(message);
+            Player viewer = session.viewer;
+            try { session.scheduler.execute(viewer, offHand ? viewer::swingOffHand : viewer::swingMainHand); }
+            catch (RuntimeException e) { reportInputFailure(session, e); }
             return true;
         }
         @Override public void closed() {
@@ -942,6 +992,9 @@ public final class NativePacketAdapter implements BodyTransport<Player, ItemStac
         /** Real server entities that carry bodies or players for this viewer, and the IDs added after their own passengers. */
         private final ConcurrentMap<Integer, int[]> carried = new ConcurrentHashMap<>();
         private final AtomicReference<ControlSubscription> control = new AtomicReference<>();
+        /** Bodies whose team went to this viewer, by the name each holds; under the session lock. */
+        private final TeamMembers<Body> teams = new TeamMembers<>();
+        private final ClickEchoes echoes = new ClickEchoes(); // Accessed exclusively by the channel event loop.
         private final Load traffic;
         private long lastInputNanos = Long.MIN_VALUE / 2; // Accessed exclusively by the channel event loop.
         private Session(Player viewer, Channel channel, Scheduler scheduler, Consumer<Interaction> interactions, Load traffic) {
@@ -1010,6 +1063,9 @@ public final class NativePacketAdapter implements BodyTransport<Player, ItemStac
         private final Class<? extends Enum> playerInfoAction;
         private final Method craftEntityHandle, entityDimensions, entityPose, entitySetPosition;
         private final Class<?> controlPacket, clientTickEndPacket;
+        /** What a client sends after its own click: the use of the held item, and the arm swing with the hand it names. */
+        private final Class<?> useItemInput, swingInput;
+        private final Method swingInputHand;
         private final Method controlValue;
         private final Method[] controlFlags;
         private final Method typeDimensions, dimensionAttachments, attachmentPoint, vectorX, vectorY, vectorZ;
@@ -1148,6 +1204,9 @@ public final class NativePacketAdapter implements BodyTransport<Player, ItemStac
             variants = boundVariants;
             controlPacket = type("net.minecraft.network.protocol.game.ServerboundPlayerInputPacket");
             clientTickEndPacket = type("net.minecraft.network.protocol.game.ServerboundClientTickEndPacket");
+            useItemInput = type("net.minecraft.network.protocol.game.ServerboundUseItemPacket");
+            swingInput = type("net.minecraft.network.protocol.game.ServerboundSwingPacket");
+            swingInputHand = swingInput.getMethod("getHand");
             controlValue = controlPacket.getMethod("input");
             Class<?> controlInput = type("net.minecraft.world.entity.player.Input");
             String[] flagNames = {"forward", "backward", "left", "right", "jump", "shift", "sprint"};
@@ -1222,11 +1281,11 @@ public final class NativePacketAdapter implements BodyTransport<Player, ItemStac
                     (double) BodyRules.wireYaw(body.typeKey, pose.headYaw()));
         }
         /** Every packet that presents a body, in the order the client must receive them. */
-        private List<Object> spawnPackets(Body body, BodyPose pose) throws ReflectiveOperationException {
+        private List<Object> spawnPackets(Body body, BodyPose pose, boolean teamed) throws ReflectiveOperationException {
             List<Object> packets = new ArrayList<>();
             BodyLook look = body.look;
             if (body.playerInfo != null) packets.add(body.playerInfo);
-            if (body.nameTeam != null) packets.add(body.nameTeam[0]);
+            if (teamed) packets.add(body.nameTeam[0]);
             float yaw = BodyRules.wireYaw(body.typeKey, pose.yaw());
             if (body.seatId >= 0) {
                 packets.add(shared.addEntity.newInstance(body.seatId, body.seatUuid, pose.x(), pose.y(), pose.z(), 0f, yaw, seatType, 0, shared.zeroVelocity, (double) yaw));

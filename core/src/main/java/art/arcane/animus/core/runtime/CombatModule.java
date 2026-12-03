@@ -158,7 +158,7 @@ public final class CombatModule implements AutoCloseable {
     }
 
     /** What an operation did, naming the NPC and the one it targets or guards; a refusal gives the engine's reason. */
-    static String sentence(String id, CombatControl.Operation operation, Optional<String> other, CombatOperations.Result result) {
+    public static String sentence(String id, CombatControl.Operation operation, Optional<String> other, CombatOperations.Result result) {
         if (result.status() != CombatOperations.Status.APPLIED) return id + ": " + result.detail();
         return switch (operation) {
             case STATUS -> id + " " + result.detail();

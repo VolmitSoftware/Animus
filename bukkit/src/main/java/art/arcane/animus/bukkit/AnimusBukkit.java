@@ -11,6 +11,7 @@ import art.arcane.animus.core.metrics.Subsystem;
 import art.arcane.animus.core.npc.NpcDefinition;
 import art.arcane.animus.core.text.RichText;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.server.PluginDisableEvent;
 import org.bukkit.event.server.PluginEnableEvent;
@@ -98,6 +99,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ForkJoinPool;
 import java.util.concurrent.RejectedExecutionException;
@@ -268,7 +270,7 @@ final class AnimusBukkit {
             ScheduleService schedules = new ScheduleService(() -> scheduled.npcs().snapshot(), new RuntimeScheduleWorld<>(living, new BukkitScheduleHost(host.getServer(), living)),
                     () -> scheduled.behaviorSettings().actions().commandNamespaces(), scheduled::ownerPermissions, RandomGenerator.getDefault(), message -> host.getLogger().info(message));
             scheduleTicks = ownerTicks.apply(measured.timed(Subsystem.BEHAVIORS, schedules::tick));
-            bossBars = new art.arcane.animus.bukkit.runtime.BukkitBossBars(runtime::npcs, living);
+            bossBars = new art.arcane.animus.bukkit.runtime.BukkitBossBars(runtime::npcs, living, regions != null);
             bossBarTicks = ownerTicks.apply(measured.timed(Subsystem.PRESENTATION, bossBars::tick));
             ShopService<Player, ItemStack> screenService = shops;
             HoloService<Player, ItemStack> holoService = guis;
@@ -281,9 +283,20 @@ final class AnimusBukkit {
                     hireDesk.interacted(player, npc, attack, sneaking) || questService.interacted(player, npc, attack, sneaking)
                     || screenService.interacted(player, npc, attack, sneaking) || holoService.interacted(player, npc, attack, sneaking));
             NpcRuntime<Player, ItemStack> owners = living;
+            boolean onRegions = regions != null;
+            long[] guiTicks = new long[1];
             screenTicks = ownerTicks.apply(measured.timed(Subsystem.GUI, () -> {
                 for (UUID viewer : screenService.screens().viewing()) owners.players().deliver(viewer, screenService.screens()::tick);
-                if (!holoService.idle()) for (Player online : host.getServer().getOnlinePlayers()) owners.players().deliver(online.getUniqueId(), holoService::tick);
+                if (holoService.idle()) return;
+                if (!onRegions) { for (Player online : host.getServer().getOnlinePlayers()) owners.players().deliver(online.getUniqueId(), holoService::tick); return; }
+                Set<UUID> busy = holoService.busy();
+                for (UUID viewer : busy) owners.players().deliver(viewer, holoService::tick);
+                if (holoService.catalog().holograms().isEmpty()) return;
+                long tick = guiTicks[0]++;
+                for (Player online : host.getServer().getOnlinePlayers()) {
+                    UUID id = online.getUniqueId();
+                    if (!busy.contains(id) && Math.floorMod(id.hashCode() + tick, HoloService.SCAN_TICKS) == 0) owners.players().deliver(id, holoService::scan);
+                }
             }));
             shops.reload(catalog -> {});
             guis.reload(catalog -> {});
@@ -439,6 +452,8 @@ final class AnimusBukkit {
         if (trace == null) host.getLogger().severe(line); else host.getLogger().log(Level.SEVERE, line, trace);
         splash(SplashScreen.Startup.FAILED);
         disable();
+        HandlerList.unregisterAll(host);
+        host.getServer().getServicesManager().unregisterAll(host);
     }
 
     /**

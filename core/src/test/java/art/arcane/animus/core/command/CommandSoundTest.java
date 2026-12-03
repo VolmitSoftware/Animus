@@ -100,11 +100,10 @@ class CommandSoundTest {
         assertEquals(List.of(CommandSound.SUCCESS), run("page=2"), "a page bar click");
     }
 
-    @Test void typingChimesOnEveryCompletionForPlayersOnly() {
+    @Test void typingChimesOnCompletionForPlayersOnly() {
         Listener player = new Listener(AnimusDirector.ADMIN);
         director.complete(player, new String[]{""});
-        director.complete(player, new String[]{"ta"});
-        assertEquals(List.of(CommandSound.TYPING, CommandSound.TYPING), player.heard);
+        assertEquals(List.of(CommandSound.TYPING), player.heard);
         List<CommandSound> console = new ArrayList<>();
         director.complete(new AnimusDirectorTest.Actor(false, AnimusDirector.ADMIN) {
             @Override public void play(CommandSound sound) { console.add(sound); }

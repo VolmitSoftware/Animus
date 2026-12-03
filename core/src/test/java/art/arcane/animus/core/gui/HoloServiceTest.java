@@ -78,6 +78,20 @@ class HoloServiceTest {
              "actions": [{"type": "navigate", "mode": "page", "target": "next"}], "viewDistance": 16}
             """;
 
+    @Test void aPlayerLeftOutOfTheTickFindsANearbyHologramOnItsNextScan() throws IOException {
+        write("gui/holograms", "town:sign", SIGN);
+        write("gui/text-animations", "town:blink", "{\"schemaVersion\": 1, \"revision\": 1, \"mode\": \"ascend\", \"frameIntervalMs\": 60000, \"frames\": [\"two\"]}");
+        reload();
+        move(0, 64, 500);
+        tick(3);
+        assertEquals(List.of(), displays.texts(alex));
+        assertEquals(Set.of(), holograms.busy(), "a player who sees no hologram needs no tick");
+        move(0, 64, 0);
+        holograms.scan(alex);
+        assertEquals(List.of("Page one for Alex"), displays.texts(alex));
+        assertEquals(Set.of(alex.id), holograms.busy());
+    }
+
     @Test void playersNeedNoHologramTickUntilAHologramExistsAndAgainOnceItIsCleared() throws IOException {
         reload();
         assertTrue(holograms.idle(), "an empty catalog needs no per-player tick");

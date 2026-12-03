@@ -39,6 +39,7 @@ class BodyLookTest {
         BodyLook colored = BodyLook.of(ID, "minecraft:player", "&6Guard", NpcAppearance.PLAIN);
         assertEquals(Optional.of("§6Guard"), colored.text());
         assertTrue(colored.hideProfileName());
+        assertEquals("0a1b2c3d00004000", colored.profileName(), "a hidden profile name is the NPC's own");
         assertEquals("Tom & Jerry", BodyLook.of(ID, "minecraft:player", "Tom & Jerry", NpcAppearance.PLAIN).profileName());
     }
 
@@ -81,6 +82,7 @@ class BodyLookTest {
     @Test void hiddenNameplatesShowOnlyHologramLines() {
         BodyLook player = BodyLook.of(ID, "minecraft:player", "Guard", appearance(List.of(), false, NpcPose.STANDING));
         assertTrue(player.hideProfileName());
+        assertEquals("0a1b2c3d00004000", player.profileName(), "another Guard or a player named Guard shares no team entry with it");
         assertEquals(Optional.empty(), player.text());
         assertEquals(0, player.extraIds());
         BodyLook horse = BodyLook.of(ID, "minecraft:horse", "Old Bess", appearance(List.of("Sale"), false, NpcPose.STANDING));

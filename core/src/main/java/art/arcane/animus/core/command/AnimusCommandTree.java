@@ -81,6 +81,7 @@ public final class AnimusCommandTree extends CommandGroup {
     SetupCommands setup;
     /** Each player's changes for {@code /animus undo} where the Animus menu does not run; see {@link #changes()}. */
     private final RecentChanges own = new RecentChanges();
+    private final CommandCompletions completions = new CommandCompletions(this);
 
     public AnimusCommandTree(CommandServices services) {
         super(services);
@@ -161,7 +162,7 @@ public final class AnimusCommandTree extends CommandGroup {
 
     /** Completion values for a parameter of a command, such as {@code gui create}; {@code given} holds the values already typed. */
     Collection<String> values(String command, String parameter, CommandActor actor, Map<String, String> given) {
-        return new CommandCompletions(this).values(command, parameter, actor, given);
+        return completions.values(command, parameter, actor, given);
     }
 
     private Administration administration() { return new Administration(runtime()); }

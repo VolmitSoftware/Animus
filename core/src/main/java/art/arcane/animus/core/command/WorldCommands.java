@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
@@ -25,9 +26,10 @@ final class WorldCommands {
 
     private WorldCommands() {}
 
-    /** A combat answer, or its refusal in red. */
+    /** A combat answer, or its refusal in red; one settled on another thread comes through {@link CombatControl#LATER}. */
     static void combat(CommandActor actor, Supplier<String> work) {
-        try { actor.tell(work.get()); }
+        Consumer<String> later = (String line) -> actor.reply(() -> actor.tell(line));
+        try { String answer = ScopedValue.where(CombatControl.LATER, later).call(work::get); if (!answer.isEmpty()) actor.tell(answer); }
         catch (RuntimeException refused) { actor.tell(Palette.error("Combat: " + CommandGroup.reason(refused))); }
     }
 

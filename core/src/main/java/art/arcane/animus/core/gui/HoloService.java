@@ -85,6 +85,23 @@ public final class HoloService<P, S> implements AutoCloseable {
         return true;
     }
 
+    /** The players {@link #tick} has work for each tick: a menu open, a delayed action, a hologram drawn or a cooldown running. Any thread. */
+    public Set<UUID> busy() {
+        Set<UUID> busy = new HashSet<>();
+        for (Viewer viewer : viewers.values()) if (viewer.busy()) busy.add(viewer.id);
+        return busy;
+    }
+
+    /**
+     * For a player outside {@link #busy}, ticked only every {@link #SCAN_TICKS} ticks: one tick that looks for the
+     * holograms around the player. A busy player gets a plain {@link #tick}. On the player's owner.
+     */
+    public void scan(P player) {
+        Viewer viewer = viewers.get(host.id(player));
+        if (viewer != null && !viewer.busy()) viewer.tick = Math.max(viewer.tick, (viewer.tick / SCAN_TICKS + 1) * SCAN_TICKS - 1);
+        tick(player);
+    }
+
     public String status() {
         HoloCatalog current = catalog;
         int menus = 0;

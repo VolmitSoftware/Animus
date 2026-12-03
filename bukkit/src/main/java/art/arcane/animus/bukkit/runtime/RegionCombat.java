@@ -1,6 +1,9 @@
 package art.arcane.animus.bukkit.runtime;
 
 import art.arcane.animus.core.command.CombatControl;
+import art.arcane.animus.core.runtime.CombatModule;
+import art.arcane.animus.core.text.ChatLine;
+import art.arcane.animus.core.text.Palette;
 import art.arcane.animus.api.Outcome;
 import art.arcane.animus.bukkit.combat.CombatHits;
 import art.arcane.animus.bukkit.combat.BukkitCombatWorld;
@@ -357,7 +360,10 @@ public final class RegionCombat implements Listener, AutoCloseable {
 
     // ---- Commands and behaviors ----
 
-    /** {@code combat <operation> <npc>}. Status reads the NPC's publication; every change runs on the NPC's owner and is logged. */
+    /**
+     * {@code combat <operation> <npc>}. Status reads the NPC's publication; every change runs on the NPC's owner, which
+     * answers the command's {@link CombatControl#LATER} reply, or the server log when no command waits.
+     */
     String command(String id, CombatControl.Operation operation, Optional<UUID> targetId) {
         if (!enabled()) throw new IllegalStateException("Combat module disabled in config.toml");
         RegionActor actor = host.actors.get(id);
@@ -369,15 +375,21 @@ public final class RegionCombat implements Listener, AutoCloseable {
         if (operation == CombatControl.Operation.TARGET && targetId.isEmpty()) throw new IllegalArgumentException("Name a target UUID");
         Optional<TargetRef> target = targetId.map(this::participant);
         String word = operation.name().toLowerCase(java.util.Locale.ROOT);
+        boolean waiting = CombatControl.LATER.isBound();
+        Consumer<String> reply = waiting ? CombatControl.LATER.get() : (String line) -> host.plugin.getLogger().info("Combat " + id + ": " + line);
+        Optional<String> other = targetId.map(this::who);
         boolean queued = host.onOwner(id, () -> {
             ActorCombat combat = actor.combat();
-            String result = combat == null ? "NOT_COMBATANT not a combat NPC" : describe(combat.operate(word, target));
-            host.plugin.getLogger().info("Combat " + id + ": " + result);
-        }, (String reason) -> host.plugin.getLogger().info("Combat " + id + ": UNAVAILABLE " + reason));
-        if (!queued) return "Combat " + id + ": UNAVAILABLE the NPC is not active on a region";
-        return "Combat " + id + ": QUEUED on its region; the result goes to the server log";
+            reply.accept(combat == null ? id + " is not a combat NPC" : CombatModule.sentence(id, operation, other, combat.operate(word, target)));
+        }, (String reason) -> reply.accept(Palette.error("Combat: " + id + " is not active on a region: " + reason)));
+        if (!queued) throw new IllegalStateException(id + " is not active on a region");
+        return waiting ? "" : "Combat " + id + ": QUEUED on its region; the result goes to the server log";
     }
-    private static String describe(CombatOperations.Result result) { return result.status() + " " + result.detail(); }
+    /** An NPC by its id, anything else by the first characters of its UUID. */
+    private String who(UUID participant) {
+        RegionActor npc = actor(participant);
+        return npc != null ? npc.id : ChatLine.shortId(participant.toString());
+    }
     /** A combat NPC, an online player or a loaded mob. */
     TargetRef participant(UUID id) {
         RegionActor npc = actor(id);

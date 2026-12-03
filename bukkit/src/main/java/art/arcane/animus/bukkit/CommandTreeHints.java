@@ -37,10 +37,12 @@ import org.bukkit.plugin.java.JavaPlugin;
  * On Paper, the command tree each client receives spells out the {@code /animus} groups and commands the player may run,
  * each under its first name, so the chat box marks an unknown subcommand red while it is typed and completion offers each
  * command once. Only the client's copy changes: the server still hands every word to {@link AnimusDirector}, which
- * refuses unknown words itself and takes the other names too, and suggestions still come from the server. The hidden
- * commands chat buttons run reach a player's tree only while a button waits for them, so a click runs a command the client
- * knows and completion never offers it otherwise; {@link #refresh} sends the tree again when that changes, and
- * {@link #sweep} once a question expires unanswered. Spigot has no such event and keeps its single free-text argument.
+ * refuses unknown words itself and takes the other names too, and suggestions still come from the server. Hidden
+ * commands that answer a dialogue choice or quest offer reach a player's tree only while a button waits for them, so a
+ * click runs a command the client knows and completion never offers it otherwise; {@link #refresh} sends the tree again
+ * when that changes, and {@link #sweep} once a question expires unanswered. The other hidden commands, which chat chips
+ * such as [Edit] and route capture run, are in the tree of every player who may run them. Spigot has no such event and
+ * keeps its single free-text argument.
  */
 final class CommandTreeHints {
     private static final String EVENT = "com.destroystokyo.paper.event.brigadier.AsyncPlayerSendCommandsEvent";
@@ -131,12 +133,12 @@ final class CommandTreeHints {
         return literal.build();
     }
 
-    /** Listed, or hidden while a button waits, what the actor may run with the plugins running. */
+    /** Listed, hidden and run by a chip, or answering a question while a button waits: what the actor may run with the plugins running. */
     private static boolean runnable(AnimusDirector director, CommandActor actor, DirectorRuntimeNode node, boolean buttons) {
         if (director.visible(actor, node)) return true;
-        if (!buttons || !AnimusDirector.allowed(actor, node) || director.needs(node).isPresent()) return false;
-        if (node.getDescriptor().isHidden()) return true;
-        return !node.isInvocable() && node.getChildren().stream().anyMatch((DirectorRuntimeNode child) -> runnable(director, actor, child, true));
+        if (!AnimusDirector.allowed(actor, node) || director.needs(node).isPresent()) return false;
+        if (node.getDescriptor().isHidden()) return buttons || !AnimusDirector.answers(node);
+        return buttons && !node.isInvocable() && node.getChildren().stream().anyMatch((DirectorRuntimeNode child) -> runnable(director, actor, child, true));
     }
 
     /** Which players' trees carry the hidden button commands; a tree carries them while a button waits for its player. */

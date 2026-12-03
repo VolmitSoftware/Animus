@@ -104,6 +104,7 @@ public final class AnimusDirector {
     private final Supplier<RecentChanges> changes;
     private final Predicate<UUID> shopOwner;
     private final BiPredicate<Answers.Question, UUID> waiting;
+    private final TypingChime chime = new TypingChime();
 
     /**
      * Completion values for a parameter of a command, such as NPC ids for {@code npc}. {@code command} is the command's words
@@ -631,10 +632,10 @@ public final class AnimusDirector {
      * Suggestions for the word being typed, the last of {@code arguments}. Group and command names come first; inside a
      * command, bare values only for the next required parameter, then vanilla-style coordinates where it takes them, and
      * {@code key=} for the optional ones. After {@code help}, names only, and {@code all}. A player hears the typing chime
-     * on every request, as in every Volmit plugin.
+     * as in every Volmit plugin, at most once per {@link TypingChime#GAP_NANOS}.
      */
     public List<String> complete(CommandActor actor, String[] arguments) {
-        if (actor.player().isPresent()) actor.play(CommandSound.TYPING);
+        if (actor.player().filter((UUID player) -> chime.ring(player, System.nanoTime())).isPresent()) actor.play(CommandSound.TYPING);
         List<String> words = new ArrayList<>(List.of(arguments));
         String current = words.isEmpty() ? "" : words.removeLast();
         words.removeIf(String::isEmpty);
@@ -800,6 +801,9 @@ public final class AnimusDirector {
         for (DirectorRuntimeNode child : node.getChildren()) if (visible(actor, child)) return true;
         return false;
     }
+
+    /** Whether the node's command answers a question, a dialogue choice or quest offer, and so runs only while one waits. */
+    public static boolean answers(DirectorRuntimeNode node) { return question(node).isPresent(); }
 
     /** The question the node's command answers, for a command marked {@link Answers}. */
     private static Optional<Answers.Question> question(DirectorRuntimeNode node) {

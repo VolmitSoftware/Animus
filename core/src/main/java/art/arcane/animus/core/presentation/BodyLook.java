@@ -142,7 +142,8 @@ public record BodyLook(String profileName, List<TextRow> rows, TextStyle style, 
                 rows.set(0, new TextRow(said + "\n" + (said.indexOf(RichText.SECTION) >= 0 ? "§r" : "") + top.text(), top.offset()));
             }
         }
-        String profile = player && fitsProfile(name) ? name : uuid.toString().replace("-", "").substring(0, 16);
+        // A name the profile does not show is the NPC's own, so no player or other NPC shares its team entry.
+        String profile = nativeName ? name : uuid.toString().replace("-", "").substring(0, 16);
         return new BodyLook(profile, rows, TextStyle.of(hologram), player && !nativeName, nativeName && !rows.isEmpty(), appearance.pose(),
                 appearance.armorStand(), appearance.traits(), 0);
     }

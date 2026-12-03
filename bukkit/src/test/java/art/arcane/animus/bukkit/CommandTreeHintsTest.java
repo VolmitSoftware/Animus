@@ -76,6 +76,17 @@ class CommandTreeHintsTest {
         assertTrue(parses(prompted, "animus quest choice sometoken accept"));
     }
 
+    @Test void theHiddenCommandsChatChipsRunParseWithNoQuestionWaiting() throws ReflectiveOperationException {
+        Actor builder = new Actor(Set.of("animus.status", art.arcane.animus.core.command.PermissionNodes.TOOLS));
+        CommandDispatcher<Object> idle = client(builder);
+        assertTrue(parses(idle, "animus tools menu guard"), "the [Edit] chip");
+        assertTrue(parses(idle, "animus tools capture add"), "a route capture chip");
+        assertTrue(parses(idle, "animus tools home"));
+        assertNull(idle.getRoot().getChild("animus").getChild("choice"), "a dialogue answer still waits for its button");
+        CommandDispatcher<Object> visitor = client(new Actor(Set.of("animus.status")));
+        assertNull(visitor.getRoot().getChild("animus").getChild("tools"), "only for a player who may run them");
+    }
+
     @Test void eachGroupReachesTheClientUnderItsFirstNameOnly() throws ReflectiveOperationException {
         CommandDispatcher<Object> admin = client(new Actor(Set.of(AnimusDirector.ADMIN)));
         for (String plural : List.of("shops", "builds", "quests", "guis", "records", "imports", "rig", "module", "group", "behavior"))
