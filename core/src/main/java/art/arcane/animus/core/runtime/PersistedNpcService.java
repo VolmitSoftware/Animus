@@ -498,6 +498,12 @@ public final class PersistedNpcService<P, I> implements NpcRuntime<P, I>, BuildN
      * cursor, a declared recording or reusable route is read again, and inline waypoints start from their first point.
      */
     @Override public boolean resumePatrol(String id) { return routes.resume(navigable(id)); }
+    /** A patrol a push cut short goes on from where the NPC stands; false when no push stopped one or another route runs. */
+    public boolean resumeDisplaced(String id) {
+        if (!available()) return false;
+        owner(); Value value = value(id);
+        return value != null && routes.settle(value);
+    }
     /** Replaces the current route with a recording read from {@code recordings/<id>.json}; the read and any failure show in navigation status. */
     @Override public void playRecording(String id, String recording, Optional<Playback> playback) { recordings.play(navigable(id), recording, playback); }
     /** The NPC is following a route now. */
@@ -793,7 +799,11 @@ public final class PersistedNpcService<P, I> implements NpcRuntime<P, I>, BuildN
             value.attacker = null;
             if (triggers != null) triggers.changed(before, snapshot, attacker);
             if (died) host.npcDied(snapshot.npcId(), id, snapshot.position(), attacker);
-            if (!snapshot.active() || moved) routes.stopRoute(value, "cancelled by combat lifecycle/position change");
+            if (!snapshot.active() || moved) {
+                RouteNavigator<P, I>.Route patrol = snapshot.active() ? routes.patrol(value) : null;
+                routes.stopRoute(value, "cancelled by combat lifecycle/position change");
+                value.displaced = patrol;
+            }
             if (moved) value.poseRevision++;
             if (died) value.dyingUntil = tickNumber + DYING_TICKS;
             for (ViewerPresenter<P, I>.Viewer viewer : views.showing.of(snapshot.npcId())) {
@@ -1160,6 +1170,8 @@ public final class PersistedNpcService<P, I> implements NpcRuntime<P, I>, BuildN
         /** One-off gestures so far, the last one's animate action (or the hurt flash) and its tick; each viewer sends the latest. */
         long gestures, gesturedAt; int gesture;
         RouteNavigator<P, I>.Route route; WaypointProgress waypoints; String navigationStatus = "idle", routeError;
+        /** The patrol route a push cut short, which goes on once the push settles; any other route change forgets it. */
+        RouteNavigator<P, I>.Route displaced;
         /** The log already said terrain blocks one of this NPC's legs. */
         boolean blockedWarned;
         final String routeSource;

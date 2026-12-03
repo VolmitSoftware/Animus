@@ -33,6 +33,13 @@ public final class RouteRules {
     public static int motionCells(double hullWidth, double hullHeight, double distance) {
         return Math.max(MOTION_CELLS, MotionValidator.cellBudget(hullWidth, hullHeight, distance));
     }
+    /**
+     * One step's length when the route's last turn was {@code elapsed} ticks ago, because more routes were awake than a
+     * tick serves: it covers the ticks it missed, up to one block, so a crowd of routes walks at its own speed.
+     */
+    public static double stepDistance(double perTick, long elapsed) {
+        return elapsed <= 1 ? perTick : Math.max(perTick, Math.min(1, perTick * elapsed));
+    }
     /** A chase walk whose goal moved less than this keeps its plan. */
     public static final double CHASE_KEEP = 1;
     /** What a combat chase does when it is asked for a goal again. */

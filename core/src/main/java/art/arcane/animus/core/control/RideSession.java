@@ -1,6 +1,7 @@
 package art.arcane.animus.core.control;
 
 import art.arcane.animus.core.virtual.Vec3;
+import art.arcane.animus.core.virtual.WorldPosition;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -33,6 +34,8 @@ public final class RideSession {
         started = now;
     }
     public UUID generation() { return generation; }
+    /** Where a ride's leash holds: the NPC's declared place, or where it stands when that place is in another world. */
+    public static Vec3 anchor(WorldPosition home, WorldPosition at) { return home.world().equals(at.world()) ? home.point() : at.point(); }
 
     /** One rider for {@code /animus ride status}: {@code Alex on horse: riding, 12 steps, at 1.5 64 2; ride 7ac92395}. */
     public String line(String player, String npc, Vec3 at) {

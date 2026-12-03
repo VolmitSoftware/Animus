@@ -67,6 +67,16 @@ class CombatEngineTest {
         assertEquals(CombatState.ATTACKING, status(npc).state());
         assertEquals(4, world.realDamage.get(zombie));
     }
+    @Test void aBrainWhoseTurnFailsTriesAgainLaterWithoutStoppingTheTick() {
+        UUID npc = combatant(0, 0, HUNT_MONSTERS);
+        world.monster("minecraft:zombie", 10, 0);
+        world.scansFail = true;
+        run(5);
+        assertEquals(CombatState.IDLE, status(npc).state());
+        world.scansFail = false;
+        run(40);
+        assertEquals(CombatState.PURSUING, status(npc).state(), "the failed brain was scheduled again");
+    }
     @Test void reachIsMeasuredToTheTargetsBoundsAndNotItsFeet() {
         UUID npc = combatant(0, 0, "{\"targets\":{\"categories\":[\"monsters\"]},\"targeting\":{\"scanIntervalTicks\":1},\"melee\":{\"damage\":1,\"reach\":1.5,\"cooldownTicks\":1}}");
         UUID zombie = world.monster("minecraft:zombie", 1.7, 0);

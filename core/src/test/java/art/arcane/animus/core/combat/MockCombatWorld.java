@@ -107,7 +107,10 @@ class MockCombatWorld implements CombatWorld {
         return state == null ? Optional.empty() : Optional.of(state.snapshot());
     }
     @Override public Optional<CombatTarget> real(TargetRef ref) { return Optional.ofNullable(real.get(ref.id())); }
+    /** Scans throw while set, as a platform fault would. */
+    boolean scansFail;
     @Override public List<CombatTarget> nearbyReal(WorldPosition center, double radius, int limit) {
+        if (scansFail) throw new IllegalStateException("scan failed");
         realScans++;
         List<CombatTarget> found = new ArrayList<>();
         for (CombatTarget target : real.values()) {

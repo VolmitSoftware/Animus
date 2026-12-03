@@ -31,6 +31,15 @@ class RideSteeringTest {
         void row(int z, int y, Cell cell) { for (int x = -6; x <= 6; x++) cells.put(List.of(x, y, z), cell); }
         RideSteering.Probe probe(MovementProfile body) { return RideSteering.probe(body, 1024, this::cell); }
     }
+    @Test void aDismountSpotBehindAThinPaneIsNotReachable() {
+        World world = new World();
+        Cell pane = Cell.of(List.of(new Cell.Box(0.4375, 0, 0, 0.5625, 1, 1)), Cell.Fluid.NONE, false);
+        Vec3 feet = new Vec3(0.5, 64, 0.5), beyond = new Vec3(1.5, 64, 0.5);
+        assertTrue(RideSteering.reachable(feet, beyond, 0.6, 1.8, 256, world::cell));
+        world.cells.put(List.of(1, 64, 0), pane);
+        world.cells.put(List.of(1, 65, 0), pane);
+        assertFalse(RideSteering.reachable(feet, new Vec3(2.5, 64, 0.5), 0.6, 1.8, 256, world::cell), "a pane between the NPC and the spot");
+    }
     private static World dropAhead(int floor) {
         return new World() { @Override int floorAt(int x, int z) { return z >= 2 ? floor : 64; } };
     }

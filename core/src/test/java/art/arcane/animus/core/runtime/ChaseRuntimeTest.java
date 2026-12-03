@@ -6,6 +6,7 @@ import art.arcane.animus.core.RuntimeEnvironment;
 import art.arcane.animus.core.navigation.VoxelSnapshot.Cell;
 import art.arcane.animus.core.navigation.VoxelSnapshot.Cell.Box;
 import art.arcane.animus.core.navigation.MotionValidator;
+import art.arcane.animus.core.navigation.NavigationPlan;
 import art.arcane.animus.core.virtual.Vec3;
 import art.arcane.animus.core.virtual.WorldPosition;
 import java.io.IOException;
@@ -81,6 +82,19 @@ class ChaseRuntimeTest {
         ViewerWatchRaceTest.Harness harness = harness((int x, int y, int z) -> y < 64 ? Cell.SOLID : Cell.AIR);
         harness.service.chase(NPC, goal(62.5, 64, 2.5), 6);
         until(harness, 1200, (ViewerWatchRaceTest.Harness h) -> at(h).x() > 40, "the guard walks past the old thirty block limit");
+    }
+
+    @Test void aGoalThatMovesWhileItsPlanIsMadeKeepsThatPlanAndChasesTheNewestGoalNext() throws IOException {
+        ViewerWatchRaceTest.Harness harness = harness((int x, int y, int z) -> y < 64 ? Cell.SOLID : Cell.AIR);
+        UUID first = harness.service.chase(NPC, goal(20.5, 64, 2.5), 4);
+        harness.tick(1);
+        PersistedNpcService<ViewerWatchRaceTest.Player, Object>.Value value = harness.service.entries.get(NPC).value;
+        NavigationPlan planning = value.route.plan;
+        assertNotNull(planning, harness.service.navigationStatus(NPC));
+        assertEquals(first, harness.service.chase(NPC, goal(2.5, 64, 14.5), 4), "the chase keeps its route while the plan is made");
+        assertEquals(first, harness.service.chase(NPC, goal(2.5, 64, 24.5), 4));
+        assertSame(planning, value.route.plan, "the capture and plan in flight are kept");
+        until(harness, 600, (ViewerWatchRaceTest.Harness h) -> at(h).z() > 20, "the guard chases the newest goal once that plan is done");
     }
 
     @Test void aMovingGoalIsPlannedAgainWhileTheGuardKeepsWalking() throws IOException {

@@ -6,6 +6,8 @@ import art.arcane.animus.core.control.ControlInbox;
 import art.arcane.animus.core.control.RideEntry;
 import art.arcane.animus.core.control.RideLedger;
 import art.arcane.animus.core.control.RideSession;
+import art.arcane.animus.core.control.SeatRules;
+import art.arcane.animus.core.navigation.MotionValidator;
 import art.arcane.animus.core.control.RideSettings;
 import art.arcane.animus.core.control.RideSteering;
 import art.arcane.animus.core.navigation.BodyMobility;
@@ -42,6 +44,8 @@ final class RiderService<P, I> implements AutoCloseable {
         double hullHeight();
         /** What the body can do when a player steers it, sized to {@link #hullWidth()} and {@link #hullHeight()}. */
         MovementProfile body();
+        /** The definition's own position; the ride's leash holds to it. */
+        WorldPosition home();
         /** Takes the body from any route or conflicting movement owner. */
         void claim();
         /** Publishes one accepted step before any packet is sent. */
@@ -126,7 +130,7 @@ final class RiderService<P, I> implements AutoCloseable {
         if (!world.equals(vehicle.snapshot().position().world())) return "this NPC is in another world";
         RideSteering.Result ground = probe(world, vehicle).check(feet, feet);
         if (ground.outcome() != RideSteering.Outcome.MOVED) return "no room to mount here (" + ground.detail() + ")";
-        RideLedger.Admission admission = ledger.admit(host.id(player), vehicle.uuid(), feet, settings,
+        RideLedger.Admission admission = ledger.admit(host.id(player), vehicle.uuid(), RideSession.anchor(vehicle.home(), vehicle.snapshot().position()), settings,
                 vehicle.body().supports(MovementProfile.Mode.FLY), System.nanoTime());
         if (admission.rejection() != null) return switch (admission.rejection()) {
             case ALREADY_RIDING -> "you are already riding";
@@ -254,14 +258,15 @@ final class RiderService<P, I> implements AutoCloseable {
         VirtualNpcState.Snapshot npc = ride.vehicle.snapshot();
         Vec3 feet = npc.position().point();
         if (!from.world().equals(npc.position().world())) return from;
-        WorldPosition fallback = new WorldPosition(from.world(), feet);
-        RideSteering.Probe stand = RideSteering.probe(BodyMobility.forBody("minecraft:player", PLAYER_WIDTH, PLAYER_HEIGHT), STAND_CELLS,
-                host.collision(from.world()));
+        MotionValidator.Sampler terrain = host.collision(from.world());
+        RideSteering.Probe stand = RideSteering.probe(BodyMobility.forBody("minecraft:player", PLAYER_WIDTH, PLAYER_HEIGHT), STAND_CELLS, terrain);
         for (Vec3 candidate : RideSteering.dismountCandidates(feet, ride.vehicle.yaw(), ride.vehicle.hullWidth() / 2)) {
             RideSteering.Result placed = stand.check(candidate, candidate);
-            if (placed.outcome() == RideSteering.Outcome.MOVED && placed.grounded()) return new WorldPosition(from.world(), placed.position());
+            if (placed.outcome() == RideSteering.Outcome.MOVED && placed.grounded()
+                    && RideSteering.reachable(feet, placed.position(), PLAYER_WIDTH, PLAYER_HEIGHT, STAND_CELLS, terrain))
+                return new WorldPosition(from.world(), placed.position());
         }
-        return fallback;
+        return SeatRules.ground(new WorldPosition(from.world(), feet), terrain);
     }
 
     @Override public void close() {

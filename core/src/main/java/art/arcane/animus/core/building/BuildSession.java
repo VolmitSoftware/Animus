@@ -95,7 +95,7 @@ public final class BuildSession {
     private int cursor, totalSteps;
     private State state;
     private String reason = "";
-    private long placed, skipped, denied, unobtainable, refused, reverted, undoSkipped;
+    private long placed, skipped, denied, unobtainable, refused, guarded, reverted, undoSkipped;
     private int undoRemaining = -1;
     private long tick, retryAt, runTicks, processed;
     private int focusTurn;
@@ -137,6 +137,7 @@ public final class BuildSession {
     public long skipped() { return skipped; }
     public long denied() { return denied; }
     public long unobtainable() { return unobtainable; }
+    public long guarded() { return guarded; }
     public long reverted() { return reverted; }
     public long undoSkipped() { return undoSkipped; }
     public MaterialLedger ledger() { return ledger; }
@@ -455,7 +456,9 @@ public final class BuildSession {
         List<UndoJournal.Change> changes = changes(claim.step, context.world());
         int written = 0;
         for (UndoJournal.Change change : changes) {
-            if (!context.world().place(world, change.at(), change.after())) break;
+            boolean wrote = startedBy.isPresent() ? context.world().placeAs(startedBy.get(), world, change.at(), change.after())
+                    : context.world().place(world, change.at(), change.after());
+            if (!wrote) break;
             written++;
         }
         if (written < changes.size()) {
@@ -549,6 +552,9 @@ public final class BuildSession {
         } else if (unit.isEmpty() && current.get().equals(plan.target(step).toString())) { skipped++; complete(step); return Check.DONE; }
         List<UndoJournal.Change> changes = changes(step, context.world());
         if (changes.isEmpty()) { skipped++; complete(step); return Check.DONE; }
+        for (UndoJournal.Change change : changes)
+            if (!air(change.before()) && context.world().guarded(world, change.at())) { guarded++; complete(step); return Check.DONE; }
+        if (startedBy.isPresent() && !context.world().online(startedBy.get())) { reason = "the player who started it is offline"; return Check.WAIT; }
         for (UndoJournal.Change change : changes) {
             BuildProtection.Action action = air(change.after()) ? BuildProtection.Action.BREAK : BuildProtection.Action.PLACE;
             if (!context.protection().allows(new BuildProtection.Request(npc, startedBy, world, change.at(), action))) { denied++; complete(step); return Check.DONE; }
@@ -591,7 +597,8 @@ public final class BuildSession {
         for (String npc : team) if (options.holdBlock()) crew.hold(npc, Optional.empty());
         listener.finished(this);
         listener.tell(startedBy, "Build " + id + " finished: " + placed + " placed, " + skipped + " already in place"
-                + (denied > 0 ? ", " + denied + " refused by protection" : "") + (unobtainable > 0 ? ", " + unobtainable + " with no item" : ""));
+                + (denied > 0 ? ", " + denied + " refused by protection" : "") + (refused > 0 ? ", " + refused + " refused by the server" : "")
+                + (guarded > 0 ? ", " + guarded + " not replaced (contents or unbreakable)" : "") + (unobtainable > 0 ? ", " + unobtainable + " with no item" : ""));
         listener.changed(this);
     }
 
@@ -741,7 +748,7 @@ public final class BuildSession {
         else text.append(' ').append(cursor).append('/').append(total).append(" (").append(percent).append("%)");
         text.append(" | schematic=").append(schematic).append(" | team=").append(String.join(",", team))
                 .append(" | placed=").append(placed).append(" skipped=").append(skipped).append(" denied=").append(denied)
-                .append(" no-item=").append(unobtainable).append(" refused=").append(refused)
+                .append(" no-item=").append(unobtainable).append(" refused=").append(refused).append(" guarded=").append(guarded)
                 .append(" | materials=").append(options.materials().name().toLowerCase(Locale.ROOT))
                 .append(" | undo=").append(journal.size()).append(journal.truncated() ? " (full)" : "");
         if (scaffolds.standing() > 0) text.append(" | scaffolding=").append(scaffolds.standing());
@@ -829,7 +836,7 @@ public final class BuildSession {
         json.addProperty("steps", totalSteps());
         JsonObject counters = new JsonObject();
         counters.addProperty("placed", placed); counters.addProperty("skipped", skipped); counters.addProperty("denied", denied);
-        counters.addProperty("noItem", unobtainable); counters.addProperty("refused", refused);
+        counters.addProperty("noItem", unobtainable); counters.addProperty("refused", refused); counters.addProperty("guarded", guarded);
         counters.addProperty("restored", reverted); counters.addProperty("kept", undoSkipped);
         json.add("counters", counters);
         json.add("materials", ledger.toJson());
@@ -865,6 +872,7 @@ public final class BuildSession {
             session.placed = counters.get("placed").getAsLong(); session.skipped = counters.get("skipped").getAsLong();
             session.denied = counters.get("denied").getAsLong(); session.unobtainable = counters.get("noItem").getAsLong();
             session.refused = counters.get("refused").getAsLong(); session.reverted = counters.get("restored").getAsLong();
+            session.guarded = counters.has("guarded") ? counters.get("guarded").getAsLong() : 0;
             session.undoSkipped = counters.get("kept").getAsLong();
             session.undoRemaining = json.getAsJsonObject("undo").get("remaining").getAsInt();
             if (session.undoRemaining > journal.size()) throw new IllegalArgumentException("undo position past the journal");

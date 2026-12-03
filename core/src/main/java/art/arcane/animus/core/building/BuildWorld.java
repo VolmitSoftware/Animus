@@ -3,6 +3,7 @@ package art.arcane.animus.core.building;
 import art.arcane.animus.core.navigation.BlockPos;
 import art.arcane.animus.core.navigation.MotionValidator;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * Block work for builds, on the owner thread. Block state text is the platform's own full form, so two states are the
@@ -27,6 +28,15 @@ public interface BuildWorld {
     Optional<String> item(String state);
     /** Sets the block without neighbour updates. False when the position cannot take it now. */
     boolean place(String world, BlockPos at, String state);
+    /**
+     * Sets the block for a build the player started, as that player's own place or break: the server's checks run as
+     * them and a cancelled one leaves the block as it was. False when they refused or the position cannot take it now.
+     */
+    default boolean placeAs(UUID player, String world, BlockPos at, String state) { return place(world, at, state); }
+    /** The player who started a build is online, so the server can check its blocks as theirs. */
+    default boolean online(UUID player) { return true; }
+    /** The block holds contents, as a chest, sign or spawner does, or cannot be broken: no build replaces it. */
+    default boolean guarded(String world, BlockPos at) { return false; }
     /** The block's place sound and particles, for nearby players. */
     void placed(String world, BlockPos at, String state, boolean sound);
     /** Items of one kind in a container at a loaded position, or -1 when there is no container there now. */

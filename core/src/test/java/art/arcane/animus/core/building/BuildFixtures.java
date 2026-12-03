@@ -60,6 +60,11 @@ final class BuildFixtures {
         final List<BlockPos> effects = new ArrayList<>();
         boolean containerPresent = true;
         int minimumY = -64, maximumY = 320;
+        /** Blocks holding contents or that cannot be broken; cells whose place or break the starting player's server refuses. */
+        final Set<BlockPos> guarded = new HashSet<>(), cancelled = new HashSet<>();
+        /** Who each write ran as, in order, and players who are offline. */
+        final List<UUID> writers = new ArrayList<>();
+        final Set<UUID> offline = new HashSet<>();
 
         @Override public boolean worldLoaded(String world) { return world.equals(WORLD); }
         /** Loaded chunks another region owns: this thread can neither read nor change them. */
@@ -83,6 +88,12 @@ final class BuildFixtures {
             if (BuildSession.air(state)) blocks.remove(at); else blocks.put(at, state);
             return true;
         }
+        @Override public boolean placeAs(UUID player, String world, BlockPos at, String state) {
+            writers.add(player);
+            return !cancelled.contains(at) && place(world, at, state);
+        }
+        @Override public boolean online(UUID player) { return !offline.contains(player); }
+        @Override public boolean guarded(String world, BlockPos at) { return guarded.contains(at); }
         @Override public void placed(String world, BlockPos at, String state, boolean sound) { effects.add(at); }
         @Override public long containerCount(String world, BlockPos at, String item) { return containerPresent ? container.getOrDefault(item, 0L) : -1; }
         @Override public boolean containerTake(String world, BlockPos at, String item, int count) {

@@ -21,6 +21,13 @@ class VanillaMeleeTest {
         return new VanillaMelee.Swing(damage, 1, 0, 0, fall, false, false, false, false, false, false, false);
     }
 
+    @Test void aWeaponEnchantedFarPastVanillaPushesNoHarderThanTheMaximum() {
+        VanillaMelee.Weapon absurd = new VanillaMelee.Weapon("minecraft:stick", Map.of(VanillaMelee.KNOCKBACK, 255));
+        VanillaMelee.Strike strike = VanillaMelee.npc(1, true, .4, absurd, Set.of(), new Random(1));
+        assertEquals(VanillaMelee.MAXIMUM_KNOCKBACK, strike.knockback(), 1e-9);
+        Vec3 pushed = VanillaMelee.pushed(Vec3.ZERO, 1, 0, 1000, false, 0);
+        assertEquals(VanillaMelee.MAXIMUM_KNOCKBACK - VanillaMelee.BASE_KNOCKBACK, pushed.x(), 1e-9);
+    }
     @Test void sharpnessFiveOnANetheriteSwordDealsElevenAtFullCharge() {
         VanillaMelee.Strike strike = VanillaMelee.player(standing(8), SHARP_NETHERITE, OTHER, RANDOM).orElseThrow();
         assertEquals(11, strike.damage(), 1e-9);

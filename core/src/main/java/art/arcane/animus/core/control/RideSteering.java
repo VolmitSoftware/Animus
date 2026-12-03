@@ -23,6 +23,7 @@ public final class RideSteering {
     public record Result(Outcome outcome, Vec3 position, boolean grounded, String detail) {}
     public static final int MAX_DROP = 3;
     public static final double DISMOUNT_CLEARANCE = 0.5;
+    private static final double DISMOUNT_LIFT = 0.6;
     private static final double LANDING_DROP = 0.25;
     private RideSteering() {}
 
@@ -82,6 +83,15 @@ public final class RideSteering {
         }
     }
 
+    /**
+     * A player getting off reaches the spot from the NPC's feet without passing through anything: a pane, bars or a fence
+     * between them stops it. The sweep runs a step above the feet, so a slab or stair at the spot does not.
+     */
+    public static boolean reachable(Vec3 feet, Vec3 spot, double width, double height, int cells, MotionValidator.Sampler terrain) {
+        double lift = Math.min(DISMOUNT_LIFT, height / 2), y = Math.max(feet.y(), spot.y()) + lift;
+        return MotionValidator.check(new Vec3(feet.x(), y, feet.z()), new Vec3(spot.x(), y, spot.z()), width, height - lift,
+                MotionValidator.Medium.AMPHIBIOUS_AIR, false, cells, terrain).clear();
+    }
     /** Places to stand after dismounting, nearest the rider's sides first. Each still needs a live ground check. */
     public static List<Vec3> dismountCandidates(Vec3 feet, float yaw, double halfWidth) {
         double reach = halfWidth + DISMOUNT_CLEARANCE, radians = Math.toRadians(yaw);

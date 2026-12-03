@@ -52,12 +52,16 @@ public final class ControlLoop {
         Vec3 direction = limits.flying() ? keys.flight(authoritativeYaw, authoritativePitch) : keys.horizontal(authoritativeYaw);
         if (direction.equals(Vec3.ZERO)) return new Proposal(State.IDLE, authoritativePosition, "released");
         Vec3 target = authoritativePosition.add(direction.multiply(limits.stepBlocks()));
-        boolean leashed = limits.flat()
-                ? Math.abs(target.y() - anchor.y()) > 0.000001 || target.distance(anchor) > limits.leashBlocks() + 0.00000001
-                : limits.flying() ? target.distance(anchor) > limits.leashBlocks() + 0.00000001
-                : Math.hypot(target.x() - anchor.x(), target.z() - anchor.z()) > limits.leashBlocks() + 0.00000001;
+        double reach = reach(target), leash = limits.leashBlocks() + 0.00000001;
+        // A body that starts past its leash, as one ridden from a patrol far from home, may still head back toward the anchor.
+        boolean leashed = limits.flat() && Math.abs(target.y() - anchor.y()) > 0.000001
+                || reach > leash && reach >= reach(authoritativePosition);
         if (leashed) return new Proposal(State.LEASH, authoritativePosition, "leash");
         return new Proposal(State.PROPOSED, target, "terrain-validation-required");
     }
     private Proposal stop(Vec3 at, String cause) { close(cause); return new Proposal(State.STOPPED, at, cause); }
+    /** How far the leash measures the point from the anchor: all travel for a flat or flying lease, otherwise horizontal travel. */
+    private double reach(Vec3 point) {
+        return limits.flat() || limits.flying() ? point.distance(anchor) : Math.hypot(point.x() - anchor.x(), point.z() - anchor.z());
+    }
 }

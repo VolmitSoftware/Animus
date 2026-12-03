@@ -12,6 +12,8 @@ import java.util.random.RandomGenerator;
  */
 public final class WaypointProgress {
     public static final int RANDOM_RETRY = 100, WANDER_RETRY = 20;
+    /** The longest pause that failed legs in a row grow to, unless the route's own wait is longer. */
+    public static final int MAXIMUM_RETRY = 1200;
     /** The route identity of module routes, which have no reusable route id. */
     public static final String INLINE = "inline";
     /**
@@ -38,6 +40,8 @@ public final class WaypointProgress {
     private Leg current;
     private boolean complete;
     private int next, step = 1, node = -1, wanderCentre;
+    /** Legs that failed since the last arrival; each doubles the pause before the next try, so a penned NPC stops asking. */
+    private int failures;
     /** The speed the last point that sets one gave the route; null keeps the route's own. */
     private Double speed;
     private final ArrayDeque<Integer> path = new ArrayDeque<>();
@@ -89,6 +93,7 @@ public final class WaypointProgress {
     /** The leg after the current one arrived; empty when the route is complete. */
     public Optional<Leg> arrived(Leg leg, Vec3 position) {
         if (complete || leg == null || leg != current || leg.pause()) throw new IllegalStateException("Waypoint arrival is no longer current");
+        failures = 0;
         if (leg.arrival() >= 0 && leg.arrival() < settings.points().size() && settings.points().get(leg.arrival()).speed() != null)
             speed = settings.points().get(leg.arrival()).speed();
         WaypointSettings.Order order = settings.order();
@@ -126,7 +131,8 @@ public final class WaypointProgress {
         if (complete || leg != current) return Optional.empty();
         if (!retries()) { current = null; return Optional.empty(); }
         node = -1; path.clear();
-        return issue(Leg.pause(retryDelay()));
+        int delay = retryDelay();
+        return issue(Leg.pause((int) Math.min(Math.max(delay, MAXIMUM_RETRY), (long) delay << Math.min(failures++, 16))));
     }
     /** A fresh leg once a pause leg's wait has passed. */
     public Optional<Leg> resume(Leg leg, Vec3 position) {

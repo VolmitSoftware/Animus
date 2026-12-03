@@ -77,6 +77,7 @@ class RiderServiceTest {
         @Override public double hullWidth() { return 1.4; }
         @Override public double hullHeight() { return 3.2; }
         @Override public MovementProfile body() { return BodyMobility.forBody("minecraft:horse", hullWidth(), hullHeight()); }
+        @Override public WorldPosition home() { return new WorldPosition(WORLD, new Vec3(0.5, 61, 0.5)); }
         @Override public void claim() { events.add("claim"); }
         @Override public void commit(Vec3 position, float yaw) { state.move(new WorldPosition(WORLD, position)); }
         @Override public void released() { events.add("released"); }
@@ -105,6 +106,21 @@ class RiderServiceTest {
         assertEquals(0, riders.count(), "an offline rider ends the ride");
         online = true;
         assertNull(riders.request(rider, horse), "a rejoined rider rides again");
+    }
+
+    @Test void theLeashHoldsToTheDeclaredPlaceNotWhereTheRideStarted() {
+        RiderService<Rider, Object> riders = new RiderService<>(host, presentation, null, (java.util.UUID npc) -> false);
+        Horse horse = new Horse();
+        horse.state.move(new WorldPosition(WORLD, new Vec3(0.5, 61, 60.5)));
+        assertNull(riders.request(rider, horse));
+        long until = System.nanoTime() + 600_000_000L;
+        while (System.nanoTime() < until) {
+            inboxes.getLast().offer(new art.arcane.animus.core.control.ControlInput(true, false, false, false, false, false, false), System.nanoTime());
+            riders.tick();
+            java.util.concurrent.locks.LockSupport.parkNanos(10_000_000L);
+        }
+        assertTrue(riders.riding(rider));
+        assertEquals(60.5, horse.snapshot().position().point().z(), 1e-9, "a body already past its leash from home rides no farther away");
     }
 
     @Test void aStepIntoABlockTheRiderMayNotEnterEndsTheRide() {

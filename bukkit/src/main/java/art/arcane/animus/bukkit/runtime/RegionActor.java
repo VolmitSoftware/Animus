@@ -196,6 +196,8 @@ final class RegionActor implements RegionOwner.Body {
     private static final int DYING_TURNS = 20;
     private double fallSpeed;
     private Route route;
+    /** The patrol route a push cut short, which goes on once the push settles; any other route change forgets it. */
+    private Route displaced;
     private WaypointProgress waypoints;
     private String navigationStatus = "idle", routeError;
     private CompletableFuture<Void> routeWatch;
@@ -537,9 +539,13 @@ final class RegionActor implements RegionOwner.Body {
         boolean chasing = current != null && current.chase;
         try {
             switch (RouteRules.chaseStep(chasing, chasing ? current.goal : feet, chasing ? current.speed : speed, feet, speed)) {
-                case KEEP -> { }
+                case KEEP -> current.pending = null;
                 case START -> { navigate(feet, MovementProfile.Mode.WALK, speed); route.chase = true; }
-                case REPLAN -> replanChase(current, feet, speed);
+                case REPLAN -> {
+                    RouteRules.validateLeg(state.snapshot().position(), feet, movement.legMode(MovementProfile.Mode.WALK, null), speed, hullWidth(), hullHeight());
+                    if (current.plan == null) replanChase(current, feet, speed);
+                    else { current.pending = feet; current.pendingSpeed = speed; }
+                }
             }
             return CombatWorld.MoveStatus.ACCEPTED;
         }
@@ -548,14 +554,11 @@ final class RegionActor implements RegionOwner.Body {
     }
     /** The chase's goal moved: the new chase route walks the old path while its own plan is made on this owner. */
     private void replanChase(Route old, WorldPosition goal, double speed) {
-        MovementProfile.Mode mode = movement.legMode(MovementProfile.Mode.WALK, null);
-        RouteRules.validateLeg(state.snapshot().position(), goal, mode, speed, hullWidth(), hullHeight());
-        Route next = styledRoute(goal, mode, speed, null, null);
+        Route next = styledRoute(goal, movement.legMode(MovementProfile.Mode.WALK, null), speed, null, null);
         next.chase = true;
         if (old.execution != null && !old.execution.finished() && !old.execution.cancelled()) {
             next.execution = old.execution; next.segment = old.segment; next.replanning = true;
         }
-        if (old.plan != null) old.plan.cancel();
         route = next;
         routeStatus(next, "replanning", "chase goal moved");
         publish(true);
@@ -658,8 +661,22 @@ final class RegionActor implements RegionOwner.Body {
     }
     private void place(WorldPosition spot) {
         VirtualNpcState.Snapshot before = state.snapshot();
+        Route patrol = route == null ? displaced : !route.chase && (route.leg != null || route.recording != null) ? route : null;
         stopRoute("cancelled by combat lifecycle/position change");
         combatChanged(before, state.move(spot));
+        displaced = state.snapshot().active() ? patrol : null;
+    }
+    /** Same rules as {@link PersistedNpcService#resumeDisplaced}: the leg a push cut short goes on from where the body stands. */
+    boolean resumeDisplaced() {
+        Route stopped = displaced;
+        displaced = null;
+        if (stopped == null || !navigable() || route != null || routeRead != null || performance.run != null) return false;
+        if (stopped.leg == null || waypoints == null || !waypoints.current(stopped.leg)) return resumePatrol();
+        beginLeg(Optional.of(stopped.leg));
+        if (route == null) return false;
+        route.nextAttempt = Math.max(turns, stopped.nextAttempt);
+        publish(true);
+        return true;
     }
     /** Where this NPC stands guard: its definition's position, unless it patrols waypoints or a reusable route. */
     Optional<WorldPosition> post() {
@@ -981,8 +998,8 @@ final class RegionActor implements RegionOwner.Body {
         if (!position.equals(at.point())) { state.move(new WorldPosition(at.world(), position)); host.index.upsert(state.snapshot()); }
         pose++; setPose(nextYaw, 0, true);
     }
-    /** The ride ended: every viewer is sent the authoritative position again. */
-    void rideReleased() { pose++; publish(state.snapshot().active()); }
+    /** The ride ended: every viewer is sent the authoritative position again, and the definition's patrol starts again. */
+    void rideReleased() { pose++; resumePatrol(); publish(state.snapshot().active()); }
 
     // ---- Navigation, on the owner ----
 
@@ -1371,15 +1388,20 @@ final class RegionActor implements RegionOwner.Body {
                     }
                 }
             }
-            if (route == current && current.execution != null && !step(current, world, owned)) { host.budget.routeRefused(waited); routeWaited = waited + 1; }
+            if (route == current && current.execution != null && !step(current, world, owned, waited)) { host.budget.routeRefused(waited); routeWaited = waited + 1; }
+            if (route == current && current.pending != null && current.plan == null) replanChase(current, current.pending, current.pendingSpeed);
         } catch (RejectedExecutionException full) { current.nextAttempt = turns + 20; routeStatus(current, "queued", "path capacity"); }
         catch (RuntimeException failure) { if (route == current) failLeg(current, "failed: " + PersistedNpcService.concise(failure)); else stopRoute("failed: " + PersistedNpcService.concise(failure)); }
     }
-    /** One kinematic step. False when the region had too few collision cells left this tick, so the route waits. */
-    private boolean step(Route current, World world, ChunkOwnership owned) {
+    /**
+     * One kinematic step, covering the turns this route waited behind others. False when the region had too few collision
+     * cells left this tick, so the route waits.
+     */
+    private boolean step(Route current, World world, ChunkOwnership owned, int waited) {
         if (!current.execution.position().equals(state.snapshot().position().point())) { stopRoute("cancelled: authoritative position changed"); return true; }
         if (current.execution.finished()) { executed(current); return true; }
-        PathExecution.Proposal step = current.execution.next(current.styled == null ? current.speed / 20 : current.styled.stepDistance(current.speed)).orElseThrow();
+        double perTick = current.styled == null ? current.speed / 20 : current.styled.stepDistance(current.speed);
+        PathExecution.Proposal step = current.execution.next(RouteRules.stepDistance(perTick, waited + 1L)).orElseThrow();
         double height = current.styled == null ? hullHeight() : current.styled.height();
         int sweep = RouteRules.motionCells(hullWidth(), hullHeight(), step.from().distance(step.to()));
         int settle = RouteRules.motionCells(hullWidth(), hullHeight(), 0);
@@ -1422,7 +1444,7 @@ final class RegionActor implements RegionOwner.Body {
             }));
             doors.passed(step.to(), hullWidth(), host.doors);
             current.progressTurn = turns;
-            routeStatus(current, "moving", RouteRules.moving(current.segment) + "; region owner");
+            if (navigationStatus != current.movingLine) { routeStatus(current, "moving", RouteRules.moving(current.segment) + "; region owner"); current.movingLine = navigationStatus; }
             if (movement.arrived(step.to(), current.goal.point())) arrive(current);
             else if (current.execution.finished()) executed(current);
         }
@@ -1715,7 +1737,7 @@ final class RegionActor implements RegionOwner.Body {
         route.plan = null; route.result = null;
     }
     private void stopRoute(String reason) {
-        Route current = route; route = null; routeSleeping = false; routeWaited = 0;
+        Route current = route; route = null; displaced = null; routeSleeping = false; routeWaited = 0;
         if (doors != null) doors.closeAll(host.doors);
         if (performance.run != null) {
             // The cursor stays with the actor, so resumePatrol continues from it.
@@ -2110,6 +2132,10 @@ final class RegionActor implements RegionOwner.Body {
         boolean segment;
         /** A combat chase; replanning: it walks the previous chase path while its new goal is planned. */
         boolean chase, replanning;
+        /** A newer chase goal, planned once the plan in flight is done so its capture is not thrown away. */
+        WorldPosition pending; double pendingSpeed;
+        /** The moving status line a step last showed; a later step that finds it still shown leaves it. */
+        String movingLine;
         /** The style a route or manual leg walks in; a recording's walk and playback have none. */
         StyledLeg styled;
         /** A recording's turn: a planned walk to its goal pose when {@link #walk}, otherwise its frames; a walk fails after {@link #deadline}. */

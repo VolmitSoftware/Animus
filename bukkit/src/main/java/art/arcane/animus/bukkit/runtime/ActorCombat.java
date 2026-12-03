@@ -275,6 +275,7 @@ final class ActorCombat implements CombatWorld, AutoCloseable {
     @Override public void stop(UUID npc) { if (npc.equals(actor.uuid)) actor.stopNavigation(); }
     /** A patrol resumes only once no route runs, so the chase path ends first or the NPC walks it out. */
     @Override public void release(UUID npc) { if (npc.equals(actor.uuid)) { actor.stopNavigation(); actor.resumePatrol(); } }
+    @Override public void settled(UUID npc) { if (npc.equals(actor.uuid)) actor.resumeDisplaced(); }
     @Override public boolean teleport(UUID npc, WorldPosition destination) { return npc.equals(actor.uuid) && actor.combatTeleport(destination); }
     @Override public Optional<WorldPosition> post(UUID npc) { return npc.equals(actor.uuid) ? actor.post() : Optional.empty(); }
     @Override public boolean step(UUID npc, WorldPosition to) { return npc.equals(actor.uuid) && actor.combatStep(to); }
@@ -365,7 +366,7 @@ final class ActorCombat implements CombatWorld, AutoCloseable {
             }
         }
         List<CombatTarget> found = new ArrayList<>();
-        for (Entity entity : candidates) {
+        for (Entity entity : BukkitCombatWorld.nearestFirst(candidates, point)) {
             if (found.size() >= limit) break;
             if (!combat.owns(entity)) continue;
             Optional<CombatTarget> target = BukkitCombatWorld.observe(entity, combat::helper);

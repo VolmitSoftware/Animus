@@ -88,6 +88,44 @@ class BuildSessionTest {
         assertEquals(2, protection.denials());
     }
 
+    @Test void aBlockWithContentsOrThatCannotBeBrokenIsNeverReplaced() {
+        world.blocks.put(ORIGIN, "minecraft:chest");
+        world.guarded.add(ORIGIN);
+        BuildSession session = session(schematic(LEGEND, new String[]{"sp"}), corner(), 100);
+        run(session, context(), 100);
+        assertEquals(State.FINISHED, session.state());
+        assertEquals("minecraft:chest", world.blocks.get(ORIGIN));
+        assertEquals(1, session.guarded());
+        assertEquals(1, session.placed());
+        assertTrue(events.messages.getLast().contains("1 not replaced"), events.messages.getLast());
+        assertTrue(session.status().contains("guarded=1"), session.status());
+    }
+
+    @Test void aPlayerStartedBuildWritesAsThatPlayerAndARefusedWriteLeavesTheBlock() {
+        world.cancelled.add(new BlockPos(1, 64, 0));
+        BuildSession session = session(schematic(LEGEND, new String[]{"sp"}), corner(), 100);
+        run(session, context(), 100);
+        assertEquals(State.FINISHED, session.state());
+        assertEquals(List.of(PLAYER, PLAYER), world.writers);
+        assertEquals("minecraft:stone", world.blocks.get(ORIGIN));
+        assertFalse(world.blocks.containsKey(new BlockPos(1, 64, 0)));
+        assertEquals(1, session.placed());
+        assertTrue(events.messages.getLast().contains("1 refused by the server"), events.messages.getLast());
+    }
+
+    @Test void aPlayerStartedBuildWaitsWhileThatPlayerIsOffline() {
+        world.offline.add(PLAYER);
+        BuildSession session = session(schematic(LEGEND, new String[]{"s"}), corner(), 100);
+        for (int tick = 0; tick < 20; tick++) session.tick(context());
+        assertEquals(State.WAITING, session.state());
+        assertEquals("the player who started it is offline", session.reason());
+        assertFalse(world.blocks.containsKey(ORIGIN));
+        world.offline.clear();
+        for (int tick = 0; tick < 200 && session.state() != State.FINISHED; tick++) session.tick(context());
+        assertEquals(State.FINISHED, session.state());
+        assertEquals("minecraft:stone", world.blocks.get(ORIGIN));
+    }
+
     @Test void aThrowingProtectionAdapterDenies() {
         BuildProtection.Gate failing = new BuildProtection.Gate(request -> { throw new IllegalStateException("down"); }, message -> { });
         BuildSession session = session(schematic(LEGEND, new String[]{"s"}), corner(), 100);

@@ -163,12 +163,22 @@ public final class BukkitCombatWorld extends RuntimeCombatWorld<Player, ItemStac
         Vec3 point = center.point();
         BoundingBox area = new BoundingBox(point.x() - radius, point.y() - radius, point.z() - radius, point.x() + radius, point.y() + radius, point.z() + radius);
         List<CombatTarget> found = new ArrayList<>();
-        for (Entity entity : world.getNearbyEntities(area, (Entity candidate) -> candidate instanceof LivingEntity)) {
+        for (Entity entity : nearestFirst(world.getNearbyEntities(area, (Entity candidate) -> candidate instanceof LivingEntity), point)) {
             if (found.size() >= limit) break;
             Optional<CombatTarget> target = observe(entity);
             if (target.isPresent() && target.get().position().point().distance(point) <= radius) found.add(target.get());
         }
         return found;
+    }
+    /** The candidates nearest the point first, so a scan capped at a few keeps the closest bodies and not whichever came first. */
+    public static List<Entity> nearestFirst(java.util.Collection<Entity> candidates, Vec3 point) {
+        List<Entity> sorted = new ArrayList<>(candidates);
+        sorted.sort(java.util.Comparator.comparingDouble((Entity entity) -> {
+            Location at = entity.getLocation();
+            double x = at.getX() - point.x(), y = at.getY() - point.y(), z = at.getZ() - point.z();
+            return x * x + y * y + z * z;
+        }));
+        return sorted;
     }
     @Override public Visibility lineOfSight(String worldId, Vec3 from, Vec3 to) {
         World world = world(worldId);

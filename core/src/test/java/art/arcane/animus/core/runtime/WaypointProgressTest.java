@@ -79,6 +79,19 @@ class WaypointProgressTest {
         WaypointProgress.Leg wandering = wander.start(HOME).orElseThrow();
         assertEquals(40, wander.failed(wandering).orElseThrow().waitTicks());
     }
+    @Test void failedLegsInARowPauseLongerEachTimeUntilALegArrives() throws Exception {
+        WaypointProgress wander = progress(route("\"order\":\"wander\",\"waitTicks\":0"), 3);
+        WaypointProgress.Leg leg = wander.start(HOME).orElseThrow();
+        List<Integer> waits = new ArrayList<>();
+        for (int i = 0; i < 8; i++) {
+            WaypointProgress.Leg pause = wander.failed(leg).orElseThrow();
+            waits.add(pause.waitTicks());
+            leg = wander.resume(pause, HOME).orElseThrow();
+        }
+        assertEquals(List.of(20, 40, 80, 160, 320, 640, WaypointProgress.MAXIMUM_RETRY, WaypointProgress.MAXIMUM_RETRY), waits);
+        WaypointProgress.Leg next = wander.arrived(leg, leg.goal()).orElseThrow();
+        assertEquals(20, wander.failed(next).orElseThrow().waitTicks(), "an arrival starts the pauses over");
+    }
     @Test void randomWalksThroughGuidesAndReportsGuideArrivalsAfterPoints() throws Exception {
         // Points 30 blocks apart with a 20 block link need the guide between them; the first hop must be a guide.
         WaypointSettings guided = route("""

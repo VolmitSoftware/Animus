@@ -36,7 +36,7 @@ final class MountRuntime<P, I> implements AutoCloseable {
     private final SeatService<P, I> seats;
     private final Set<PersistedNpcService<P, I>.Value> dragons = new HashSet<>();
     private MountRelations.Resolution mounts = MountRelations.Resolution.EMPTY;
-    private boolean dirty;
+    private boolean dirty, closed;
     private long revision;
 
     MountRuntime(PersistedNpcService<P, I> host, String riderUnavailable, art.arcane.animus.core.control.SeatToggles toggles) {
@@ -345,7 +345,7 @@ final class MountRuntime<P, I> implements AutoCloseable {
         });
     }
 
-    @Override public void close() { seats.close(); riders.close(); dragons.clear(); real.clear(); }
+    @Override public void close() { closed = true; seats.close(); riders.close(); dragons.clear(); real.clear(); }
 
     private final class RideVehicle implements RiderService.Vehicle<P> {
         final PersistedNpcService<P, I>.Value value;
@@ -368,7 +368,11 @@ final class MountRuntime<P, I> implements AutoCloseable {
         }
         @Override public MovementProfile body() { return BodyMobility.forBody(value.spec.type(), hullWidth(), hullHeight()); }
         @Override public void claim() { host.reads.cancelRoute(value); value.waypoints = null; host.routes.stopRoute(value, "cancelled: a player is riding"); }
-        @Override public void released() { value.poseRevision++; }
+        @Override public WorldPosition home() { return value.spec.position(); }
+        @Override public void released() {
+            value.poseRevision++;
+            if (!closed && host.valueCurrent(value) && value.state.snapshot().active() && !rides(value)) host.routes.resume(value);
+        }
         @Override public void commit(Vec3 position, float nextYaw) {
             WorldPosition before = value.state.snapshot().position();
             if (!before.point().equals(position)) {

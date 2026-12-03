@@ -155,6 +155,18 @@ class RealDamageTest {
         assertEquals(12, health(npc), "Healing I heals 4");
     }
 
+    @Test void aPotionWithAnEnormousAmplifierStillHarmsAndHealsInsteadOfOverflowing() {
+        UUID npc = killable("{\"killable\":true,\"invulnerableTicks\":0}", 20);
+        UUID alice = world.player("Alice", -10, 0);
+        WorldPosition from = MockCombatWorld.at(-10, 65, 0);
+        engine.shot(npc, RealShot.of(RealShot.Kind.ARROW, player(alice), from, 6, Optional.empty()));
+        assertEquals(14, health(npc));
+        engine.shot(npc, RealShot.of(RealShot.Kind.POTION, player(alice), from, 0, Optional.of(new CombatSettings.Effect("minecraft:instant_health", 31, 1))));
+        assertEquals(20, health(npc), "4 << 31 is zero; the amplifier is held below the overflow");
+        CombatWorld.DamageOutcome harmed = engine.shot(npc, RealShot.of(RealShot.Kind.POTION, player(alice), from, 0, Optional.of(new CombatSettings.Effect("minecraft:instant_damage", 29, 1))));
+        assertTrue(harmed.killed(), "6 << 29 overflows to a negative amount: " + harmed);
+    }
+
     @Test void environmentalSourcesAreOffUnlessListed() {
         CombatSettings plain = HealthSettingsTest.parse("{\"animus:health\":{\"killable\":true}}");
         assertEquals(HealthSettings.DamageSource.ATTACKS, plain.health().defense().sources());

@@ -43,6 +43,8 @@ final class CombatBrain {
     /** How often a chase asks protection again whether its target may still be hit. */
     private static final long PROTECTION_INTERVAL = 10;
     private static final int REFUSAL_MEMORY = 32;
+    /** A hit that starts no fight hands the NPC back to its patrol this long after the last one, once its push is over. */
+    static final long SETTLE_TICKS = 10;
 
     private final CombatEngine engine;
     private final CombatWorld world;
@@ -119,6 +121,8 @@ final class CombatBrain {
     /** The Looting level of the player whose hit landed last, which their kill drops with. */
     private TargetRef lootingKiller;
     private int looting;
+    /** When a hit that started no fight has settled, so a patrol it cut short goes on; -1 for none. */
+    private long settleAt = -1;
 
     CombatBrain(CombatEngine engine, CombatWorld world, UUID npc, String handle, CombatSettings settings, CombatLoadout loadout) {
         this.engine = engine;
@@ -183,6 +187,15 @@ final class CombatBrain {
 
     /** Runs one turn and returns the ticks until the next one. */
     long update(long now) {
+        long next = act(now);
+        if (settleAt < 0) return next;
+        if (now < settleAt) return Math.max(1, Math.min(next, settleAt - now));
+        settleAt = -1;
+        if (!engaged() && state == CombatState.IDLE) world.settled(npc);
+        return next;
+    }
+
+    private long act(long now) {
         Optional<VirtualNpcState.Snapshot> current = world.npc(npc);
         long idle = engine.budgets().idleSleepTicks();
         if (current.isEmpty()) return idle;
@@ -859,9 +872,14 @@ final class CombatBrain {
         return false;
     }
 
-    /** This NPC took damage. Wakes it, and it may fight back or flee. */
+    /** This NPC took damage. Wakes it, and it may fight back or flee; otherwise its patrol goes on once the hit settles. */
     void attacked(TargetRef attacker) {
         engine.wake(this);
+        react(attacker);
+        if (!engaged() && state == CombatState.IDLE) settleAt = engine.now() + SETTLE_TICKS;
+    }
+
+    private void react(TargetRef attacker) {
         if (disengaged || settings.passive() || attacker.id().equals(npc)) return;
         Optional<CombatTarget> seen = engine.resolve(attacker);
         if (seen.isEmpty() || friendly(attacker, seen.get().squad())) return;

@@ -58,6 +58,8 @@ public interface CombatWorld {
     void stop(UUID npc);
     /** Ends combat movement and resumes any held waypoint patrol. */
     void release(UUID npc);
+    /** A hit that started no fight stopped pushing the NPC: a patrol the push cut short goes on from where it stands. */
+    default void settled(UUID npc) {}
     boolean teleport(UUID npc, WorldPosition destination);
     /**
      * Where the NPC stands guard: its definition's position, which a fight never moves. Empty for an NPC that patrols a

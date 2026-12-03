@@ -35,6 +35,8 @@ public final class VanillaMelee {
             FIRE_PROTECTION = "minecraft:fire_protection", FEATHER_FALLING = "minecraft:feather_falling";
     /** The knockback every hit carries before any extra. */
     public static final double BASE_KNOCKBACK = .4;
+    /** The strongest push an NPC's hit gives, the most its settings allow; a weapon enchanted past vanilla's levels adds no more. */
+    public static final double MAXIMUM_KNOCKBACK = 4;
 
     private VanillaMelee() {}
 
@@ -121,7 +123,7 @@ public final class VanillaMelee {
      */
     public static Strike npc(double damage, boolean fromWeapon, double knockback, Weapon weapon, Set<Group> target, RandomGenerator random) {
         double total = damage + (fromWeapon ? bonus(weapon, target) : 0);
-        return new Strike(total, knockback + weapon.level(KNOCKBACK) / 2.0, false, false, 0, 1, fireTicks(weapon), slownessTicks(weapon, target, random), 0, false, false);
+        return new Strike(total, Math.min(MAXIMUM_KNOCKBACK, knockback + weapon.level(KNOCKBACK) / 2.0), false, false, 0, 1, fireTicks(weapon), slownessTicks(weapon, target, random), 0, false, false);
     }
 
     /**
@@ -136,7 +138,7 @@ public final class VanillaMelee {
      * lifts the body 0.1 as vanilla's arrow does; a melee push lifts it to at least 0.25.
      */
     public static Vec3 pushed(Vec3 velocity, double awayX, double awayZ, double knockback, boolean projectile, double resistance) {
-        double extra = extraKnockback(knockback) * Math.max(0, 1 - resistance), length = Math.hypot(awayX, awayZ);
+        double extra = extraKnockback(Math.min(MAXIMUM_KNOCKBACK, knockback)) * Math.max(0, 1 - resistance), length = Math.hypot(awayX, awayZ);
         if (!(extra > 0) || length < .01) return velocity;
         double x = velocity.x() + awayX / length * extra, z = velocity.z() + awayZ / length * extra;
         return new Vec3(x, projectile ? velocity.y() + .1 : Math.max(velocity.y(), .25), z);

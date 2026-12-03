@@ -544,6 +544,7 @@ final class RegionViewer {
     /** Player owner only, from the packet adapter's scheduler. */
     void interact(NativePacketAdapter.Interaction input) {
         if (!host.current(this) || !host.regions.owns(player) || player.isDead()) return;
+        if (input.action() == NativePacketAdapter.Action.ATTACK && player.getGameMode() == org.bukkit.GameMode.SPECTATOR) return;
         // Preview bodies are inert: no event, trigger, listener, selection, GUI, shop or damage.
         if (preview.owns(input.body().uuid())) return;
         Presented body = visible.get(input.body().uuid());

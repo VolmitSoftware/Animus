@@ -73,20 +73,25 @@ final class RouteNavigator<P, I> {
             value.route.chase = true;
             return started;
         }
-        if (step == RouteRules.ChaseStep.KEEP) return old.id;
-        MovementProfile.Mode legMode = value.movement.legMode(MovementProfile.Mode.WALK, null);
-        validateDestination(value, destination, legMode, blocksPerSecond);
-        Route next = new Route(value, destination, legMode, blocksPerSecond, null, null);
+        if (step == RouteRules.ChaseStep.KEEP) { old.pending = null; return old.id; }
+        validateDestination(value, destination, value.movement.legMode(MovementProfile.Mode.WALK, null), blocksPerSecond);
+        if (old.plan == null) return replan(old, destination, blocksPerSecond).id;
+        old.pending = destination; old.pendingSpeed = blocksPerSecond;
+        return old.id;
+    }
+    /** The chase goes on toward a new goal: it walks the path it has while the new goal is planned. */
+    private Route replan(Route old, WorldPosition destination, double blocksPerSecond) {
+        PersistedNpcService<P, I>.Value value = old.value;
+        Route next = new Route(value, destination, value.movement.legMode(MovementProfile.Mode.WALK, null), blocksPerSecond, null, null);
         next.chase = true;
         if (old.execution != null && !old.execution.finished() && !old.execution.cancelled()) {
             next.execution = old.execution;
             next.segment = old.segment;
             next.replanning = true;
         }
-        if (old.plan != null) old.plan.cancel();
         order.remove(old);
         value.route = next; order.add(next, service.tickNumber); status(next, "replanning", "chase goal moved");
-        return next.id;
+        return next;
     }
     /** Stops every route, read and recording of the NPC; true when one was running. */
     boolean stop(PersistedNpcService<P, I>.Value value) {
@@ -142,6 +147,25 @@ final class RouteNavigator<P, I> {
         service.reads.requestRoute(value);
         return value.routeSource != null;
     }
+    /** The patrol route the NPC walks or plays now, or the one a push already cut short; null for a chase or a manual route. */
+    Route patrol(PersistedNpcService<P, I>.Value value) {
+        Route route = value.route;
+        if (route == null) return value.displaced;
+        return !route.chase && (route.leg != null || route.recording != null) ? route : null;
+    }
+    /** The patrol a push cut short goes on: the same leg from where the body stands, or a stopped recording from its cursor. */
+    boolean settle(PersistedNpcService<P, I>.Value value) {
+        Route stopped = value.displaced;
+        value.displaced = null;
+        if (stopped == null || value.route != null || value.routeTask != null || value.routeReadQueued || value.recording != null) return false;
+        if (stopped.leg == null || value.waypoints == null || !value.waypoints.current(stopped.leg)) return resume(value);
+        beginLeg(value, Optional.of(stopped.leg));
+        Route route = value.route;
+        if (route == null) return false;
+        route.nextAttempt = Math.max(service.tickNumber, stopped.nextAttempt);
+        order.add(route, service.tickNumber);
+        return true;
+    }
     void failWatch(PersistedNpcService<P, I>.Value value, String reason) {
         CompletableFuture<Void> watch = value.routeWatch;
         if (watch == null) return;
@@ -180,7 +204,7 @@ final class RouteNavigator<P, I> {
     /** Ends the route's turns, cancelling its plan and its walk; the NPC's route field is the caller's. */
     void drop(Route route) { order.remove(route); route.cancel(); }
     void stopRoute(PersistedNpcService<P, I>.Value value, String reason) {
-        Route route = value.route; value.route = null;
+        Route route = value.route; value.route = null; value.displaced = null;
         value.doors.closeAll(service.host.doors());
         RecordingRun run = value.recording;
         if (run != null) {
@@ -367,7 +391,7 @@ final class RouteNavigator<P, I> {
                 status(route, "sleeping", "no player within " + (int) service.settings.viewDistance() + " blocks");
             }
             @Override public void woke(Route route) {
-                route.progressTick = service.tickNumber;
+                route.progressTick = service.tickNumber; route.turnedAt = Long.MIN_VALUE;
                 if (route.recording != null) route.recording.retry();
                 if (route.recording != null && route.walk)
                     route.deadline = service.tickNumber + RecordingSteps.walkTicks(route.value.state.snapshot().position().point().distance(route.goal.point()), route.speed);
@@ -399,7 +423,22 @@ final class RouteNavigator<P, I> {
                 && !service.playersNear(value.state.snapshot().position(), pause.playerRange(), 1).isEmpty()) value.pauseClock.pause(pause, tick);
         return value.pauseClock.paused(tick);
     }
+    /** One route's turn; a failure anywhere in it ends that route alone and never the tick's other routes. */
     private RouteScheduler.Result workRoute(Route route) {
+        RouteScheduler.Result result;
+        try { result = turn(route); }
+        catch (RuntimeException failure) {
+            PersistedNpcService<P, I>.Value value = route.value;
+            String reason = "failed: " + PersistedNpcService.concise(failure);
+            AnimusLog.shared().routine("route turn failures", value.spec.definition().id(), "Route turn failed for NPC " + value.spec.definition().id() + ": " + reason, service.host::warn);
+            if (route.recording != null && value.recording == route.recording) service.recordings.end(value, route.recording, reason);
+            else if (value.route == route) stopRoute(value, reason);
+            result = current(route) ? RouteScheduler.Result.KEEP : RouteScheduler.Result.DONE;
+        }
+        if (result != RouteScheduler.Result.DEFER) route.turnedAt = service.tickNumber;
+        return result;
+    }
+    private RouteScheduler.Result turn(Route route) {
         PersistedNpcService<P, I>.Value value = route.value;
         long tick = service.tickNumber;
         if (!current(route)) { stopRoute(value, "cancelled by definition/lifecycle change"); return RouteScheduler.Result.DONE; }
@@ -497,7 +536,8 @@ final class RouteNavigator<P, I> {
                 else if (route.execution.finished()) executed(route);
                 else {
                     double width = PersistedNpcService.moveWidth(value), height = PersistedNpcService.moveHeight(value);
-                    PathExecution.Proposal step = route.execution.next(route.styled == null ? route.speed / 20 : route.styled.stepDistance(route.speed)).orElseThrow();
+                    double perTick = route.styled == null ? route.speed / 20 : route.styled.stepDistance(route.speed);
+                    PathExecution.Proposal step = route.execution.next(RouteRules.stepDistance(perTick, route.turnedAt == Long.MIN_VALUE ? 1 : tick - route.turnedAt)).orElseThrow();
                     int sweep = RouteRules.motionCells(width, height, step.from().distance(step.to())), settle = RouteRules.motionCells(width, height, 0);
                     // A step larger than the whole tick's cells still runs when it is the tick's first, so a big body never stalls.
                     if (!budget.cells(sweep + (step.landing() ? settle : 0), service.navigationSettings)) return RouteScheduler.Result.DEFER;
@@ -532,11 +572,16 @@ final class RouteNavigator<P, I> {
                         }));
                         value.doors.passed(step.to(), PersistedNpcService.moveWidth(value), service.host.doors());
                         route.progressTick = tick;
-                        status(route, "moving", RouteRules.moving(route.segment));
+                        // The line only changes with the plan, so a step that leaves it showing builds no new one.
+                        if (value.navigationStatus != route.movingLine) { status(route, "moving", RouteRules.moving(route.segment)); route.movingLine = value.navigationStatus; }
                         if (value.movement.arrived(step.to(), route.goal.point())) arrive(route);
                         else if (route.execution.finished()) executed(route);
                     }
                 }
+            }
+            if (route.pending != null && route.plan == null && current(route)) {
+                replan(route, route.pending, route.pendingSpeed);
+                return RouteScheduler.Result.DONE;
             }
         } catch (RejectedExecutionException full) { budget.pathRefusals++; route.nextAttempt = tick + 20; status(route, "queued", "path capacity"); }
         catch (RuntimeException failure) {
@@ -667,6 +712,12 @@ final class RouteNavigator<P, I> {
         boolean awake = true, segment;
         /** A combat chase; replanning: it walks the previous chase path while its new goal is planned. */
         boolean chase, replanning;
+        /** A newer chase goal, planned once the plan in flight is done so its capture is not thrown away. */
+        WorldPosition pending; double pendingSpeed;
+        /** The moving status line a step last showed; a later step that finds it still shown leaves it. */
+        String movingLine;
+        /** The tick of the route's last turn; a step covers the ticks since, when other routes took the turns between. */
+        long turnedAt = Long.MIN_VALUE;
         /** The style a route or manual leg walks in; a recording's walk and playback have none. */
         final StyledLeg styled;
         Route(PersistedNpcService<P, I>.Value value, WorldPosition goal, MovementProfile.Mode mode, double speed, WaypointProgress.Leg leg, MovementStyle style) {

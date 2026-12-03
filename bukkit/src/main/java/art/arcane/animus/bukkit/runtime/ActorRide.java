@@ -8,6 +8,8 @@ import art.arcane.animus.core.control.RideLedger;
 import art.arcane.animus.core.control.RideSession;
 import art.arcane.animus.core.control.RideSettings;
 import art.arcane.animus.core.control.RideSteering;
+import art.arcane.animus.core.control.SeatRules;
+import art.arcane.animus.core.navigation.MotionValidator;
 import art.arcane.animus.core.navigation.BodyMobility;
 import art.arcane.animus.core.navigation.ChunkOwnership;
 import art.arcane.animus.core.navigation.MovementProfile;
@@ -75,7 +77,7 @@ final class ActorRide {
             case OCCUPIED -> "someone else is riding this NPC";
             case CAPACITY -> "the rider limit of " + RideLedger.MAX_RIDERS + " is reached";
         };
-        RideSession session = new RideSession(player.getUniqueId(), actor.uuid, at.point(), settings, body().supports(MovementProfile.Mode.FLY), System.nanoTime());
+        RideSession session = new RideSession(player.getUniqueId(), actor.uuid, RideSession.anchor(actor.spec.position(), at), settings, body().supports(MovementProfile.Mode.FLY), System.nanoTime());
         BodyTransport.ControlSubscription input;
         try { input = host.packets.subscribeControl(player); }
         catch (RuntimeException failure) { host.rides.release(admission.lease()); session.close("input-unavailable"); return "your connection is not ready: " + failure.getMessage(); }
@@ -180,12 +182,15 @@ final class ActorRide {
         if (world == null) return at;
         ChunkOwnership owned = (int x, int z) -> host.regions.owns(world, x, z, x, z);
         RegionNpcRuntime.Geometry player = host.geometry(BodyRules.PLAYER);
-        RideSteering.Probe stand = RideSteering.probe(BodyMobility.forBody(BodyRules.PLAYER, player.width(), player.height()), STAND_CELLS, LiveMovementProbe.owned(world, owned));
+        MotionValidator.Sampler terrain = LiveMovementProbe.owned(world, owned);
+        RideSteering.Probe stand = RideSteering.probe(BodyMobility.forBody(BodyRules.PLAYER, player.width(), player.height()), STAND_CELLS, terrain);
         for (Vec3 candidate : RideSteering.dismountCandidates(at.point(), actor.yaw, width() / 2)) {
             RideSteering.Result placed = stand.check(candidate, candidate);
-            if (placed.outcome() == RideSteering.Outcome.MOVED && placed.grounded()) return new WorldPosition(at.world(), placed.position());
+            if (placed.outcome() == RideSteering.Outcome.MOVED && placed.grounded()
+                    && RideSteering.reachable(at.point(), placed.position(), player.width(), player.height(), STAND_CELLS, terrain))
+                return new WorldPosition(at.world(), placed.position());
         }
-        return at;
+        return SeatRules.ground(at, terrain);
     }
     private RideSteering.Probe probe(World world) {
         ChunkOwnership owned = (int x, int z) -> host.regions.owns(world, x, z, x, z);

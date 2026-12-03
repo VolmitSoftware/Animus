@@ -85,6 +85,9 @@ public abstract class RuntimeCombatWorld<P, I> implements CombatWorld {
             catch (IllegalArgumentException | IllegalStateException inactive) { /* no patrol to resume */ }
         });
     }
+    @Override public void settled(UUID npc) {
+        living.combatant(npc).ifPresent((NpcRuntime.ActiveNpc active) -> living.resumeDisplaced(active.id()));
+    }
     /**
      * Places the NPC on clear, supported ground at the destination, trying the destination's block column a little up
      * and down, in any loaded world. Unlike a step this is not swept, so it can cover any distance.

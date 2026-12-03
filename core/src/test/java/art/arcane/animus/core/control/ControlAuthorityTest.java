@@ -77,6 +77,15 @@ class ControlAuthorityTest {
         inbox.heartbeat(ControlLoop.LIFETIME_NANOS);
         assertEquals("expired",loop.propose(ControlLoop.LIFETIME_NANOS,Vec3.ZERO,0,0,inbox.snapshot()).reason());
     }
+    @Test void aBodyAlreadyPastItsLeashMayOnlyHeadBackTowardItsAnchor() {
+        ControlInbox inbox=new ControlInbox(0); inbox.offer(FORWARD,0);
+        ControlLoop loop=new ControlLoop(Vec3.ZERO,0,ControlLoop.Limits.ride(new RideSettings("animus.ride",4,8,120),false));
+        Vec3 away=new Vec3(0,0,20);
+        assertEquals(ControlLoop.State.LEASH,loop.propose(ControlLoop.STEP_NANOS,away,0,0,inbox.snapshot()).state(),"facing away from the anchor");
+        ControlLoop.Proposal home=loop.propose(ControlLoop.STEP_NANOS*2,away,180,0,inbox.snapshot());
+        assertEquals(ControlLoop.State.PROPOSED,home.state(),"facing the anchor");
+        assertTrue(home.position().z()<20);
+    }
     @Test void flightFollowsTheLookPitchAndTheJumpKeyAndStaysWithinItsLeash() {
         Vec3 down = FORWARD.flight(0, 90);
         assertEquals(-1, down.y(), 1e-9); assertEquals(0, down.z(), 1e-9);

@@ -1,5 +1,6 @@
 package art.arcane.animus.core.combat;
 
+import art.arcane.animus.core.AnimusLog;
 import art.arcane.animus.core.config.CombatBudgets;
 import art.arcane.animus.core.virtual.Hitbox;
 import art.arcane.animus.core.virtual.SpatialNpcIndex;
@@ -60,6 +61,10 @@ public final class CombatEngine implements CombatOperations, AutoCloseable {
     private static final int SIGHTS_PER_EVENT = 8;
     /** Registered combat NPCs, sleeping ones included; the same bound as the NPC runtime's active NPCs. */
     public static final int MAXIMUM_REGISTERED = 10_000;
+    /** A real potion may carry any amplifier; past this one instant health and damage are already far beyond any NPC's health. */
+    private static final int MAXIMUM_AMPLIFIER = 9;
+    /** A brain whose turn failed runs again after this many ticks instead of never. */
+    private static final long FAILED_TURN_RETRY_TICKS = 20;
     private CombatBudgets budgets;
     private final CombatWorld world;
     private final ProtectionGate protection;
@@ -256,7 +261,13 @@ public final class CombatEngine implements CombatOperations, AutoCloseable {
                 CombatBrain brain = next.brain();
                 if (brain.retired() || brain.wake() != next.wake()) continue;
                 visited++;
-                schedule(brain, tick + Math.max(1, brain.update(tick)));
+                long delay;
+                try { delay = brain.update(tick); }
+                catch (RuntimeException failure) {
+                    AnimusLog.shared().routine("combat turn failures", brain.npc().toString(), "Combat turn failed for NPC " + brain.npc() + ": " + AnimusLog.cause(failure), diagnostics);
+                    delay = FAILED_TURN_RETRY_TICKS;
+                }
+                schedule(brain, tick + Math.max(1, delay));
             }
             allowance.refund(Allowance.Kind.BRAINS, brainTurns - visited);
         } finally {
@@ -268,6 +279,8 @@ public final class CombatEngine implements CombatOperations, AutoCloseable {
     }
 
     long now() { return tick; }
+    /** Vanilla's instant effect amount, {@code base << amplifier}, with the amplifier held where the shift cannot overflow. */
+    static int potency(int base, int amplifier) { return base << Math.clamp(amplifier, 0, MAXIMUM_AMPLIFIER); }
     /** Where this engine counts each NPC's fights; nowhere until a platform names a store. */
     public void statistics(CombatStatistics.Sink sink) { statistics = Objects.requireNonNull(sink); }
     void count(UUID npc, CombatStatistics.Counter counter, double amount) { statistics.add(npc, counter, amount); }
@@ -869,7 +882,9 @@ public final class CombatEngine implements CombatOperations, AutoCloseable {
         }
         CombatBrain defender = brains.get(target.ref().id());
         if (effect.id().equals("minecraft:instant_health")) {
-            world.heal(target.ref().id(), (int) (intensity * (4 << effect.amplifier()) + .5));
+            int amount = (int) (intensity * potency(4, effect.amplifier()) + .5);
+            if (amount < 1) return false;
+            world.heal(target.ref().id(), amount);
             return true;
         }
         if (defender == null) return false;
@@ -878,7 +893,9 @@ public final class CombatEngine implements CombatOperations, AutoCloseable {
             return true;
         }
         if (!effect.id().equals("minecraft:instant_damage")) return false;
-        double mitigated = defender.mitigate(attacker, from, (int) (intensity * (6 << effect.amplifier()) + .5), resolve(attacker), CombatWorld.DamageKind.PROJECTILE);
+        int amount = (int) (intensity * potency(6, effect.amplifier()) + .5);
+        if (amount < 1) return false;
+        double mitigated = defender.mitigate(attacker, from, amount, resolve(attacker), CombatWorld.DamageKind.PROJECTILE);
         if (mitigated <= 0) return false;
         CombatWorld.DamageOutcome outcome = damageNpc(defender.npc(), attacker, CombatWorld.DamageCause.EFFECT, mitigated);
         if (outcome.status() == CombatWorld.DamageStatus.APPLIED) afterVirtualHit(defender, attacker, from, target, 0, outcome.killed());
@@ -1007,11 +1024,11 @@ public final class CombatEngine implements CombatOperations, AutoCloseable {
             CombatSettings.Effect effect = shot.potion().get();
             if (effect.id().equals("minecraft:instant_health")) {
                 if (!brain.settings().health().defense().takes(HealthSettings.DamageSource.PROJECTILES)) return none;
-                world.heal(npc, 4 << effect.amplifier());
+                world.heal(npc, potency(4, effect.amplifier()));
                 return none;
             }
             if (!effect.id().equals("minecraft:instant_damage")) return none;
-            return strike(brain, shot.shooter(), shot.from(), target, 6 << effect.amplifier(), 0, CombatWorld.DamageKind.PROJECTILE, CombatWorld.DamageCause.EFFECT);
+            return strike(brain, shot.shooter(), shot.from(), target, potency(6, effect.amplifier()), 0, CombatWorld.DamageKind.PROJECTILE, CombatWorld.DamageCause.EFFECT);
         }
         if (shot.damage() <= 0) {
             if (!brain.settings().health().defense().accepts(shot.shooter().kind(), CombatWorld.DamageKind.PROJECTILE)) return none;

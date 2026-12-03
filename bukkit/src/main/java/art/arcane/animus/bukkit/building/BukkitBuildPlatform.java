@@ -13,6 +13,7 @@ import art.arcane.animus.core.navigation.VoxelSnapshot;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -20,9 +21,14 @@ import org.bukkit.Server;
 import org.bukkit.SoundCategory;
 import org.bukkit.World;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
 import org.bukkit.block.Container;
+import org.bukkit.block.TileState;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.Player;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 
@@ -88,6 +94,35 @@ public final class BukkitBuildPlatform implements BuildService.Platform<Player, 
         if (block == null || data == null) return false;
         block.setBlockData(data, false);
         return true;
+    }
+
+    /** A break fires before the block goes, a place after it is set and is undone when cancelled, as the server's own do. */
+    @Override public boolean placeAs(UUID starter, String world, BlockPos at, String state) {
+        Player player = server.getPlayer(starter);
+        Block block = loaded(world, at);
+        BlockData data = data(state);
+        if (player == null || block == null || data == null) return false;
+        if (data.getMaterial().isAir()) {
+            BlockBreakEvent broken = new BlockBreakEvent(block, player);
+            broken.setDropItems(false);
+            broken.setExpToDrop(0);
+            server.getPluginManager().callEvent(broken);
+            return !broken.isCancelled() && place(world, at, state);
+        }
+        org.bukkit.block.BlockState replaced = block.getState();
+        block.setBlockData(data, false);
+        BlockPlaceEvent placed = new BlockPlaceEvent(block, replaced, block.getRelative(BlockFace.DOWN), new ItemStack(data.getPlacementMaterial()), player, true, EquipmentSlot.HAND);
+        server.getPluginManager().callEvent(placed);
+        if (!placed.isCancelled() && placed.canBuild()) return true;
+        replaced.update(true, false);
+        return false;
+    }
+
+    @Override public boolean online(UUID player) { return server.getPlayer(player) != null; }
+
+    @Override public boolean guarded(String world, BlockPos at) {
+        Block block = loaded(world, at);
+        return block != null && (block.getType().getHardness() < 0 || block.getState() instanceof TileState);
     }
 
     @Override public void placed(String world, BlockPos at, String state, boolean sound) {

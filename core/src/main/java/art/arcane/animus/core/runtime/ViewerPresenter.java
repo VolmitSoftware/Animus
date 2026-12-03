@@ -702,6 +702,7 @@ final class ViewerPresenter<P, I> {
     private void interact(Viewer viewer, BodyTransport.Interaction input) {
         RuntimeHost<P, I> host = service.host;
         if (!current(viewer) || host.dead(viewer.player)) return;
+        if (input.action() == BodyTransport.Action.ATTACK && host.spectator(viewer.player)) return;
         // Preview bodies are inert: no trigger, listener, selection, GUI, shop, ride or damage.
         if (viewer.preview.owns(input.body().uuid())) return;
         Presented body = viewer.visible.get(input.body().uuid());

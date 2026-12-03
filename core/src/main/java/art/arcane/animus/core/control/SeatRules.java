@@ -56,7 +56,9 @@ public final class SeatRules {
         double half = Math.max(npcWidth, PLAYER_WIDTH) / 2;
         for (Vec3 candidate : RideSteering.dismountCandidates(ground.point(), yaw, half)) {
             RideSteering.Result placed = stand.check(candidate, candidate);
-            if (placed.outcome() == RideSteering.Outcome.MOVED && placed.grounded()) return new WorldPosition(ground.world(), placed.position());
+            if (placed.outcome() == RideSteering.Outcome.MOVED && placed.grounded()
+                    && RideSteering.reachable(ground.point(), placed.position(), PLAYER_WIDTH, PLAYER_HEIGHT, STAND_CELLS, terrain))
+                return new WorldPosition(ground.world(), placed.position());
         }
         return ground;
     }
