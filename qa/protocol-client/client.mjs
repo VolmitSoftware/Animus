@@ -40,7 +40,8 @@ export function prepareNative(args, scenarioUrl, prefix = 'packet') {
   const classes = path.join(resultDir, 'classes');
   mkdirSync(classes, { recursive: true });
   const jar = path.resolve(args.get('jar') ?? path.join(homedir(), '.gradle', 'caches', 'fabric-loom', version, 'minecraft-extracted_server.jar'));
-  const libraries = path.resolve(args.get('libraries') ?? path.join(root, '.qa', `leaf-${version}`, 'libraries'));
+  assert(typeof args.get('libraries') === 'string', "--libraries is required: the server instance's libraries directory (bundler/libraries on Spigot)");
+  const libraries = path.resolve(args.get('libraries'));
   assert(existsSync(jar), `Exact ${version} vanilla server jar required: ${jar}`);
   assert(existsSync(libraries), `Server dependency directory required: ${libraries}`);
   const javaHome = args.get('java-home') ?? (existsSync('/opt/homebrew/opt/openjdk@25/bin/java') ? '/opt/homebrew/opt/openjdk@25' : process.env.JAVA_HOME);

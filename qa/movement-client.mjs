@@ -17,10 +17,8 @@ const passed = (name, detail = {}) => { checks.push({ name, ...detail }); consol
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 const near = (a, b, tolerance = .00001) => assert(distance(a, b) <= tolerance, `${JSON.stringify(a)} differs from ${JSON.stringify(b)}`);
 const fields = text => Object.fromEntries([...text.matchAll(/([\w-]+)=([^ ;|]+)/g)].map(match => [match[1], match[2]]));
-const vector = (text, label) => {
-  const m = text.match(new RegExp(`${label}=Vec3\\[x=([^,]+), y=([^,]+), z=([^\\]]+)\\]`));
-  return m && { x: Number(m[1]), y: Number(m[2]), z: Number(m[3]) };
-};
+const copied = (e, prefix) => (e.actions ?? []).filter(a => a.startsWith(`copy ${prefix}`)).map(a => a.slice(5).split('\t')[0])[0];
+const deleted = npc => new RegExp(`Deleted ${npc}(?:; tx \\S+)? \\[Undo\\]`);
 const origin = { world: 'world', x: .5, y: 61, z: 3.5, yaw: 0, pitch: 0 };
 let uuid, owner, failure, live = false, routeOwned = false;
 class Client extends NativeClient {
@@ -38,14 +36,15 @@ class Client extends NativeClient {
   async inspect(npc = id) {
     const from = this.events.length;
     await this.command(`animus inspect ${npc}`);
-    const doc = await this.wait(e => e.event === 'chat' && e.text.replace(/^\[Animus\]: /, '').startsWith('{') && e.text.includes(`"id":"${npc}"`), from);
-    const runtime = await this.wait(e => e.event === 'chat' && e.text.replace(/^\[Animus\]: /, '').startsWith(`Runtime ${npc}:`), from);
-    return { document: JSON.parse(doc.text.replace(/^\[Animus\]: /, '')), runtime: runtime.text.replace(/^\[Animus\]: /, '') };
+    const doc = copied(await this.wait(e => copied(e, '{')?.includes(`"id":"${npc}"`), from), '{');
+    const runtime = copied(await this.wait(e => copied(e, `Runtime ${npc}:`), from), `Runtime ${npc}:`);
+    return { document: JSON.parse(doc), runtime };
   }
   async status(npc = id) {
     const e = await this.command(`animus navigation status ${npc}`, `Navigation ${npc}:`);
-    const f = fields(e.text);
-    return { text: e.text, state: e.text.slice(e.text.indexOf(': ') + 2).split(';')[0], route: f.route, position: vector(e.text, 'position'), tick: Number(f.tick), arrivals: Number(f.arrivals), sampled: Number(f.sampled), unavailable: Number(f.unavailable) };
+    const text = e.text.slice(e.text.indexOf(`Navigation ${npc}: `) + `Navigation ${npc}: `.length);
+    const at = text.match(/now at (\S+) (\S+) (\S+?)(?:[,;]|$)/);
+    return { text: e.text, state: text.split(/ to | at |[,;]/)[0], position: at && { x: Number(at[1]), y: Number(at[2]), z: Number(at[3]) }, arrivals: Number(text.match(/(\d+) arrivals?/)?.[1] ?? 0) };
   }
   async until(predicate, npc = id, timeout = 20_000) {
     const end = Date.now() + timeout;
@@ -55,7 +54,7 @@ class Client extends NativeClient {
   }
   async route(target, mode = 'walk', speed = 2, npc = id) {
     const e = await this.command(`animus navigation go ${npc} ${target.x} ${target.y} ${target.z} mode=${mode} speed=${speed}`, `${npc} heading to`);
-    return e.text.match(/; route (\S+)/)[1];
+    return e.text.match(/; trip (\S+)/)[1];
   }
   async arrive(target, mode = 'walk', speed = 2) {
     const from = this.events.length, route = await this.route(target, mode, speed);
@@ -69,12 +68,12 @@ class Client extends NativeClient {
     return { status, from, route };
   }
   async reset(position = origin, modules = {}) {
-    await this.command(`animus navigation stop ${id}`, 'Navigation stop requested');
+    await this.command(`animus navigation stop ${id}`, new RegExp(`Stopped ${id}'s walk|${id} is not walking anywhere`));
     const previous = this.body()?.id, from = this.events.length;
-    await this.command(`animus despawn ${id}`, 'Despawn requested');
+    await this.command(`animus despawn ${id}`, `Despawned ${id}`);
     if (previous) await this.wait(e => e.event === 'remove' && e.ids.includes(previous), from);
     const edit = `animus edit ${id} ${JSON.stringify({ position, modules })}`;
-    if (edit.length <= 256) await this.command(edit, 'Saved;');
+    if (edit.length <= 256) await this.command(edit, `Saved ${id}: `);
     else {
       const source = path.join(dataDir, 'npcs', 'movementqa', `${id}.json`);
       const definition = JSON.parse(readFileSync(source, 'utf8'));
@@ -110,7 +109,7 @@ try {
   await owner.command('execute in minecraft:overworld run tp @s 0.0 61.0 0.0 0 0', 'Teleported AnimusProofQA');
   if (owner.position?.x !== 0 || owner.position?.y !== 61 || owner.position?.z !== 0)
     await owner.wait(e => e.event === 'position' && e.x === 0 && e.y === 61 && e.z === 0, tp);
-  await owner.command(`animus create ${id} type=minecraft:player world=world x=.5 y=61 z=3.5 folder=movementqa name="Motion Guard"`, `Created dormant ${id}`); live = true;
+  await owner.command(`animus create ${id} type=minecraft:player world=world x=.5 y=61 z=3.5 folder=movementqa name="Motion Guard" spawned=false`, `Made ${id}, despawned`); live = true;
   uuid = (await owner.inspect()).document.uuid;
   await owner.command(`animusqa expect ${uuid}`, 'QA production expect');
   await owner.command(`animusqa motion expect ${uuid}`, 'QA motion expect');
@@ -132,7 +131,7 @@ try {
   await owner.click(); await owner.click(true);
   const moving = await owner.status(); assert.equal(moving.route, movingRoute); assert.equal(moving.state, 'moving');
   passed('moving NPC accepts server-aimed interactions and honors third-party cancellation');
-  await owner.command(`animus navigation stop ${id}`, 'stopped=true');
+  await owner.command(`animus navigation stop ${id}`, `Stopped ${id}'s walk`);
   const stopped = await owner.status(); await delay(800); const stable = await owner.status();
   near(stopped.position, stable.position); assert.equal(stable.arrivals, stopped.arrivals);
   passed('administrator cancellation stops authoritative movement without a late arrival');
@@ -202,13 +201,13 @@ try {
   const reusableFrom = owner.events.length;
   await owner.reset(origin, { 'animus:navigation': { enabled: true, route: id } });
   await owner.wait(e => e.event === 'chat' && e.text.includes(`QA waypoint npc=${uuid}`) && e.text.includes('waypoint=0 '), reusableFrom);
-  const reusable = await owner.status(); near(reusable.position, { x: 2.5, y: 61, z: 3.5 }); assert(reusable.text.includes('route-source='));
+  const reusable = await owner.status(); near(reusable.position, { x: 2.5, y: 61, z: 3.5 }); assert(reusable.text.includes('; route file '));
   await owner.command('animus reload', 'Reloaded; '); await delay(1000);
   const sameRoute = await owner.status(); near(sameRoute.position, reusable.position); assert.equal(sameRoute.arrivals, reusable.arrivals);
   const retainedFrom = owner.events.length;
   writeFileSync(routeFile, '{"schemaVersion":1,"points":"invalid"}');
   await owner.command('animus reload', 'Reloaded; ');
-  const retained = await owner.until(s => s.text.includes('route-error='), id, 15_000);
+  const retained = await owner.until(s => s.text.includes('; error '), id, 15_000);
   assert(retained.text.includes('last-valid-route-retained=true'));
   assert.equal(readFileSync(routeFile, 'utf8'), '{"schemaVersion":1,"points":"invalid"}', 'Route reload must preserve invalid source bytes');
   near(retained.position, reusable.position); assert.equal(retained.arrivals, reusable.arrivals);
@@ -219,7 +218,7 @@ try {
   await owner.command('animus reload', 'Reloaded; ');
   await owner.wait(e => e.event === 'chat' && e.text.includes(`QA waypoint npc=${uuid}`) && e.text.includes('waypoint=0 '), repairedFrom);
   const repairedRoute = await owner.status(); near(repairedRoute.position, { x: 4.5, y: 61, z: 3.5 });
-  assert(!repairedRoute.text.includes('route-error='));
+  assert(!repairedRoute.text.includes('; error '));
   passed('changed valid reusable route restarts from its new first point and clears prior diagnostics');
   await owner.reset(); unlinkSync(routeFile); routeOwned = false;
 
@@ -227,7 +226,7 @@ try {
   await owner.reset(origin, { 'animus:navigation': { enabled: true, mode: 'walk', speed: 3, loop: true, waitTicks: 5, points: [{ x: 1.5, y: 61, z: 3.5 }, { x: 2.5, y: 61, z: 3.5 }] } });
   const loopFirst = await owner.wait(e => e.event === 'chat' && e.text.includes(`QA waypoint npc=${uuid}`) && e.text.includes('waypoint=0 '), loopFrom);
   await owner.wait(e => e.event === 'chat' && e.text.includes(`QA waypoint npc=${uuid}`) && e.text.includes('waypoint=0 '), loopFirst.sequence + 1);
-  await owner.command(`animus navigation stop ${id}`, 'stopped=true');
+  await owner.command(`animus navigation stop ${id}`, `Stopped ${id}'s walk`);
   const loopStopped = await owner.status(); await delay(700); const loopStable = await owner.status();
   near(loopStopped.position, loopStable.position); assert.equal(loopStopped.arrivals, loopStable.arrivals);
   passed('looping waypoint routes repeat and stop without scheduling another arrival');
@@ -247,7 +246,7 @@ try {
   }
   assert(sourceChunk !== undefined, 'QA requires an observed loaded source and absent destination within one bounded leg');
   const farStart = sourceChunk * 16 + 14.5, farGoal = targetChunk * 16 + 2.5;
-  await owner.command(`animus create ${farId} type=minecraft:player world=world x=${farStart} y=100 z=8.5 folder=movementqa name="Unloaded Guard"`, `Created dormant ${farId}`);
+  await owner.command(`animus create ${farId} type=minecraft:player world=world x=${farStart} y=100 z=8.5 folder=movementqa name="Unloaded Guard" spawned=false`, `Made ${farId}, despawned`);
   await owner.command(`animus spawn ${farId}`, `Spawning ${farId}`);
   const sourceBefore = await owner.command(`animusqa motion chunk ${sourceChunk} 0 status`, 'QA chunk');
   assert(sourceBefore.text.includes('loaded=true') && sourceBefore.text.includes('forced=false'), 'Only the destination may be unavailable in this case');
@@ -259,24 +258,24 @@ try {
   assert(chunk.text.includes('loaded=false') && chunk.text.includes('forced=false'));
   const sourceAfter = await owner.command(`animusqa motion chunk ${sourceChunk} 0 status`, 'QA chunk');
   assert(sourceAfter.text.includes('loaded=true') && sourceAfter.text.includes('forced=false'));
-  assert(suspendedAgain.text.includes('unavailable terrain; no chunk loading requested'));
-  await owner.command(`animus delete ${farId}`, /Deleted [^;]*; tx /);
+  assert(suspendedAgain.text.includes('unavailable terrain, no chunk loading requested'));
+  await owner.command(`animus delete ${farId}`, deleted(farId));
   passed('unavailable destination suspends and retries without loading or forcing its chunk', { sourceChunk, targetChunk });
 
   const cancelFrom = owner.events.length;
   await owner.route({ x: 8.5, y: 61, z: 3.5 });
   owner.send('command', { text: `animus despawn ${id}` });
-  await owner.wait(e => e.event === 'chat' && e.text.includes(`Despawn requested for ${id}`), cancelFrom);
+  await owner.wait(e => e.event === 'chat' && e.text.includes(`Despawned ${id}`), cancelFrom);
   await delay(900);
   assert(!owner.body()); assert(!owner.events.slice(cancelFrom).some(e => e.event === 'chat' && e.text.includes(`QA waypoint npc=${uuid}`)));
-  await owner.command(`animus delete ${id}`, /Deleted [^;]*; tx /); live = false;
+  await owner.command(`animus delete ${id}`, deleted(id)); live = false;
   passed('despawn invalidates queued planning and prevents late movement or arrival');
 } catch (error) { failure = error; console.error(error.stack); }
 finally {
   if (owner && !owner.fatal) {
     try {
-      if (live) await owner.command(`animus delete ${id}`, /Deleted [^;]*; tx /);
-      if (existsSync(path.join(dataDir, 'npcs', 'movementqa', `${id}-unloaded.json`))) await owner.command(`animus delete ${id}-unloaded`, /Deleted [^;]*; tx /);
+      if (live) await owner.command(`animus delete ${id}`, deleted(id));
+      if (existsSync(path.join(dataDir, 'npcs', 'movementqa', `${id}-unloaded.json`))) await owner.command(`animus delete ${id}-unloaded`, deleted(`${id}-unloaded`));
       if (uuid) await owner.command(`animusqa forget ${uuid}`, 'QA production forget');
       await owner.command('animusqa motion cleanup', 'QA motion cleanup complete');
       await owner.command('fill -20 61 -20 20 72 20 air', /filled/i);

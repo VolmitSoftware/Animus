@@ -24,7 +24,7 @@ let player, failure;
 /** The stored definition, read from its file. */
 async function inspect(npc) { return JSON.parse(readFileSync(path.join(data, 'npcs', 'healthqa', `${npc}.json`), 'utf8')); }
 async function create(npc, type, x, y, z, health) {
-  await player.command(`animus create ${npc} type=${type} world=world x=${x} y=${y} z=${z} folder=healthqa`, `Created dormant ${npc}`);
+  await player.command(`animus create ${npc} type=${type} world=world x=${x} y=${y} z=${z} folder=healthqa spawned=false`, `Made ${npc}, despawned`);
   // A chat command holds 256 characters, so the module goes in as a hand edit of the definition file, which applies live.
   const file = path.join(data, 'npcs', 'healthqa', `${npc}.json`);
   const stored = JSON.parse(readFileSync(file, 'utf8'));
@@ -33,7 +33,7 @@ async function create(npc, type, x, y, z, health) {
   writeFileSync(file, JSON.stringify(stored, null, 2) + '\n');
   const edited = player.events.length;
   await delay(2000);
-  const refused = player.events.slice(edited).find(e => e.event === 'chat' && e.text.includes('Hotload refused'));
+  const refused = player.events.slice(edited).find(e => e.event === 'chat' && e.text.includes('Refused NPC '));
   assert(!refused, refused?.text);
   const document = await inspect(npc);
   const from = player.events.length;
@@ -119,7 +119,7 @@ try {
     await player.wait(e => e.event === 'spawn' && e.uuid === document.uuid, from, 20_000);
     assert.equal((await inspect(ghost)).modules['animus:health']?.dead, undefined);
     passed('revive clears the mark and brings it back', { uuid: document.uuid });
-    for (const npc of [horse, ghost]) await player.command(`animus delete ${npc}`, /Deleted [^;]*; tx /);
+    for (const npc of [horse, ghost]) await player.command(`animus delete ${npc}`, new RegExp(`Deleted ${npc}(?:; tx \\S+)? \\[Undo\\]`));
     passed('the QA NPCs are deleted');
   }
 } catch (error) {

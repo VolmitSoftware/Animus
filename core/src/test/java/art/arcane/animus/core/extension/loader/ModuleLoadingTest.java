@@ -22,7 +22,8 @@ class ModuleLoadingTest {
     @TempDir Path temp;
     private final Path api=Path.of(System.getProperty("apiJar"));
     private static final Gson JSON=new GsonBuilder().setPrettyPrinting().create();
-    @BeforeEach void reset()throws IOException {temp=temp.toRealPath();System.clearProperty("qa.module.events");for(String id:List.of("base","child","other","bad","alpha","beta","leaf","unrelated","mismatch","held"))System.clearProperty("module.init."+id);}
+    @BeforeEach void reset()throws IOException {temp=temp.toRealPath();clearLatches();}
+    @AfterAll static void clearLatches(){System.getProperties().stringPropertyNames().stream().filter(k->k.startsWith("qa.module.")||k.startsWith("qa.behavior.")||k.startsWith("module.init.")).forEach(System::clearProperty);}
     private ModuleHost host(){return new ModuleHost(Platform.PAPER,4,Duration.ofSeconds(1));}
     private static JsonObject descriptor(String id,String...dependencies){
         JsonObject d=new JsonObject();d.addProperty("schemaVersion",1);d.addProperty("id",id);d.addProperty("version","1.0.0");

@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Build public synthetic module JAR fixtures against only the active public API."""
-import argparse,hashlib,json,os,shutil,subprocess,time,zipfile
+import argparse,hashlib,json,os,re,shutil,subprocess,time,zipfile
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[2]
+API_VERSION=re.search(r"^version = '([^']+)'",(ROOT/'animus-api/build.gradle').read_text(),re.M)[1]
 parser=argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--api-jar',type=Path,default=ROOT/'animus-api/build/libs/animus-api-1.2.0-SNAPSHOT.jar')
+parser.add_argument('--api-jar',type=Path,default=ROOT/f'animus-api/build/libs/animus-api-{API_VERSION}.jar')
 parser.add_argument('--output',type=Path)
 parser.add_argument('--java-home',type=Path,default=Path('/opt/homebrew/opt/openjdk@25'))
 args=parser.parse_args();api=args.api_jar.resolve();output=(args.output or ROOT/'.qa/module-fixtures'/f'{time.time_ns()}-{os.getpid()}').resolve()

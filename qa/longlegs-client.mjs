@@ -13,11 +13,6 @@ assert(/^longlegs-[a-z0-9]+$/.test(id));
 const legTimeout = Number(args.get('leg-timeout') ?? 300) * 1000;
 const checks = [];
 const passed = (name, detail = {}) => { checks.push({ name, ...detail }); console.log(JSON.stringify({ event: 'check', status: 'passed', name, ...detail })); };
-const fields = text => Object.fromEntries([...text.matchAll(/([\w-]+)=([^ ;|]+)/g)].map(match => [match[1], match[2]]));
-const vector = (text, label) => {
-  const m = text.match(new RegExp(`${label}=Vec3\\[x=([^,]+), y=([^,]+), z=([^\\]]+)\\]`));
-  return m && { x: Number(m[1]), y: Number(m[2]), z: Number(m[3]) };
-};
 const horizontal = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 let owner, uuid, live = false;
 
@@ -25,8 +20,9 @@ class Client extends NativeClient {
   constructor(name) { super(harness, name); }
   async status() {
     const e = await this.command(`animus navigation status ${id}`, `Navigation ${id}:`);
-    const f = fields(e.text);
-    return { text: e.text, state: e.text.slice(e.text.indexOf(': ') + 2).split(';')[0], position: vector(e.text, 'position'), arrivals: Number(f.arrivals) };
+    const text = e.text.slice(e.text.indexOf(`Navigation ${id}: `) + `Navigation ${id}: `.length);
+    const at = text.match(/now at (\S+) (\S+) (\S+?)(?:[,;]|$)/);
+    return { text: e.text, state: text.split(/ to | at |[,;]/)[0], position: at && { x: Number(at[1]), y: Number(at[2]), z: Number(at[3]) }, arrivals: Number(text.match(/(\d+) arrivals?/)?.[1] ?? 0) };
   }
   /** The surface a player lands on at x z, or null over water or lava. */
   async surface(x, z) {
@@ -90,11 +86,11 @@ try {
   passed('route chosen on generated terrain', { river: { x: rx, z: rz }, water: wet, points, legs: legs.map(Math.round), protocol: toolchain.protocol });
 
   await owner.command(`execute in minecraft:overworld run tp @s ${start.x} ${start.y + 6} ${start.z}`, 'Teleported');
-  await owner.command(`animus create ${id} type=minecraft:player world=world x=${start.x} y=${start.y} z=${start.z} folder=longlegs name="Long Legs"`, `Created dormant ${id}`); live = true;
+  await owner.command(`animus create ${id} type=minecraft:player world=world x=${start.x} y=${start.y} z=${start.z} folder=longlegs name="Long Legs" spawned=false`, `Made ${id}, despawned`); live = true;
   const route = { 'animus:navigation': { enabled: true, mode: 'swim', speed: 5, loop: false, waitTicks: 10, points } };
   const edit = `animus edit ${id} ${JSON.stringify({ modules: route })}`;
   assert(edit.length <= 256, `edit command is ${edit.length} characters`);
-  await owner.command(edit, 'Saved;');
+  await owner.command(edit, `Saved ${id}: `);
   await owner.command(`animus spawn ${id}`, `Spawning ${id}`);
   const spawned = await owner.wait(e => e.event === 'spawn' && Math.abs(e.x - start.x) < 1 && Math.abs(e.z - start.z) < 1, 0, 20_000);
   uuid = spawned.uuid;

@@ -8,6 +8,7 @@ version = "${projectVersion}"
 displayName = "${projectName}"
 description = "A Manager for all things NPC."
 authors = "Volmit Software"
+displayTest = "IGNORE_SERVER_VERSION"
 
 [[dependencies.${projectId}]]
 modId = "forge"

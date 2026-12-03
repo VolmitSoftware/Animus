@@ -43,7 +43,7 @@ try {
   await command('execute in minecraft:overworld run tp @s 0.0 61.0 0.0 0 0');
   await owner.wait(e => e.event === 'position' && e.x === 0 && e.y === 61 && e.z === 0, origin);
   await command('animus combat status', 'Combat ready');
-  await command(`animus create ${id} type=minecraft:player world=world x=0 y=61 z=3 folder=combatqa name="Town Guard" spawned=false`, new RegExp(`Created ${id} at [^;]*, despawned; tx `));
+  await command(`animus create ${id} type=minecraft:player world=world x=0 y=61 z=3 folder=combatqa name="Town Guard" spawned=false`, `Made ${id}, despawned`);
   created = true;
   const from = owner.events.length;
   await command(`animus inspect ${id}`);
@@ -58,8 +58,7 @@ try {
   const cow = await spawn('cow', 0, 61, 5);
   const before = number(await observe(cow), 'health');
   const attackStart = owner.events.length;
-  const attack = await command(`animus combat attack ${id} ${cow} damage=2`, `Attack ${id}: APPLIED`);
-  assert.equal(number(attack.text, 'applied'), 2);
+  await command(`animus combat attack ${id} ${cow} damage=2`, `${id} hit for 2 damage`);
   const receipt = await owner.wait(e => e.event === 'chat' && e.text.includes(`QA real damage entity=${cow}`), attackStart);
   assert(receipt.text.includes('null-attacker=true') && receipt.text.includes('cancelled=false'));
   const damaged = await observe(cow);
@@ -68,24 +67,24 @@ try {
   passed('virtual attacker applies real Bukkit damage without a fabricated entity');
 
   await command(`animusqa combatcancel ${cow}`, 'QA armed mode=combatcancel');
-  await command(`animus combat attack ${id} ${cow} damage=2`, `Attack ${id}: CANCELLED`);
+  await command(`animus combat attack ${id} ${cow} damage=2`, `${id}'s hit did nothing: cancelled`);
   assert.equal(number(await observe(cow), 'health'), before - 2);
   passed('Animus damage event cancellation preserves real health');
 
   await command(`animusqa realcancel ${cow}`, 'QA armed mode=realcancel');
-  await command(`animus combat attack ${id} ${cow} damage=2`, `Attack ${id}: NO_CHANGE`);
+  await command(`animus combat attack ${id} ${cow} damage=2`, `${id}'s hit did nothing: the target took no damage`);
   assert.equal(number(await observe(cow), 'health'), before - 2);
   passed('Bukkit damage event cancellation preserves real health');
 
   await command(`animusqa combatteleport ${cow}`, 'QA armed mode=combatteleport');
-  await command(`animus combat attack ${id} ${cow} damage=2`, `Attack ${id}: OUT_OF_REACH`);
+  await command(`animus combat attack ${id} ${cow} damage=2`, `${id}'s hit did nothing: out of reach`);
   assert.equal(number(await observe(cow), 'health'), before - 2);
   passed('reentrant target teleport invalidates reach before damage');
 
   // Keep its entire hitbox beyond the wall while its nearest face remains inside 2.5-block reach.
   await command(`animusqa move ${cow} 0 61 5.8`, 'QA moved');
   await command('fill -1 61 4 1 64 4 stone', /Successfully filled|No blocks were filled/);
-  await command(`animus combat attack ${id} ${cow} damage=2`, `Attack ${id}: OBSTRUCTED`);
+  await command(`animus combat attack ${id} ${cow} damage=2`, `${id}'s hit did nothing: obstructed`);
   assert.equal(number(await observe(cow), 'health'), before - 2);
   await command('fill -1 61 4 1 64 4 air', /Successfully filled|No blocks were filled/);
   passed('solid obstruction blocks real damage');
@@ -116,26 +115,26 @@ try {
   passed('closed bridge rejects registration and releases the real mob for reacquisition');
 
   const editStart = owner.events.length;
-  await command(`animus edit ${id} {"name":"Renamed Guard"}`, /Saved[^;]*; tx /);
+  await command(`animus edit ${id} {"name":"Renamed Guard"}`, `Saved ${id}: `);
   await owner.wait(e => e.event === 'spawn' && e.uuid === document.uuid, editStart, 20_000);
   assert.equal(await npcHealth(), virtualHealth);
   passed('editing appearance preserves runtime health');
 
   // Restored vanilla goals may kill the original cow; policy checks need their own living target.
   const policyTarget = await spawn('cow', 0, 61, 5.8);
-  await command(`animus edit ${id} {"modules":{"animus:combat":{"enabled":false}}}`, /Saved[^;]*; tx /);
+  await command(`animus edit ${id} {"modules":{"animus:combat":{"enabled":false}}}`, `Saved ${id}: `);
   await command(`animus combat attack ${id} ${policyTarget} damage=2`, 'NPC combat is disabled');
-  await command(`animus edit ${id} {"modules":{"animus:combat":{"enabled":"true"}}}`, /Saved[^;]*; tx /);
+  await command(`animus edit ${id} {"modules":{"animus:combat":{"enabled":"true"}}}`, `Saved ${id}: `);
   await command(`animus combat attack ${id} ${policyTarget} damage=2`, 'NPC combat is disabled');
   passed('disabled combat and string booleans cannot fight');
 
-  await command(`animus edit ${id} {"modules":{"animus:combat":{"enabled":true}}}`, /Saved[^;]*; tx /);
+  await command(`animus edit ${id} {"modules":{"animus:combat":{"enabled":true}}}`, `Saved ${id}: `);
   await delay(250);
   await command(`animusqa move ${zombie} 5 61 3`, 'QA moved');
-  await command(`animus combat mob ${id} ${zombie}`, 'Mob control started');
+  await command(`animus combat mob ${id} ${zombie}`, `${id} now leads that mob`);
   const removeStart = owner.events.length;
   owner.send('command', { text: `animus despawn ${id}` });
-  await owner.wait(e => e.event === 'chat' && e.text.includes(`Despawn requested for ${id}`), removeStart);
+  await owner.wait(e => e.event === 'chat' && e.text.includes(`Despawned ${id}`), removeStart);
   await delay(200);
   const status = await command('animus combat status', 'Combat ready');
   assert(status.text.includes('manual registrations=0') && status.text.includes('controlled-mobs=0'));
@@ -148,7 +147,7 @@ try {
       await command(`animus combat mob ${id} stop`);
       await command('fill -1 61 4 1 64 4 air');
       await command('animusqa cleanup', /QA (?:combat cleanup|cleanup combat) complete/);
-      if (created) await command(`animus delete ${id}`, /Deleted [^;]*; tx /);
+      if (created) await command(`animus delete ${id}`, new RegExp(`Deleted ${id}(?:; tx \\S+)? \\[Undo\\]`));
     } catch (error) { failure ??= error; }
   }
   for (const client of clients) await client.close();

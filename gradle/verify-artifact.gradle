@@ -62,7 +62,7 @@ TaskProvider verification = tasks.register('verifyArtifact') {
             boolean versionedEntries = archive.entries().any { JarEntry entry -> !entry.directory && entry.name.startsWith('META-INF/versions/') }
             // SnakeYAML's logger is the only versioned entry, and the Bukkit jar leaves SnakeYAML to the server; its unused flag is harmless.
             require(archive.isMultiRelease() || !versionedEntries, 'versioned archive entries need a multi-release manifest')
-            List<String> required = [metadataPath, entrypoint.replace('.', '/') + '.class',
+            List<String> required = [metadataPath, 'LICENSE', 'THIRD-PARTY-NOTICES.txt', entrypoint.replace('.', '/') + '.class',
                 namespace + 'core/AnimusRuntime.class', namespace + 'core/BuildIdentity.class',
                 'art/arcane/animus/api/AnimusApi.class', 'art/arcane/animus/api/TrustedModule.class',
                 internal + 'volmlib/util/config/ConfigJson.class', internal + 'volmlib/util/director/runtime/DirectorRuntimeEngine.class',
@@ -202,6 +202,7 @@ TaskProvider verification = tasks.register('verifyArtifact') {
                 require(Pattern.compile('(?m)^modLoader\\s*=\\s*"javafml"\\s*$').matcher(metadata).find(), 'missing Java FML loader declaration')
                 require(Pattern.compile('(?m)^loaderVersion\\s*=\\s*"' + Pattern.quote(fmlRange) + '"\\s*$').matcher(metadata).find(), 'incorrect FML loader range')
                 if (platform == 'forge') {
+                    require(mods[0].displayTest == 'IGNORE_SERVER_VERSION', 'Forge must not mark servers incompatible for clients without Animus')
                     // Forge reads every mod jar as a data pack and logs "Missing data pack" for one without metadata.
                     JarEntry packEntry = archive.getJarEntry('pack.mcmeta')
                     require(packEntry != null, 'missing pack.mcmeta that Forge reads as the mod data pack')

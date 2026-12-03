@@ -127,8 +127,11 @@ pluginPackaging {
             shrinkKeep = ["-keep class !${animus.projectGroup}.internal.**,${animus.projectGroup}.** { *; }".toString(),
                 '-keep class art.arcane.animus.api.** { *; }', '-keep class art.arcane.animus.bukkit.api.** { *; }',
                 '-keep class art.arcane.animus.bukkit.event.** { *; }']
-            // gradle/shadow.gradle bundles a hand-picked part of VolmLib, so the kept classes name ones that never ship.
-            shrinkDontwarn = ["${animus.projectGroup}.internal.volmlib.**".toString(), 'com.google.auto.service.AutoService', 'java.lang.invoke.MethodHandle']
+            // gradle/shadow.gradle bundles a hand-picked part of VolmLib; these classes it leaves out are named only on paths Animus never calls.
+            shrinkDontwarn = ['collection.KList', 'plugin.ComponentText', 'scheduling.FoliaScheduler', 'inventorygui.BukkitInventoryShutdown',
+                'inventorygui.BukkitInventoryShutdown$View', 'bukkit.WorldIdentity', 'update.BukkitUpdateService', 'VolmLog']
+                .collect { String name -> "${animus.projectGroup}.internal.volmlib.util.${name}".toString() } +
+                ['com.google.auto.service.AutoService', 'java.lang.invoke.MethodHandle']
         }
     }
 }

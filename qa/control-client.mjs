@@ -31,8 +31,8 @@ class Client extends NativeClient {
     await this.wait(e => e.event === 'heartbeat' && e.enabled === enabled, from);
   }
   async status() {
-    const reply = await this.command('animus proof control status', /^Proof control (?:id=|idle)/);
-    if (reply.text.startsWith('Proof control idle')) return { idle: true, text: reply.text };
+    const reply = await this.command('animus proof control status', /^\[Animus\]: Proof control (?:id=|idle)/);
+    if (reply.text.startsWith('[Animus]: Proof control idle')) return { idle: true, text: reply.text };
     const f = fields(reply.text);
     return { ...f, ...point(f), id: Number(f.id), tick: Number(f.tick), steps: Number(f.steps), sequence: Number(f['input-sequence']) };
   }
@@ -86,7 +86,7 @@ try {
   owner = new Client('AnimusProofQA'); await owner.ready(); await owner.command('gamemode creative @s'); await owner.origin();
   await owner.command('animus proof status', 'Packet proof ready');
   peer = new Client('AnimusProofPeer'); await peer.ready();
-  await peer.command('animus proof control status', 'You do not have permission');
+  await peer.command('animus proof control status', 'No permission: animus.admin; ask an operator to grant it');
   await owner.clear(); await owner.keys({ forward: true });
   let body = await owner.body(); const firstGeneration = await owner.start(body);
   let before = await owner.status(); assert.equal(before.state, 'WAITING_INPUT'); assert.equal(before.steps, 0); assert.equal(before.sequence, 0);

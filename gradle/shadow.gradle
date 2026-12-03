@@ -39,6 +39,7 @@ tasks.named('shadowJar').configure {
     // VolmLib's shared jar is bundled for Director alone; its other packages need Bukkit and libraries Animus does not ship.
     // util/editor/ is the editor link module.
     List<String> volmLibKept = ['art/arcane/volmlib/util/localization/', 'art/arcane/volmlib/util/director/',
+        'art/arcane/volmlib/util/config/ConfigComments',
         'art/arcane/volmlib/util/config/ConfigDescription', 'art/arcane/volmlib/util/config/ConfigDoc', 'art/arcane/volmlib/util/config/ConfigExposePolicy',
         'art/arcane/volmlib/util/config/ConfigJson', 'art/arcane/volmlib/util/config/TomlCodec', 'art/arcane/volmlib/util/config/TomlSegments',
         'art/arcane/volmlib/util/format/ColorFormatter',
@@ -52,6 +53,7 @@ tasks.named('shadowJar').configure {
         path.startsWith('art/arcane/volmlib/') && !entry.directory && !volmLibKept.any { String kept -> path.startsWith(kept) }
     }
     from(new File(animusRoot, 'LICENSE'))
+    from(new File(animusRoot, 'THIRD-PARTY-NOTICES.txt'))
     archiveClassifier.set('')
 }
 tasks.named('jar').configure { enabled = false }

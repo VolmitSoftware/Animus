@@ -26,6 +26,9 @@ const state = phase === 'verify' ? JSON.parse(readFileSync(stateFile, 'utf8')) :
 assert(/^runtime-[a-z0-9]+$/.test(state.id) && state.group === 'runtimeqa', 'Only owned synthetic runtime IDs are allowed');
 assert.equal(state.version, version);
 const position = { world: 'world', x: 0, y: 61, z: 3, yaw: 0, pitch: 0 };
+const copied = (e, prefix) => (e.actions ?? []).filter(a => a.startsWith(`copy ${prefix}`)).map(a => a.slice(5).split('\t')[0])[0];
+const deleted = id => new RegExp(`Deleted ${id}(?:; tx \\S+)? \\[Undo\\]`);
+const words = field => field.slice(2).replace(/^modules\./, 'module ').replaceAll('.', ' ');
 class Client extends NativeClient {
   constructor(name) { super(harness, name); }
   current(uuid) {
@@ -59,9 +62,9 @@ class Client extends NativeClient {
   async inspect(id = state.id) {
     const from = this.events.length;
     await this.command(`animus inspect ${id}`);
-    const document = await this.wait(e => e.event === 'chat' && e.text.replace(/^\[Animus\]: /, '').startsWith('{') && e.text.includes(`"id":"${id}"`), from);
-    const runtime = await this.wait(e => e.event === 'chat' && e.text.replace(/^\[Animus\]: /, '').startsWith(`Runtime ${id}:`), from);
-    return { document: JSON.parse(document.text.replace(/^\[Animus\]: /, '')), runtime: runtime.text.replace(/^\[Animus\]: /, '') };
+    const document = copied(await this.wait(e => copied(e, '{')?.includes(`"id":"${id}"`), from), '{');
+    const runtime = copied(await this.wait(e => copied(e, `Runtime ${id}:`), from), `Runtime ${id}:`);
+    return { document: JSON.parse(document), runtime };
   }
   async look(body) {
     const from = this.events.length;
@@ -88,15 +91,15 @@ try {
   await owner.command('animus status', 'NPC runtime ready');
   passed('production runtime and exact native protocol ready', { version, protocol: toolchain.protocol, phase });
   if (phase === 'prepare') {
-    await owner.command(`animus create ${state.id} type=minecraft:player world=world x=0 y=61 z=3 folder=${state.group} name="Town Guard"`, `Created dormant ${state.id}`);
+    await owner.command(`animus create ${state.id} type=minecraft:player world=world x=0 y=61 z=3 folder=${state.group} name="Town Guard" spawned=false`, `Made ${state.id}, despawned`);
     const before = await owner.inspect();
     state.uuid = before.document.uuid;
     assert.equal(before.document.spawned, false);
-    assert(before.runtime.includes('dormant'));
+    assert(before.runtime.includes('despawned'));
     await delay(350);
     assert(!owner.current(state.uuid));
     passed('create persists a dormant individually editable definition', { uuid: state.uuid });
-    if (args.get('skin')) await owner.command(`animus edit ${state.id} ${JSON.stringify({skin: args.get('skin')})}`, 'Saved;');
+    if (args.get('skin')) await owner.command(`animus edit ${state.id} ${JSON.stringify({skin: args.get('skin')})}`, `Saved ${state.id}: `);
     await owner.command(`animus spawn ${state.id}`, `Spawning ${state.id}`);
   }
   let body = owner.current(state.uuid) ?? await owner.body(state.uuid, 0, 'Town Guard');
@@ -122,8 +125,8 @@ try {
     const hash = bytes => createHash('sha256').update(bytes).digest('hex');
     assert.equal(hash(readFileSync(source)), state.recovery.invalidSha256, 'Startup must preserve the administrator\'s invalid bytes');
     assert.equal(active.document.revision, state.revision);
-    await owner.command('animus status', 'Definition file problems: 1');
-    await owner.command('animus validate', state.recovery.field ?? '$.position.x');
+    await owner.command('animus status', '| 1 file problem, see /animus validate');
+    await owner.command('animus validate', words(state.recovery.field ?? '$.position.x'));
     await owner.command(`animus edit ${state.id} ${JSON.stringify({ name: 'Town Guard' })}`, 'Conflict:');
     assert.equal(hash(readFileSync(source)), state.recovery.invalidSha256);
     assert.equal(owner.current(state.uuid)?.id, body.id);
@@ -132,7 +135,7 @@ try {
     assert.equal(hash(valid), state.recovery.validSha256);
     writeFileSync(source, valid);
     await owner.command('animus reload', 'Reloaded; ');
-    await owner.command(`animus edit ${state.id} ${JSON.stringify({ name: 'Town Guard' })}`, 'Saved;');
+    await owner.command(`animus edit ${state.id} ${JSON.stringify({ name: 'Town Guard' })}`, `Saved ${state.id}: `);
     state.revision = (await owner.inspect()).document.revision;
     assert(state.revision > active.document.revision);
     writeFileSync(stateFile, JSON.stringify(state, null, 2) + '\n');
@@ -146,7 +149,7 @@ try {
       invalid.modules = { ...invalid.modules, 'animus:navigation': { enabled: true, mode: 'walk', speed: 'bad', points: [{ x: 0, y: 61, z: 3 }] } };
       const bad = JSON.stringify(invalid, null, 2) + '\n'; writeFileSync(source, bad);
       const field = '$.modules.animus:navigation';
-      await owner.command('animus reload', field);
+      await owner.command('animus reload', words(field));
       assert.deepEqual((await owner.inspect()).document, before);
       assert.equal(owner.current(state.uuid)?.id, currentBody.id);
       assert.equal(readFileSync(source, 'utf8'), bad);
@@ -169,7 +172,7 @@ try {
   assert.notEqual(body.id, peerBody.id);
   assert.equal(body.uuid, peerBody.uuid);
   assert((await owner.inspect()).runtime.includes('viewers=2'));
-  await peer.command('animus spawn nope', 'You do not have permission');
+  await peer.command('animus spawn nope', 'No permission: animus.npc.edit; ask an operator to grant it');
   passed('non-admin sees the same persisted UUID with an independent wire ID', { ownerId: body.id, peerId: peerBody.id });
   if (phase === 'prepare') {
     const proofFrom = owner.events.length, peerProofFrom = peer.events.length;
@@ -215,24 +218,24 @@ try {
     }
     for (const [suffix, type, world, name] of [['world', 'minecraft:player', 'animus_missing_world', 'Missing World'], ['type', 'minecraft:not_a_type', 'world', 'Missing Type']]) {
       const id = `${state.id}-${suffix}`;
-      await owner.command(`animus create ${id} type=${type} world=${world} x=0 y=61 z=3 folder=${state.group} name="${name}"`, `Created dormant ${id}`);
+      await owner.command(`animus create ${id} type=${type} world=${world} x=0 y=61 z=3 folder=${state.group} name="${name}" spawned=false`, `Made ${id}, despawned`);
       const before = (await owner.inspect(id)).document;
       await owner.command(`animus spawn ${id}`, 'Cannot spawn ');
       const after = (await owner.inspect(id)).document;
       assert.deepEqual(after, before, 'Rejected activation must preserve revision and spawned flag');
-      await owner.command(`animus delete ${id}`, /Deleted [^;]*; tx /);
+      await owner.command(`animus delete ${id}`, deleted(id));
     }
     passed('missing world and unsupported type reject before activation commit');
     // Names longer than a player profile name are presentation text, so they activate.
     const longId = `${state.id}-name`;
-    await owner.command(`animus create ${longId} type=minecraft:player world=world x=0 y=61 z=3 folder=${state.group} name="Name Longer Than Sixteen"`, `Created dormant ${longId}`);
+    await owner.command(`animus create ${longId} type=minecraft:player world=world x=0 y=61 z=3 folder=${state.group} name="Name Longer Than Sixteen" spawned=false`, `Made ${longId}, despawned`);
     const longBefore = (await owner.inspect(longId)).document;
     await owner.command(`animus spawn ${longId}`, `Spawning ${longId}`);
     const longAfter = (await owner.inspect(longId)).document;
     assert.equal(longAfter.spawned, true);
     assert.equal(longAfter.revision, longBefore.revision + 1);
     assert.equal(longAfter.name, 'Name Longer Than Sixteen');
-    await owner.command(`animus delete ${longId}`, /Deleted [^;]*; tx /);
+    await owner.command(`animus delete ${longId}`, deleted(longId));
     passed('long display name activates and deletes cleanly');
     state.revision = (await owner.inspect()).document.revision;
     writeFileSync(stateFile, JSON.stringify(state, null, 2) + '\n');
@@ -278,7 +281,7 @@ try {
     from = owner.events.length;
     const peerEditFrom = peer.events.length;
     const oldEditId = body.id;
-    await owner.command(`animus edit ${state.id} ${JSON.stringify({ name: 'Garde Étoile', position: { ...position, x: 1 } })}`, 'Saved;');
+    await owner.command(`animus edit ${state.id} ${JSON.stringify({ name: 'Garde Étoile', position: { ...position, x: 1 } })}`, `Saved ${state.id}: `);
     await owner.wait(e => e.event === 'remove' && e.ids.includes(oldEditId), from);
     body = await owner.body(state.uuid, from, 'Garde Étoile');
     peerBody = await peer.body(state.uuid, peerEditFrom, 'Garde Étoile');
@@ -301,7 +304,7 @@ try {
     await owner.command(`animus select ${state.id}`, `Selected ${state.id}`);
     from = owner.events.length;
     const peerDespawnFrom = peer.events.length;
-    await owner.command('animus despawn', `Despawn requested for ${state.id}`);
+    await owner.command('animus despawn', `Despawned ${state.id}`);
     await owner.wait(e => e.event === 'remove' && e.ids.includes(body.id), from);
     await peer.wait(e => e.event === 'remove' && e.ids.includes(peerBody.id), peerDespawnFrom);
     assert.equal((await owner.inspect()).document.spawned, false);
@@ -310,7 +313,8 @@ try {
     await owner.command('animus spawn', `Spawning ${state.id}`);
     body = await owner.body(state.uuid, from, 'Garde Étoile');
     from = owner.events.length;
-    await owner.command('animus delete', /Deleted [^;]*; tx /);
+    const asked = await owner.command('animus delete', `Delete ${state.id}, your selected NPC?`);
+    await owner.command(asked.clicks.find(c => c.endsWith(' confirm')).slice(1), deleted(state.id));
     await owner.wait(e => e.event === 'remove' && e.ids.includes(body.id), from);
     await delay(300);
     assert(!owner.current(state.uuid) && !peer.current(state.uuid));

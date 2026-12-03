@@ -8,12 +8,13 @@ const checks = [];
 let failure, owner, peer;
 try {
   owner = new NativeClient(h, 'AnimusProofQA'); await owner.ready();
+  checks.push({ name:'runtime ready', receipt:(await owner.command('animus status', 'NPC runtime ready')).text });
   await owner.command('gamemode creative @s');
   await owner.command('execute in minecraft:overworld run tp @s 0.0 61.0 0.0 0 0', 'Teleported');
   peer = new NativeClient(h, 'AnimusProofPeer'); await peer.ready();
   async function observe(label) {
     await delay(1000);
-    const message = await owner.command('animusqa motion viewer AnimusProofPeer', 'QA viewer');
+    const message = await owner.command('animusqa motion viewer AnimusProofPeer', 'QA viewer name=AnimusProofPeer');
     const batches = peer.events.filter(e => e.event === 'chunk_batch').length;
     const spawns = peer.events.filter(e => e.event === 'spawn').length;
     const entry = { name: label, receipt: message.text, batches, spawns };

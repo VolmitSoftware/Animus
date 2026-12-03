@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Self-check public API fixtures; this does not certify host/schema/server behavior."""
-import argparse, hashlib, json, os, subprocess, time
+import argparse, hashlib, json, os, re, subprocess, time
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
 HERE=Path(__file__).resolve().parent
+API_VERSION=re.search(r"^version = '([^']+)'",(ROOT/'animus-api/build.gradle').read_text(),re.M)[1]
 sha=lambda path:hashlib.sha256(path.read_bytes()).hexdigest()
 p=argparse.ArgumentParser(description=__doc__)
-p.add_argument('--api-jar',type=Path,default=ROOT/'animus-api/build/libs/animus-api-1.2.0-SNAPSHOT.jar')
+p.add_argument('--api-jar',type=Path,default=ROOT/f'animus-api/build/libs/animus-api-{API_VERSION}.jar')
 p.add_argument('--module-fixtures',type=Path,required=True)
 p.add_argument('--java-home',type=Path,default=Path('/opt/homebrew/opt/openjdk@25'))
 a=p.parse_args();api=a.api_jar.resolve();build=a.module_fixtures.resolve();receipt=json.loads((build/'build.json').read_text())

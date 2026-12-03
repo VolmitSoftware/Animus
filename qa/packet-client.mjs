@@ -221,7 +221,7 @@ try {
     await owner.command('deop AnimusProofPeer');
     const peer = new Client('AnimusProofPeer');
     await peer.ready();
-    await peer.command('animus proof status', /permission|allowed|access|Unknown or incomplete command/i);
+    await peer.command('animus proof status', 'No permission: animus.admin; ask an operator to grant it');
     passed('nonadministrator proof command denied');
     const peerBaseline = peer.events.length;
     const another = await owner.spawnBody('frog');

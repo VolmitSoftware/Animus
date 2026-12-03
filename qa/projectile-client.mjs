@@ -20,7 +20,7 @@ const passed = (name, detail = {}) => { checks.push({ name, ...detail }); consol
 let player, failure, lava;
 
 async function create(npc, type, x, y, z, health) {
-  await player.command(`animus create ${npc} type=${type} world=world x=${x} y=${y} z=${z} folder=shotqa`, `Created dormant ${npc}`);
+  await player.command(`animus create ${npc} type=${type} world=world x=${x} y=${y} z=${z} folder=shotqa spawned=false`, `Made ${npc}, despawned`);
   const file = path.join(data, 'npcs', 'shotqa', `${npc}.json`);
   const stored = JSON.parse(readFileSync(file, 'utf8'));
   stored.modules = { ...(stored.modules ?? {}), 'animus:health': health };
@@ -28,7 +28,7 @@ async function create(npc, type, x, y, z, health) {
   writeFileSync(file, JSON.stringify(stored, null, 2) + '\n');
   const edited = player.events.length;
   await delay(2000);
-  const refused = player.events.slice(edited).find(e => e.event === 'chat' && e.text.includes('Hotload refused'));
+  const refused = player.events.slice(edited).find(e => e.event === 'chat' && e.text.includes('Refused NPC '));
   assert(!refused, refused?.text);
   const uuid = JSON.parse(readFileSync(file, 'utf8')).uuid;
   const from = player.events.length;
@@ -104,7 +104,7 @@ try {
   await player.command(`setblock ${lava.x} ${lava.y} ${lava.z} minecraft:air`);
   lava = null;
 
-  for (const npc of [target, burner]) await player.command(`animus delete ${npc}`, /Deleted [^;]*; tx /);
+  for (const npc of [target, burner]) await player.command(`animus delete ${npc}`, new RegExp(`Deleted ${npc}(?:; tx \\S+)? \\[Undo\\]`));
   await player.command('scoreboard objectives remove shotkills');
   passed('the QA NPCs are deleted');
 } catch (error) {
