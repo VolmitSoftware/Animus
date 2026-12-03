@@ -976,7 +976,7 @@ public final class RegionNpcRuntime implements NpcRuntime<Player, ItemStack>, Li
     /** One definition failed to reconcile: it is logged with its stack trace and shown in inspect until it changes or the NPCs reload. */
     private void activationFailed(String id, RuntimeException failure) {
         failures.fault("activation", "npc=" + id, failure);
-        String error = "stopped after a runtime failure in activation: " + PersistedNpcService.concise(failure);
+        String error = "stopped after a runtime failure while starting: " + PersistedNpcService.concise(failure);
         RegionActor actor = actors.get(id);
         if (actor != null) actor.error = error; else definitionErrors.put(id, error);
     }
