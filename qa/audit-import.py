@@ -5,6 +5,7 @@ import collections
 import copy
 import hashlib
 import json
+import re
 from pathlib import Path
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -21,7 +22,8 @@ traits = collections.Counter()
 fields = collections.Counter()
 leaves = 0
 version = summary.get('converterVersion', 1)
-assert version in (1, 2, 3, 4, 5, 6, 7), 'Unsupported converter version'
+converter = re.search(r'CONVERTER_VERSION = (\d+);', (Path(__file__).resolve().parent.parent / 'core/src/main/java/art/arcane/animus/core/migration/CitizensImporter.java').read_text())
+assert isinstance(version, int) and 1 <= version <= int(converter.group(1)), 'Unsupported converter version'
 remapped_locations = 0
 resolved_references = 0
 unresolved_references = 0
@@ -75,6 +77,7 @@ def remap_review(original):
             if field.startswith('stats_'): statistics[field] = reviewed['sentinel'].pop(field)
     return reviewed, changes, statistics
 
+skipped = {issue.split(': ', 1)[0] for issue in summary.get('issues', [])}
 records = sorted((stage / 'records').glob('*.json'))
 assert len(records) == summary['records'] == args.expected_records, 'Record count differs'
 for record in records:
@@ -89,7 +92,7 @@ for record in records:
     expected = paths(original)
     assert len(set(expected)) == len(expected), f'Ambiguous field paths in record {key}'
     assert set(expected) == set(report['fields']), f'Incomplete field report for record {key}'
-    assert not report['validationErrors'], f'Invalid candidate {key}'
+    assert not report['validationErrors'] or f'citizens-{key}' in skipped, f'Invalid candidate {key} is not listed as skipped'
     leaves += len(expected)
     fields.update(report['fields'].values())
     original_traits = original.get('traits', {})

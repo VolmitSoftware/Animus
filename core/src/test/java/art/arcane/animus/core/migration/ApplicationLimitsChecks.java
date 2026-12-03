@@ -49,9 +49,21 @@ public final class ApplicationLimitsChecks {
                 JsonObject report=new JsonObject();report.addProperty("schemaVersion",1);report.addProperty("converterVersion",2);report.addProperty("importId",id);
                 report.addProperty("records",5000);report.addProperty("valid",5000);report.addProperty("skins",0);report.add("idMap",ids);report.add("documents",manifest);
                 Files.writeString(directory.resolve("report.json"),JsonDocuments.write(report));
-                rejects(()->ImportApplications.stage(store,id,ImportProjection.Mode.REJECT,null),"10000 transaction entries");
-                check(!Files.exists(store.resolve("state/objects/import-applications")),"oversized entry count rejected before candidate publication");
-                check(!Files.exists(directory.resolve("applications")),"no ready plan published for oversized transaction");
+                ImportApplications.Preview staged=ImportApplications.stage(store,id,ImportProjection.Mode.REJECT,null);
+                check(staged.records()==5000,"a stage over one transaction's entries plans every record");
+                rejects(()->ImportApplications.apply(store,id,staged.applicationId()),"10000 transaction entries");
+                check(!Files.exists(store.resolve("npcs")),"a single-transaction apply over the cap installs nothing");
+                List<String> committed=new ArrayList<>();
+                rejects(()->ImportApplications.apply(store,id,staged.applicationId(),(ImportJournal.Step part)->{
+                    if(committed.size()==1)throw new IOException("stopped between parts");
+                    String transaction=part.commit(UUID.randomUUID().toString());committed.add(transaction);return transaction;}),"stopped between parts");
+                check(store.read("npcs/citizens/citizens-0.json")!=null && store.read("npcs/citizens/citizens-999.json")==null,"the first part landed alone");
+                List<String> rest=ImportApplications.apply(store,id,staged.applicationId(),(ImportJournal.Step part)->part.commit(UUID.randomUUID().toString()));
+                check(rest.size()==1,"a resumed apply commits only the parts left");
+                committed.addAll(rest);
+                try(var installed=Files.list(store.resolve("npcs/citizens"))){check(installed.count()==5000,"every record installed across the parts");}
+                for(String transaction:committed.reversed())store.rollback(transaction);
+                check(!Files.exists(store.resolve("npcs/citizens")),"rolling back the parts newest first removes every record");
             }
             try(DocumentStore store=new DocumentStore(root.resolve("stage-apply-budget"))){
                 Path directory=store.resolve("imports/"+id);Files.createDirectories(directory.resolve("npcs/citizens"));

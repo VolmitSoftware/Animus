@@ -22,17 +22,13 @@ import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
 
 /** Owns durable state and the one file-mutation lane used by platform commands and extensions. */
 public final class AnimusRuntime implements AutoCloseable {
-    private static final Pattern TRANSACTION_ID = Pattern.compile("[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}");
     /** How long a stop waits for queued writes, the final flushes and the storage lock release before it gives up and logs. */
     public static final Duration SHUTDOWN_WAIT = Duration.ofSeconds(30);
     /** How often rollback receipts rotate and unnamed generated objects are removed while the server runs. */
@@ -136,9 +132,7 @@ public final class AnimusRuntime implements AutoCloseable {
     private static void rotateBackups(DocumentStore store, FileWorkSettings files) {
         System.Logger log = System.getLogger("Animus");
         try {
-            Set<String> pinned = new HashSet<>();
-            String state = store.read(CitizensDropIn.STATE);
-            if (state != null) for (Matcher found = TRANSACTION_ID.matcher(state); found.find(); ) pinned.add(found.group());
+            Set<String> pinned = CitizensDropIn.pinned(store);
             DocumentStore.Rotation rotation = store.rotateBackups(files.backupsKept(), Duration.ofDays(files.backupDays()), pinned, Instant.now());
             if (rotation.receipts() > 0)
                 log.log(System.Logger.Level.INFO, "Removed " + rotation.receipts() + " rollback receipts older than " + files.backupDays() + " days beyond the newest "

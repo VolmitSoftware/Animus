@@ -16,6 +16,12 @@ final class ImportProjection {
 
     static Result project(String importId, List<NpcDefinition> imported, Collection<NpcDefinition> active,
                           Mode mode, String label) throws IOException {
+        return project(importId,imported,active,mode,label,Set.of());
+    }
+
+    /** {@code skipped} are the ids of staged NPCs left out because they do not validate; a reference to one stays as staged. */
+    static Result project(String importId, List<NpcDefinition> imported, Collection<NpcDefinition> active,
+                          Mode mode, String label, Set<String> skipped) throws IOException {
         Objects.requireNonNull(mode);
         if(!importId.matches("[a-f0-9]{64}"))throw new IOException("Invalid import identity");
         if(imported.isEmpty() || imported.size()>10_000)throw new IOException("Application requires 1..10000 imported definitions");
@@ -53,7 +59,7 @@ final class ImportProjection {
                 JsonObject copy=new JsonObject();copy.addProperty("label",label);copy.addProperty("sourceUuid",original.uuid().toString());copy.addProperty("sourceId",original.id());
                 data.getAsJsonObject("migration").add("copy",copy);
             }
-            remapResolvedReferences(data,byLegacyId,uuids,ids);
+            remapResolvedReferences(data,byLegacyId,uuids,ids,skipped);
             // An NPC the owner moved to another folder is updated where it now lives, never installed again beside it.
             NpcDefinition moved=mode==Mode.DUPLICATE?null:currentById.get(ids.get(original.id()));
             if(moved!=null && moved.uuid().equals(uuids.get(original.uuid())))data.addProperty("group",moved.group());
@@ -78,7 +84,7 @@ final class ImportProjection {
         return new Result(definitions,uuids,replaced);
     }
 
-    private static void remapResolvedReferences(JsonObject data,Map<Integer,NpcDefinition> source,Map<UUID,UUID> uuids,Map<String,String> ids) throws IOException {
+    private static void remapResolvedReferences(JsonObject data,Map<Integer,NpcDefinition> source,Map<UUID,UUID> uuids,Map<String,String> ids,Set<String> skipped) throws IOException {
         JsonObject migration=data.getAsJsonObject("migration");
         if(!migration.has("references"))return; // Version-one archives have no normalized reference array.
         if(!migration.get("references").isJsonArray())throw new IOException("Invalid migration references");
@@ -87,6 +93,7 @@ final class ImportProjection {
             JsonObject reference=value.getAsJsonObject();
             if(!string(reference,"status").equals("resolved"))continue;
             NpcDefinition target=source.get(integer(reference,"citizensId"));
+            if(target==null && skipped.contains(string(reference,"npcId")))continue;
             if(target==null || !string(reference,"npcId").equals(target.id()) || !string(reference,"npcUuid").equals(target.uuid().toString()))
                 throw new IOException("Resolved migration reference does not match the source identity map");
             reference.addProperty("npcId",ids.get(target.id()));reference.addProperty("npcUuid",uuids.get(target.uuid()).toString());

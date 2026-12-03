@@ -255,8 +255,14 @@ public final class CitizensDropIn {
             if (!after.equals(before)) others.add(new DocumentStore.Change(art.arcane.animus.core.behavior.catalog.ServerBehaviorList.PATH,
                     before == null ? "missing" : store.hash(art.arcane.animus.core.behavior.catalog.ServerBehaviorList.PATH), after));
         }
-        DenizenDropIn.released(state, behavior);
+        if (changed.isEmpty() && others.isEmpty()) {
+            DenizenDropIn.released(state, behavior);
+            writeState(state);
+            return List.of(behavior + " is already released");
+        }
         String transaction = journal.commit(state, (String id) -> DefinitionBatch.commit(store, id, changed, expected, others));
+        DenizenDropIn.released(state, behavior);
+        writeState(state);
         List<String> errors = npcs.reload();
         List<String> lines = new ArrayList<>(List.of(Palette.success("Released " + behavior + " on " + changed.size() + " NPCs"
                 + (others.isEmpty() ? "" : " and enabled it in server-behaviors.json") + "; tx " + transaction)));
@@ -351,8 +357,8 @@ public final class CitizensDropIn {
                 .preview(save.path(), store, worlds, factorGroups);
         if (!preview.summary().get("sourceSha256").getAsString().equals(source.sha256()))
             throw new IOException(save.label() + " changed while the preview read it; if Citizens is saving it, wait and run preview again");
-        if (preview.valid() != preview.records())
-            throw new IOException(preview.records() - preview.valid() + " of " + preview.records() + " records do not convert; see imports/" + preview.id() + "/report.json");
+        if (preview.valid() == 0) throw new IOException("None of the " + preview.records() + " records convert; see imports/" + preview.id() + "/report.json");
+        List<CitizensImporter.Skipped> skipped = CitizensImporter.skipped(preview);
         ImportApplications.Preview application = ImportApplications.stage(store, preview.id(), mode, label);
         JsonObject state = new JsonObject();
         state.addProperty("schemaVersion", 1);
@@ -369,6 +375,7 @@ public final class CitizensDropIn {
         int skinsKept = conversions.has("skinsKept") ? conversions.get("skinsKept").getAsInt() : 0;
         details.add("Citizens save " + save.label() + ": " + preview.records() + " NPCs, " + preview.valid() + " valid, " + preview.skins() + " unique skins"
                 + (skinsKept > 0 ? ", " + skinsKept + " skins on non-player NPCs unused" : ""));
+        details.addAll(skippedLines(skipped, 10, "imports/" + preview.id() + "/report.json lists them under issues"));
         details.add("Folders: " + groups(preview.summary()));
         details.addAll(summaryLines(preview));
         details.add("Application " + application.mode() + ": " + application.records() + " NPCs, " + application.replacements() + " replacements");
@@ -400,6 +407,7 @@ public final class CitizensDropIn {
         if (!sources.schematics().isEmpty())
             details.add("Schematics: " + schematics.size() + " .schem/.nbt files copy on apply" + (legacy > 0 ? "; " + legacy + " old .schematic files need saving again as .schem" : ""));
         lines.add(citizensLine(preview, application, schematics.size(), legacy));
+        lines.addAll(skippedLines(skipped, 3, "/animus import citizens review lists them"));
         traders.ifPresent(lines::add);
         if (shopkeepersApplied) {
             state.add("shopkeepers", previous.get("shopkeepers").deepCopy());
@@ -418,7 +426,7 @@ public final class CitizensDropIn {
             lines.add(scripts.summary());
         }
         DenizenDropIn.reasons(store, preview.directory(), state);
-        List<String> commands = new ArrayList<>(commandBehaviors(GroupFactoring.staged(preview)));
+        List<String> commands = new ArrayList<>(commandBehaviors(installable(preview)));
         commands.addAll(shopCommands(preview.directory().resolve(CitizensShops.FOLDER)));
         commands.addAll(DenizenDropIn.stagedCommandBehaviors(store, state));
         JsonArray namespaces = new JsonArray();
@@ -463,14 +471,15 @@ public final class CitizensDropIn {
 
     /** The Citizens part of a preview in one line: what installs, and what is kept without converting. */
     private static String citizensLine(CitizensImporter.Preview preview, ImportApplications.Preview application, int schematics, int legacy) throws IOException {
-        List<JsonObject> staged = GroupFactoring.staged(preview);
+        List<JsonObject> staged = installable(preview);
         int routes = 0, behaviors = 0;
         for (JsonObject definition : staged) {
             JsonObject modules = definition.has("modules") && definition.get("modules").isJsonObject() ? definition.getAsJsonObject("modules") : new JsonObject();
             if (modules.has("animus:navigation") && modules.get("animus:navigation").isJsonObject()) routes++;
             for (String id : behaviors(definition)) if (id.startsWith("citizens:text-") || id.startsWith("citizens:commands-")) behaviors++;
         }
-        StringBuilder line = new StringBuilder("Citizens: " + count(preview.records(), "NPC"));
+        StringBuilder line = new StringBuilder("Citizens: " + count(preview.valid(), "NPC"));
+        if (preview.valid() < preview.records()) line.append(" (").append(preview.records() - preview.valid()).append(" skipped)");
         if (application.replacements() > 0) line.append(" (").append(application.replacements()).append(" replace NPCs you have)");
         if (preview.skins() > 0) line.append(", ").append(count(preview.skins(), "skin"));
         if (routes > 0) line.append(", ").append(count(routes, "patrol route"));
@@ -478,8 +487,8 @@ public final class CitizensDropIn {
         if (preview.shops() > 0) line.append(", ").append(count(preview.shops(), "Citizens shop"));
         if (schematics > 0) line.append(", ").append(count(schematics, "schematic"));
         if (legacy > 0) line.append(", ").append(count(legacy, "old .schematic file")).append(" to save again as .schem");
-        Map<String, Integer> preserved = preserved(staged);
-        if (!preserved.isEmpty()) line.append("; kept, not converted: ").append(counts(preserved));
+        Unconverted unconverted = unconverted(preview);
+        if (!unconverted.byTrait().isEmpty()) line.append("; kept, not converted: ").append(top(unconverted.byTrait(), 4));
         return line.toString();
     }
 
@@ -558,7 +567,7 @@ public final class CitizensDropIn {
 
     private List<String> applyCitizens(JsonObject state) throws IOException {
         String importId = state.get("importId").getAsString(), applicationId = state.get("applicationId").getAsString();
-        String definitions = journal.commit(state, (String transaction) -> ImportApplications.apply(store, importId, applicationId, transaction));
+        List<String> definitions = ImportApplications.apply(store, importId, applicationId, (ImportJournal.Step part) -> journal.commit(state, part));
         List<String> lines = new ArrayList<>();
         if (state.has("shopImportId")) {
             String shopImportId = state.get("shopImportId").getAsString();
@@ -566,7 +575,7 @@ public final class CitizensDropIn {
                 String shops = journal.commit(state, (String transaction) -> new ShopImporter().apply(store, shopImportId, transaction));
                 lines.add("Shops installed; tx " + shops);
             } catch (IOException | RuntimeException failure) {
-                try { journal.undo(state, definitions); }
+                try { for (String part : definitions.reversed()) journal.undo(state, part); }
                 catch (IOException | RuntimeException undo) {
                     failure.addSuppressed(undo);
                     throw new IOException("Shop import failed and the NPC import could not be rolled back (" + undo.getMessage() + "): " + failure.getMessage(), failure);
@@ -579,7 +588,7 @@ public final class CitizensDropIn {
         state.addProperty("state", "applied");
         writeState(state);
         List<String> errors = npcs.reload();
-        lines.addFirst(Palette.success("Installed import " + state.get("importId").getAsString().substring(0, 12) + "; NPCs spawn with their patrols, schedules, combat, riding, shops and builds on; tx " + definitions));
+        lines.addFirst(Palette.success("Installed import " + state.get("importId").getAsString().substring(0, 12) + "; NPCs spawn with their patrols, schedules, combat, riding, shops and builds on; tx " + String.join(", ", definitions)));
         if (copied > 0) lines.add("Copied " + copied + " schematics into schematics/");
         lines.addAll(problems(errors, FileWords.After.RELOAD, ids(state)));
         int behaviors = imported(state).stream().mapToInt((NpcDefinition definition) -> definition.json().has("behaviors") ? definition.json().getAsJsonArray("behaviors").size() : 0).sum();
@@ -647,20 +656,20 @@ public final class CitizensDropIn {
                 break;
             }
         }
-        disallowCommands(state).ifPresent(lines::add);
-        int kept = 0;
-        for (JsonElement value : state.has(COPIED) ? state.getAsJsonArray(COPIED) : new JsonArray()) {
-            Path file = store.resolve(value.getAsJsonObject().get("path").getAsString());
-            if (!Files.exists(file, LinkOption.NOFOLLOW_LINKS)) continue;
-            if (sha256(file).equals(value.getAsJsonObject().get("sha256").getAsString())) {
-                Files.delete(file);
-                WriteNotices.written(file, null);
-            }
-            else kept++;
-        }
-        if (kept > 0) lines.add(kept + " copied schematics changed since the import and were kept");
-        state.remove(COPIED);
         if (stopped == null) {
+            disallowCommands(state).ifPresent(lines::add);
+            int kept = 0;
+            for (JsonElement value : state.has(COPIED) ? state.getAsJsonArray(COPIED) : new JsonArray()) {
+                Path file = store.resolve(value.getAsJsonObject().get("path").getAsString());
+                if (!Files.exists(file, LinkOption.NOFOLLOW_LINKS)) continue;
+                if (sha256(file).equals(value.getAsJsonObject().get("sha256").getAsString())) {
+                    Files.delete(file);
+                    WriteNotices.written(file, null);
+                }
+                else kept++;
+            }
+            if (kept > 0) lines.add(kept + " copied schematics changed since the import and were kept");
+            state.remove(COPIED);
             ShopkeepersDropIn.rolledBack(state);
             DenizenDropIn.rolledBack(state);
             state.remove("transactions");
@@ -710,6 +719,38 @@ public final class CitizensDropIn {
         }
     }
 
+    /**
+     * The rollback receipts backup rotation keeps: every transaction the import state names and, while the import can be
+     * undone, every later one that wrote a document the import wrote, so {@code /animus rollback} can undo that edit first.
+     */
+    public static Set<String> pinned(DocumentStore store) throws IOException {
+        Set<String> pinned = new java.util.HashSet<>();
+        String text = store.read(STATE);
+        if (text == null) return pinned;
+        for (java.util.regex.Matcher found = java.util.regex.Pattern.compile(ImportJournal.ID).matcher(text); found.find(); ) pinned.add(found.group());
+        JsonObject state = JsonDocuments.object(text);
+        if (!applied(state) && !ShopkeepersDropIn.applied(state) && !interrupted(state)) return pinned;
+        Set<String> imported = new java.util.HashSet<>();
+        java.nio.file.attribute.FileTime earliest = null;
+        for (String transaction : ids(state)) {
+            Path receipt = store.resolve("backups/" + transaction + ".json");
+            if (!Files.isRegularFile(receipt, LinkOption.NOFOLLOW_LINKS)) continue;
+            imported.addAll(store.paths(transaction));
+            java.nio.file.attribute.FileTime written = Files.getLastModifiedTime(receipt, LinkOption.NOFOLLOW_LINKS);
+            if (earliest == null || written.compareTo(earliest) < 0) earliest = written;
+        }
+        if (earliest == null) return pinned;
+        try (DirectoryStream<Path> receipts = Files.newDirectoryStream(store.resolve("backups"), "*.json")) {
+            for (Path receipt : receipts) {
+                String name = receipt.getFileName().toString(), id = name.substring(0, name.length() - ".json".length());
+                if (!id.matches(ImportJournal.ID) || pinned.contains(id) || !Files.isRegularFile(receipt, LinkOption.NOFOLLOW_LINKS)
+                        || Files.getLastModifiedTime(receipt, LinkOption.NOFOLLOW_LINKS).compareTo(earliest) < 0) continue;
+                if (store.paths(id).stream().anyMatch(imported::contains)) pinned.add(id);
+            }
+        }
+        return pinned;
+    }
+
     /** The import id an NPC file names, or empty when it was not imported or does not read. */
     private static String importId(String npc) {
         try {
@@ -725,8 +766,12 @@ public final class CitizensDropIn {
         boolean citizens = applied(state);
         if (!citizens && !ShopkeepersDropIn.applied(state)) return stagedReview(state);
         List<String> lines = new ArrayList<>();
+        CitizensImporter.Preview preview = null;
         if (citizens) {
-            lines.add("Citizens import " + state.get("importId").getAsString().substring(0, 12) + ": " + imported(state).size() + " NPCs installed");
+            String importId = state.get("importId").getAsString();
+            preview = new CitizensImporter().readPreview(store.resolve("imports/" + importId), importId);
+            lines.add("Citizens import " + importId.substring(0, 12) + ": " + imported(state).size() + " NPCs installed");
+            lines.addAll(skippedLines(CitizensImporter.skipped(preview), 10, state.get("report").getAsString() + " lists them under issues"));
             lines.add(converted(imported(state).stream().map(NpcDefinition::json).toList()));
             lines.add(health(imported(state).stream().map(NpcDefinition::json).toList()));
         }
@@ -739,8 +784,12 @@ public final class CitizensDropIn {
         int guards = guards(imported(state));
         if (combatLimit > 0 && guards > combatLimit)
             lines.add("Combat capacity: " + guards + " guards, at most " + combatLimit + " fight or scan at once ([combat] maximumNpcs); the rest take turns");
-        Map<String, Integer> preserved = preserved(state);
-        lines.add("Kept but not converted: " + (preserved.isEmpty() ? "nothing" : counts(preserved)) + " " + DocsLink.CITIZENS.url());
+        if (preview != null) {
+            List<String> kept = unconvertedLines(unconverted(preview));
+            kept.set(kept.size() - 1, kept.getLast() + " " + DocsLink.CITIZENS.url());
+            lines.addAll(kept);
+            lines.addAll(warningLines(preview));
+        }
         if (state.has(ALLOWED_NAMESPACES) && !state.getAsJsonArray(ALLOWED_NAMESPACES).isEmpty())
             lines.add("Commands: the import added " + String.join(", ", names(state.getAsJsonArray(ALLOWED_NAMESPACES))) + " to [behaviors.actions] commandNamespaces; rollback removes " + (state.getAsJsonArray(ALLOWED_NAMESPACES).size() == 1 ? "it" : "them"));
         if (citizens) lines.add("Report " + state.get("report").getAsString() + ", per NPC under imports/" + state.get("importId").getAsString() + "/reports/");
@@ -813,8 +862,6 @@ public final class CitizensDropIn {
         }
         return count;
     }
-
-    private Map<String, Integer> preserved(JsonObject state) { return preserved(imported(state).stream().map(NpcDefinition::json).toList()); }
 
     /** Citizens data that converts to nothing Animus runs: counted by the traits kept in citizens:review. */
     static Map<String, Integer> preserved(List<JsonObject> definitions) {
@@ -1007,16 +1054,108 @@ public final class CitizensDropIn {
     /** The review counts of a staged preview, the same numbers {@code review} shows after apply. */
     static List<String> summaryLines(CitizensImporter.Preview preview) throws IOException {
         JsonObject summary = preview.summary();
-        List<JsonObject> staged = GroupFactoring.staged(preview);
+        List<JsonObject> staged = installable(preview);
         List<String> lines = new ArrayList<>(GroupFactoring.reviewLine(summary).stream().toList());
         lines.add(converted(staged));
         lines.add(health(staged));
         if (summary.has("companions")) lines.add("Also read beside the save: " + String.join(", ", names(summary.getAsJsonArray("companions")))
                 + "; " + preview.shops() + " Citizens shops install in shops/citizens/");
-        Map<String, Integer> preserved = preserved(staged);
-        lines.add("Kept, not converted: " + (preserved.isEmpty() ? "nothing" : counts(preserved)));
+        lines.addAll(unconvertedLines(unconverted(preview)));
         lines.add("Traits " + summary.getAsJsonObject("traits").size() + ", warnings " + summary.getAsJsonArray("migrationWarnings").size()
                 + ", unresolved NPC references " + summary.get("unresolvedReferences").getAsInt());
+        lines.addAll(warningLines(preview));
+        return lines;
+    }
+
+    /** The staged NPC definitions apply installs: every one but the records that do not validate. */
+    private static List<JsonObject> installable(CitizensImporter.Preview preview) throws IOException {
+        Set<String> skipped = CitizensImporter.skippedIds(preview.summary());
+        return GroupFactoring.staged(preview).stream()
+                .filter((JsonObject definition) -> !(definition.get("id") instanceof JsonPrimitive id && skipped.contains(id.getAsString()))).toList();
+    }
+
+    /** One line per skipped record, at most {@code limit}, then how many more and where {@code more} lists them. */
+    private static List<String> skippedLines(List<CitizensImporter.Skipped> skipped, int limit, String more) {
+        List<String> lines = new ArrayList<>();
+        for (CitizensImporter.Skipped record : skipped.subList(0, Math.min(limit, skipped.size())))
+            lines.add("Skipped citizens-" + record.citizensId() + " " + record.name() + ": " + record.reason());
+        if (skipped.size() > limit) lines.add(skipped.size() - limit + " more skipped; " + more);
+        return lines;
+    }
+
+    /**
+     * What the installable records keep without converting, each trait counted once per NPC: by status, then by trait,
+     * and by trait alone. Integration and no-equivalent traits come from the per-record reports; a review trait counts
+     * only when it converted to nothing, since the report marks every field of a review trait for review.
+     */
+    record Unconverted(Map<CitizensImporter.Status, Map<String, Integer>> byStatus, Map<String, Integer> byTrait) {}
+
+    static Unconverted unconverted(CitizensImporter.Preview preview) throws IOException {
+        Map<CitizensImporter.Status, Map<String, Integer>> byStatus = new java.util.EnumMap<>(CitizensImporter.Status.class);
+        Map<String, Integer> byTrait = new TreeMap<>();
+        Set<String> skipped = CitizensImporter.skippedIds(preview.summary());
+        for (String key : preview.summary().getAsJsonObject("idMap").keySet()) {
+            Path file = preview.directory().resolve("reports/" + key + ".json");
+            if (skipped.contains("citizens-" + key) || !Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) continue;
+            JsonObject fields = JsonDocuments.object(JsonDocuments.read(file)).getAsJsonObject("fields");
+            Map<CitizensImporter.Status, Set<String>> found = new java.util.EnumMap<>(CitizensImporter.Status.class);
+            for (Map.Entry<String, JsonElement> field : fields.entrySet()) {
+                CitizensImporter.Status status = CitizensImporter.Status.valueOf(field.getValue().getAsString());
+                if (status == CitizensImporter.Status.REQUIRES_INTEGRATION || status == CitizensImporter.Status.UNSUPPORTED_PRESERVED) found.computeIfAbsent(status, (CitizensImporter.Status ignored) -> new java.util.HashSet<>()).add(trait(field.getKey()));
+            }
+            Set<String> traits = new java.util.HashSet<>();
+            for (Map.Entry<CitizensImporter.Status, Set<String>> status : found.entrySet()) {
+                for (String trait : status.getValue()) byStatus.computeIfAbsent(status.getKey(), (CitizensImporter.Status ignored) -> new TreeMap<>()).merge(trait, 1, Integer::sum);
+                traits.addAll(status.getValue());
+            }
+            for (String trait : traits) byTrait.merge(trait, 1, Integer::sum);
+        }
+        for (Map.Entry<String, Integer> kept : preserved(installable(preview)).entrySet()) {
+            if (kept.getKey().equals("denizen")) continue;
+            byStatus.computeIfAbsent(CitizensImporter.Status.REQUIRES_REVIEW, (CitizensImporter.Status ignored) -> new TreeMap<>()).put(kept.getKey(), kept.getValue());
+            byTrait.merge(kept.getKey(), kept.getValue(), Integer::sum);
+        }
+        return new Unconverted(byStatus, byTrait);
+    }
+
+    /** The trait a report field belongs to, or its first segment outside {@code /traits}. */
+    private static String trait(String pointer) {
+        String[] parts = pointer.split("/", 4);
+        String segment = parts.length > 2 && parts[1].equals("traits") ? parts[2] : parts.length > 1 ? parts[1] : pointer;
+        return segment.replace("~1", "/").replace("~0", "~");
+    }
+
+    /** One line per status that kept fields, the traits with the most NPCs first. */
+    static List<String> unconvertedLines(Unconverted unconverted) {
+        if (unconverted.byStatus().isEmpty()) return new ArrayList<>(List.of("Kept, not converted: nothing"));
+        List<String> lines = new ArrayList<>();
+        for (CitizensImporter.Status status : List.of(CitizensImporter.Status.REQUIRES_REVIEW, CitizensImporter.Status.REQUIRES_INTEGRATION, CitizensImporter.Status.UNSUPPORTED_PRESERVED)) {
+            Map<String, Integer> traits = unconverted.byStatus().get(status);
+            if (traits == null) continue;
+            String kind = switch (status) {
+                case REQUIRES_REVIEW -> "review";
+                case REQUIRES_INTEGRATION -> "needs an integration";
+                default -> "no Animus equivalent";
+            };
+            lines.add("Kept, not converted (" + kind + "): " + top(traits, 6));
+        }
+        return lines;
+    }
+
+    /** The {@code limit} traits with the most NPCs, then how many more. */
+    private static String top(Map<String, Integer> traits, int limit) {
+        List<Map.Entry<String, Integer>> sorted = new ArrayList<>(traits.entrySet());
+        sorted.sort(Map.Entry.<String, Integer>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey()));
+        String listed = String.join(", ", sorted.subList(0, Math.min(limit, sorted.size())).stream().map((Map.Entry<String, Integer> entry) -> entry.getKey() + " " + entry.getValue()).toList());
+        return sorted.size() > limit ? listed + " and " + (sorted.size() - limit) + " more traits" : listed;
+    }
+
+    /** The first three migration warnings, then how many more the report lists. */
+    private static List<String> warningLines(CitizensImporter.Preview preview) {
+        JsonArray warnings = preview.summary().has("migrationWarnings") ? preview.summary().getAsJsonArray("migrationWarnings") : new JsonArray();
+        List<String> lines = new ArrayList<>();
+        for (int index = 0; index < Math.min(3, warnings.size()); index++) lines.add("Warning: " + warnings.get(index).getAsString());
+        if (warnings.size() > 3) lines.add(warnings.size() - 3 + " more warnings in imports/" + preview.id() + "/report.json");
         return lines;
     }
 
@@ -1024,10 +1163,6 @@ public final class CitizensDropIn {
         List<String> names = new ArrayList<>();
         for (JsonElement name : array) names.add(name.getAsString());
         return names;
-    }
-
-    private static String counts(Map<String, Integer> counts) {
-        return String.join(", ", counts.entrySet().stream().map((Map.Entry<String, Integer> entry) -> entry.getKey() + " " + entry.getValue()).toList());
     }
 
     /**

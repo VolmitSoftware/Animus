@@ -191,8 +191,8 @@ public final class CitizensImporter {
                     for (String trait : traits.keySet()) increment(counts, trait);
                     if (traits.has("sentinel") && traits.get("sentinel").isJsonObject())
                         traits.getAsJsonObject("sentinel").keySet().forEach(field -> increment(sentinelFields, field));
-                    String type = scalar(traits, "type", "PLAYER").toLowerCase(Locale.ROOT);
-                    increment(types, type);
+                    String type = scalar(traits, "type", "PLAYER");
+                    increment(types, type.toLowerCase(Locale.ROOT));
                     JsonObject definition = new JsonObject();
                     definition.addProperty("schemaVersion", NpcDefinition.SCHEMA_VERSION);
                     definition.addProperty("revision", 1);
@@ -201,7 +201,7 @@ public final class CitizensImporter {
                     definition.addProperty("id", "citizens-" + key);
                     definition.addProperty("group", "citizens"); // Set to the NPC's world folder once its location is known.
                     definition.addProperty("name", scalar(record, "name", "Citizen " + key));
-                    definition.addProperty("type", type.contains(":") ? type : "minecraft:" + type);
+                    definition.addProperty("type", type.contains(":") ? type.toLowerCase(Locale.ROOT) : "minecraft:" + EntityAliases.current(type));
                     definition.addProperty("spawned", !new JsonPrimitive(false).equals(traits.get("spawned")));
                     JsonObject migration = new JsonObject();
                     migration.addProperty("importId", id);
@@ -252,7 +252,7 @@ public final class CitizensImporter {
                     for (String warning : presentationWarnings) migrationWarnings.add("citizens-" + key + ": " + warning);
                     JsonObject modules = new JsonObject();
                     if (traits.has("sentinel")) {
-                        SentinelMapping.Result combat = SentinelMapping.convertRaw(reviewed.get("sentinel"), reviewed.get("equipment"), references);
+                        SentinelMapping.Result combat = SentinelMapping.convertRaw(reviewed.get("sentinel"), reviewed.get("equipment"), references, npcUuids);
                         modules.add("animus:combat", combat.module());
                         combat.health().ifPresent((JsonObject health) -> modules.add(HealthSettings.MODULE, health));
                         if (reviewed.get("sentinel").isJsonObject()) {
@@ -507,6 +507,44 @@ public final class CitizensImporter {
                 "run /animus import preview <file> again and apply the import id it reports");
     }
 
+    /** A staged record that does not validate, so apply leaves it out: its Citizens id, its name and the first error. */
+    public record Skipped(int citizensId, String name, String reason) {}
+
+    /** The NPC ids, such as {@code citizens-4}, of the staged records that do not validate, from the report's issues. */
+    static Set<String> skippedIds(JsonObject summary) {
+        Set<String> ids = new HashSet<>();
+        if (!(summary.get("issues") instanceof JsonArray issues)) return ids;
+        for (JsonElement issue : issues) {
+            if (!issue.isJsonPrimitive()) continue;
+            String text = issue.getAsString();
+            int colon = text.indexOf(": ");
+            if (colon > 0 && text.substring(0, colon).matches("[a-z0-9][a-z0-9_-]{0,62}-[0-9]+")) ids.add(text.substring(0, colon));
+        }
+        return ids;
+    }
+
+    /** Whether a staged NPC document path belongs to one of {@code skipped}. */
+    static boolean skipped(String path, Set<String> skipped) {
+        return path.startsWith("npcs/") && skipped.contains(path.substring(path.lastIndexOf('/') + 1, path.length() - 5));
+    }
+
+    /** The Citizens records of a preview that do not validate, oldest id first, named as the save names them. */
+    public static List<Skipped> skipped(Preview preview) throws IOException {
+        List<Skipped> skipped = new ArrayList<>();
+        if (!(preview.summary().get("issues") instanceof JsonArray issues)) return skipped;
+        for (JsonElement issue : issues) {
+            String text = issue.getAsString();
+            if (!text.matches("citizens-[0-9]+: .*")) continue;
+            String key = text.substring("citizens-".length(), text.indexOf(": "));
+            Path record = preview.directory().resolve("records/" + key + ".json");
+            String name = Files.isRegularFile(record) ? scalar(JsonDocuments.object(JsonDocuments.read(record)), "name", "Citizen " + key) : "Citizen " + key;
+            String errors = text.substring(text.indexOf(": ") + 2);
+            skipped.add(new Skipped(Integer.parseInt(key), name, errors.contains("; ") ? errors.substring(0, errors.indexOf("; ")) : errors));
+        }
+        skipped.sort(Comparator.comparingInt(Skipped::citizensId));
+        return skipped;
+    }
+
     public Preview readPreview(Path directory, String id) throws IOException {
         try {
             JsonObject summary = JsonDocuments.object(JsonDocuments.read(directory.resolve("report.json")));
@@ -532,7 +570,8 @@ public final class CitizensImporter {
         if (!id.matches("[a-f0-9]{64}")) throw new IOException("Invalid import ID");
         Path staged = store.resolve("imports/" + id);
         Preview preview = readPreview(staged, id);
-        if (preview.records() == 0 || preview.valid() != preview.records()) throw new IOException("Import has invalid records; see imports/" + id + "/report.json");
+        if (preview.valid() == 0) throw new IOException("No record of the import converts; see imports/" + id + "/report.json");
+        Set<String> skipped = skippedIds(preview.summary());
         String receiptPath = "imports/" + id + "/receipt.json";
         String existing = store.read(receiptPath);
         if (existing != null) {
@@ -556,6 +595,7 @@ public final class CitizensImporter {
         for (var document : documents.entrySet()) {
             String relative = document.getKey();
             if (!relative.matches(BUNDLE_PATH)) throw new IOException("Invalid bundle path: " + relative);
+            if (skipped(relative, skipped)) continue;
             String content = JsonDocuments.read(store.resolve("imports/" + id + "/" + relative));
             if (!JsonDocuments.hash(content).equals(document.getValue().getAsString())) throw new IOException("Preview changed: " + relative + "; generate a new preview");
             requireCurrent(id, relative, content);
@@ -589,7 +629,7 @@ public final class CitizensImporter {
             }
             changes.add(new DocumentStore.Change(relative, "missing", content));
         }
-        if (npcCount != preview.records() || bundledSkins.size() != preview.skins() || behaviorCount != preview.behaviors() || groupCount != preview.groups() || shopCount != preview.shops() || !bundledSkins.containsAll(requiredSkins))
+        if (npcCount != preview.valid() || bundledSkins.size() != preview.skins() || behaviorCount != preview.behaviors() || groupCount != preview.groups() || shopCount != preview.shops() || !bundledSkins.containsAll(requiredSkins))
             throw new IOException("Incomplete import manifest or missing referenced skins");
         JsonObject receipt = new JsonObject();
         receipt.addProperty("importId", id);
@@ -858,13 +898,15 @@ public final class CitizensImporter {
     private static void verifyReceipt(DocumentStore store, Preview preview, String text) throws IOException {
         try {
             JsonObject receipt = JsonDocuments.object(text);
-            if (!receipt.get("importId").getAsString().equals(preview.id()) || receipt.get("records").getAsInt() != preview.records()
+            if (!receipt.get("importId").getAsString().equals(preview.id()) || receipt.get("records").getAsInt() != preview.valid()
                     || !receipt.get("state").getAsString().equals("installed")) throw new IOException("Invalid import receipt");
             Map<String, String> paths = new HashMap<>();
+            Set<String> skipped = skippedIds(preview.summary());
             for (String relative : preview.summary().getAsJsonObject("documents").keySet())
-                if (relative.startsWith("npcs/")) paths.put(relative.substring(relative.lastIndexOf('-') + 1, relative.length() - 5), relative);
+                if (relative.startsWith("npcs/") && !skipped(relative, skipped)) paths.put(relative.substring(relative.lastIndexOf('-') + 1, relative.length() - 5), relative);
             for (var entry : preview.summary().getAsJsonObject("idMap").entrySet()) {
                 String path = paths.get(entry.getKey());
+                if (path == null && skipped.stream().anyMatch((String npc) -> npc.endsWith("-" + entry.getKey()))) continue;
                 if (path == null) throw new IOException("Import manifest has no definition for source NPC " + entry.getKey());
                 String current = store.read(path);
                 if (current == null) throw new IOException("Previously applied import is incomplete: " + path);

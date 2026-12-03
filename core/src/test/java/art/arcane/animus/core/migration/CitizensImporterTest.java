@@ -98,13 +98,49 @@ class CitizensImporterTest {
             assertThrows(IOException.class, () -> importer.preview(source(text), root.resolve("out"), Map.of()));
         assertThrows(IOException.class, () -> importer.preview(source(" ".repeat(JsonDocuments.MAX_BYTES + 1)), root.resolve("out"), Map.of()));
     }
-    @Test void invalidLocationsAreReportedWithoutLosingRecords() throws Exception {
+    @Test void aRecordThatDoesNotConvertIsSkippedAndNamedWhileTheOthersInstall() throws Exception {
+        String guard = npc("1").replace("sentinel: {health: 40, targets: [MONSTERS]}", "sentinel: {guardedNPC: 2}");
+        String ghost = npc("2").replace("name: Guard", "name: Ghost").replace("x: 1.25", "x: broken");
+        CitizensImporter.Preview preview = new CitizensImporter().preview(source("npc:\n" + guard + ghost), root.resolve("out"), Map.of());
+        assertEquals(2, preview.records()); assertEquals(1, preview.valid());
+        assertTrue(preview.summary().getAsJsonArray("issues").toString().contains("$.position.x"));
+        java.util.List<CitizensImporter.Skipped> skipped = CitizensImporter.skipped(preview);
+        assertEquals(1, skipped.size());
+        assertEquals(2, skipped.getFirst().citizensId());
+        assertEquals("Ghost", skipped.getFirst().name());
+        assertTrue(skipped.getFirst().reason().startsWith("$.position.x"), skipped.getFirst().reason());
+        try (DocumentStore store = new DocumentStore(root.resolve("out"))) {
+            new CitizensImporter().apply(store, preview.id());
+            assertNotNull(store.read("npcs/old/citizens-1.json"));
+            assertNull(store.read("npcs/old/citizens-2.json"));
+            assertEquals("already-applied", new CitizensImporter().apply(store, preview.id()));
+        }
+        try (DocumentStore store = new DocumentStore(root.resolve("planned"))) {
+            CitizensImporter.Preview planned = new CitizensImporter().preview(root.resolve("saves.yml"), store, Map.of());
+            ImportApplications.Preview application = ImportApplications.stage(store, planned.id(), "reject", null);
+            assertEquals(1, application.records());
+            ImportApplications.apply(store, planned.id(), application.applicationId());
+            assertNotNull(store.read("npcs/old/citizens-1.json"), "a guard of a skipped NPC still installs");
+            assertNull(store.read("npcs/old/citizens-2.json"));
+        }
+    }
+    @Test void anImportWhereNoRecordConvertsInstallsNothing() throws Exception {
         var preview = new CitizensImporter().preview(source("npc:\n" + npc("1").replace("x: 1.25", "x: broken")), root.resolve("out"), Map.of());
         assertEquals(1, preview.records()); assertEquals(0, preview.valid());
-        assertTrue(preview.summary().getAsJsonArray("issues").toString().contains("$.position.x"));
         try (DocumentStore store = new DocumentStore(root.resolve("out"))) {
             assertThrows(IOException.class, () -> new CitizensImporter().apply(store, preview.id()));
+            assertThrows(IOException.class, () -> ImportApplications.stage(store, preview.id(), "reject", null));
+            assertNull(store.read("npcs/old/citizens-1.json"));
         }
+    }
+    @Test void legacyBukkitBodyTypesBecomeTheEntitiesTheyNameNow() throws Exception {
+        String save = "npc:\n" + npc("1").replace("type: PLAYER", "type: MUSHROOM_COW") + npc("2").replace("type: PLAYER", "type: SNOWMAN")
+                + npc("3").replace("type: PLAYER", "type: PIG_ZOMBIE");
+        CitizensImporter.Preview preview = new CitizensImporter().preview(source(save), root.resolve("out"), Map.of("old", "world"));
+        assertEquals(3, preview.valid(), preview.summary().get("issues").toString());
+        Map<String, String> bodies = Map.of("1", "minecraft:mooshroom", "2", "minecraft:snow_golem", "3", "minecraft:zombified_piglin");
+        for (Map.Entry<String, String> body : bodies.entrySet())
+            assertEquals(body.getValue(), JsonDocuments.object(Files.readString(preview.directory().resolve("npcs/world/citizens-" + body.getKey() + ".json"))).get("type").getAsString());
     }
     @Test void detectsChangedPreviewsAndIdentityCollisions() throws Exception {
         var importer = new CitizensImporter();

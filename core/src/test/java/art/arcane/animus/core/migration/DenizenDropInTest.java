@@ -228,6 +228,26 @@ class DenizenDropInTest {
         }
     }
 
+    /** A release whose commit fails leaves the behavior held, so a release after the cause is fixed installs it. */
+    @Test void aReleaseThatFailsStaysHeld() throws Exception {
+        leaveServerFolders("guards");
+        try (DocumentStore store = new DocumentStore(root.resolve("plugins/Animus"))) {
+            NpcRepository npcs = new NpcRepository(store); npcs.loadForStartup();
+            CitizensDropIn flow = dropIn(store, npcs);
+            flow.preview("reject", Optional.empty(), Map.of(), false);
+            flow.applyStaged();
+            Path file = store.resolve(banker(npcs).path());
+            JsonObject edited = art.arcane.animus.core.storage.JsonDocuments.object(Files.readString(file));
+            edited.addProperty("name", "Teller");
+            Files.writeString(file, art.arcane.animus.core.storage.JsonDocuments.write(edited));
+            assertThrows(IOException.class, () -> flow.releaseDenizen("denizen:interact/bank_interact", true));
+            assertFalse(joined(flow.heldDenizen()).contains("denizen:interact/bank_interact (released)"), joined(flow.heldDenizen()));
+            npcs.reload();
+            String released = joined(flow.releaseDenizen("denizen:interact/bank_interact", true));
+            assertTrue(released.contains("Released denizen:interact/bank_interact on 1 NPCs; tx "), released);
+        }
+    }
+
     @Test void denizenReasonsNameTheBehaviorsTheScriptsBecame() throws Exception {
         leaveServerFolders();
         try (DocumentStore store = new DocumentStore(root.resolve("plugins/Animus"))) {

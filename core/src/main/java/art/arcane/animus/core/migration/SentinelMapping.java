@@ -39,8 +39,6 @@ final class SentinelMapping {
     private static final double WALKING_SPEED = 4.3;
     private static final Map<String, String> CATEGORIES = Map.of("PLAYER", "players", "PLAYERS", "players", "NPC", "npcs", "NPCS", "npcs",
             "MONSTER", "monsters", "MONSTERS", "monsters", "MOB", "mobs", "MOBS", "mobs", "PASSIVE_MOB", "animals", "PASSIVE_MOBS", "animals");
-    private static final Map<String, String> ENTITY_ALIASES = Map.of("ENDERMEN", "enderman", "SNOWMEN", "snow_golem", "SNOWMAN", "snow_golem", "IRON_GOLEMS", "iron_golem",
-            "ZOMBIE_PIGMEN", "zombified_piglin", "PIGZOMBIE", "zombified_piglin", "MUSHROOM_COW", "mooshroom");
     private static final Map<String, String> EFFECT_ALIASES = Map.ofEntries(Map.entry("SLOW", "slowness"), Map.entry("FAST_DIGGING", "haste"),
             Map.entry("SLOW_DIGGING", "mining_fatigue"), Map.entry("INCREASE_DAMAGE", "strength"), Map.entry("HEAL", "instant_health"), Map.entry("HARM", "instant_damage"),
             Map.entry("JUMP", "jump_boost"), Map.entry("CONFUSION", "nausea"), Map.entry("DAMAGE_RESISTANCE", "resistance"));
@@ -60,8 +58,9 @@ final class SentinelMapping {
         return field.startsWith("stats_") ? Disposition.STATISTIC : Disposition.UNKNOWN;
     }
 
-    static Result convertRaw(JsonElement sentinel, JsonElement equipment, JsonArray references) {
-        if (sentinel != null && sentinel.isJsonObject()) return convert(sentinel.getAsJsonObject(), equipment, references);
+    /** {@code npcs} are the UUIDs of the NPCs in the save; a {@code uuid:} target naming one is kept, since player rules match only players. */
+    static Result convertRaw(JsonElement sentinel, JsonElement equipment, JsonArray references, Set<String> npcs) {
+        if (sentinel != null && sentinel.isJsonObject()) return convert(sentinel.getAsJsonObject(), equipment, references, npcs);
         // A record that is not an object converts to nothing, so its combat stays off and the record is only kept.
         JsonObject module = base();
         module.addProperty("enabled", false);
@@ -70,8 +69,10 @@ final class SentinelMapping {
         return new Result(module, Optional.empty(), List.of());
     }
 
-    static Result convert(JsonObject sentinel, JsonElement equipment, JsonArray references) {
-        return new Converter(sentinel, equipment, references).run();
+    static Result convert(JsonObject sentinel, JsonElement equipment, JsonArray references) { return convert(sentinel, equipment, references, Set.of()); }
+
+    static Result convert(JsonObject sentinel, JsonElement equipment, JsonArray references, Set<String> npcs) {
+        return new Converter(sentinel, equipment, references, npcs).run();
     }
 
     /** Points a converted guard at the identity the NPC it guards received in this application. */
@@ -100,9 +101,11 @@ final class SentinelMapping {
     private static final class RuleList {
         final JsonObject rules = new JsonObject();
         final JsonObject residue = new JsonObject();
+        private final Set<String> npcs;
         boolean assist;
 
-        RuleList(JsonObject list, Scope scope) {
+        RuleList(JsonObject list, Scope scope, Set<String> npcs) {
+            this.npcs = npcs;
             for (Map.Entry<String, JsonElement> entry : list.entrySet()) {
                 String kind = entry.getKey();
                 if (kind.equals("byAllInOne") || kind.equals("byMultiple")) {
@@ -117,7 +120,7 @@ final class SentinelMapping {
                 JsonArray leftover = new JsonArray();
                 for (String value : values) {
                     if (kind.equals("byEvent") && value.equals("guarded_fight") && scope == Scope.TARGETS) assist = true;
-                    else if (!rule(kind, value, rules, scope)) leftover.add(value);
+                    else if (!rule(kind, value, rules, scope, npcs)) leftover.add(value);
                 }
                 if (!leftover.isEmpty()) residue.add(kind, leftover);
             }
@@ -135,8 +138,8 @@ final class SentinelMapping {
             for (JsonElement nested : lists) {
                 Optional<JsonElement> converted = Optional.empty();
                 if (nested.isJsonObject() && scope != Scope.NESTED) {
-                    converted = kind.equals("byAllInOne") ? allInOne(nested.getAsJsonObject())
-                            : scope == Scope.IGNORES ? Optional.empty() : together(nested.getAsJsonObject());
+                    converted = kind.equals("byAllInOne") ? allInOne(nested.getAsJsonObject(), npcs)
+                            : scope == Scope.IGNORES ? Optional.empty() : together(nested.getAsJsonObject(), npcs);
                 }
                 if (converted.isEmpty()) leftover.add(nested.deepCopy());
                 else {
@@ -149,20 +152,20 @@ final class SentinelMapping {
         }
 
         /** One entity must match every entry, so the list converts only when every entry does. */
-        private static Optional<JsonElement> allInOne(JsonObject list) {
-            RuleList nested = new RuleList(list, Scope.NESTED);
+        private static Optional<JsonElement> allInOne(JsonObject list, Set<String> npcs) {
+            RuleList nested = new RuleList(list, Scope.NESTED, npcs);
             return nested.residue.isEmpty() && !nested.rules.isEmpty() ? Optional.of(nested.rules) : Optional.empty();
         }
 
         /** Each entry is checked off by a different entity; the group completes when all are. */
-        private static Optional<JsonElement> together(JsonObject list) {
+        private static Optional<JsonElement> together(JsonObject list, Set<String> npcs) {
             JsonArray parts = new JsonArray();
             for (Map.Entry<String, JsonElement> entry : list.entrySet()) {
                 List<String> values = strings(entry.getValue());
                 if (values == null) return Optional.empty();
                 for (String value : values) {
                     JsonObject part = new JsonObject();
-                    if (!rule(entry.getKey(), value, part, Scope.NESTED)) return Optional.empty();
+                    if (!rule(entry.getKey(), value, part, Scope.NESTED, npcs)) return Optional.empty();
                     parts.add(part);
                 }
             }
@@ -170,7 +173,7 @@ final class SentinelMapping {
         }
     }
 
-    private static boolean rule(String kind, String value, JsonObject rules, Scope scope) {
+    private static boolean rule(String kind, String value, JsonObject rules, Scope scope, Set<String> npcs) {
         switch (kind) {
             case "targets" -> {
                 String upper = value.toUpperCase(Locale.ROOT);
@@ -190,20 +193,20 @@ final class SentinelMapping {
             case "byOffhandItem" -> { return item(rules, "offHand", value); }
             case "byEquippedItem" -> { return item(rules, "worn", value); }
             case "byGroup" -> { return value.matches("[A-Za-z0-9_.-]{1,64}") && add(rules, "groups", value); }
-            case "byOther" -> { return other(value, rules); }
-            case "byEvent" -> { return scope == Scope.TARGETS || scope == Scope.AVOIDS ? event(value, rules) : false; }
+            case "byOther" -> { return other(value, rules, npcs); }
+            case "byEvent" -> { return scope == Scope.TARGETS || scope == Scope.AVOIDS ? event(value, rules, npcs) : false; }
             default -> { return false; }
         }
     }
 
-    private static boolean other(String value, JsonObject rules) {
+    private static boolean other(String value, JsonObject rules, Set<String> npcs) {
         int colon = value.indexOf(':');
         if (colon <= 0 || colon == value.length() - 1) return false;
         String prefix = value.substring(0, colon).toLowerCase(Locale.ROOT);
         String rest = value.substring(colon + 1);
         switch (prefix) {
             case "squad" -> { return add(rules, "squads", rest); }
-            case "uuid" -> { return canonicalUuid(rest) && add(rules, "players", rest); }
+            case "uuid" -> { return canonicalUuid(rest) && !npcs.contains(rest) && add(rules, "players", rest); }
             case "healthabove", "healthbelow" -> {
                 double percent;
                 try { percent = Double.parseDouble(rest); }
@@ -227,7 +230,7 @@ final class SentinelMapping {
         }
     }
 
-    private static boolean event(String value, JsonObject rules) {
+    private static boolean event(String value, JsonObject rules, Set<String> npcs) {
         String lower = value.toLowerCase(Locale.ROOT);
         String fight = FIGHTS.get(lower);
         JsonObject events = rules.has("events") ? rules.getAsJsonObject("events") : new JsonObject();
@@ -243,7 +246,7 @@ final class SentinelMapping {
         } else if (lower.startsWith("pv:") || lower.startsWith("ev:")) {
             String into = lower.startsWith("pv:") ? "playerAttacks" : "anyAttacks";
             JsonObject attacked = events.has(into) ? events.getAsJsonObject(into) : new JsonObject();
-            if (!label(value.substring(3), attacked)) return false;
+            if (!label(value.substring(3), attacked, npcs)) return false;
             events.add(into, attacked);
             converted = true;
         }
@@ -252,12 +255,12 @@ final class SentinelMapping {
     }
 
     /** A single Sentinel target label such as {@code zombies}, {@code player:Bob} or {@code healthbelow:50}. */
-    private static boolean label(String label, JsonObject rules) {
+    private static boolean label(String label, JsonObject rules, Set<String> npcs) {
         int colon = label.indexOf(':');
-        if (colon < 0) return rule("targets", label, rules, Scope.NESTED);
+        if (colon < 0) return rule("targets", label, rules, Scope.NESTED, npcs);
         String prefix = label.substring(0, colon).toLowerCase(Locale.ROOT);
         String kind = LABEL_KINDS.get(prefix);
-        return kind != null ? rule(kind, label.substring(colon + 1), rules, Scope.NESTED) : other(label, rules);
+        return kind != null ? rule(kind, label.substring(colon + 1), rules, Scope.NESTED, npcs) : other(label, rules, npcs);
     }
 
     private static boolean pattern(JsonObject rules, String section, String key, String value) {
@@ -284,8 +287,7 @@ final class SentinelMapping {
     private static Optional<String> entityType(String name) {
         String upper = name.toUpperCase(Locale.ROOT);
         if (!upper.matches("[A-Z_]{2,48}")) return Optional.empty();
-        String alias = ENTITY_ALIASES.get(upper);
-        if (alias != null) return Optional.of("minecraft:" + alias);
+        if (EntityAliases.renamed(upper)) return Optional.of("minecraft:" + EntityAliases.current(upper));
         String singular = upper;
         if (upper.endsWith("CHES") || upper.endsWith("XES")) singular = upper.substring(0, upper.length() - 2);
         else if (upper.endsWith("S") && !upper.endsWith("SS")) singular = upper.substring(0, upper.length() - 1);
@@ -305,6 +307,7 @@ final class SentinelMapping {
         private final JsonObject source;
         private final JsonElement equipment;
         private final JsonArray references;
+        private final Set<String> npcs;
         private final JsonObject module = base();
         private final JsonObject health = new JsonObject();
         private final JsonObject preserved = new JsonObject();
@@ -313,10 +316,11 @@ final class SentinelMapping {
         private final List<String> notes = new ArrayList<>();
         private boolean assist;
 
-        Converter(JsonObject source, JsonElement equipment, JsonArray references) {
+        Converter(JsonObject source, JsonElement equipment, JsonArray references, Set<String> npcs) {
             this.source = source;
             this.equipment = equipment;
             this.references = references;
+            this.npcs = npcs;
         }
 
         Result run() {
@@ -412,7 +416,7 @@ final class SentinelMapping {
                 keep(field, "not a target list");
                 return;
             }
-            RuleList result = new RuleList(list.getAsJsonObject(), scope);
+            RuleList result = new RuleList(list.getAsJsonObject(), scope, npcs);
             if (result.assist) assist = true;
             if (!result.rules.isEmpty()) module.add(into, result.rules);
             if (!result.residue.isEmpty()) {

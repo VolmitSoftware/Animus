@@ -127,7 +127,7 @@ class SentinelMappingTest {
                 {"killable":true,"maximumHealth":30,"armorFromEquipment":true,"knockback":true,"regenerate":true,"regenerateTicks":20,"protectedFromIgnored":false,
                  "protectFromRange":0,"death":{"experience":4},"respawn":{"delayTicks":60}}"""), health(result));
         assertFalse(health(convert("{\"invincible\":true}")).get("killable").getAsBoolean());
-        assertTrue(SentinelMapping.convertRaw(new com.google.gson.JsonPrimitive("weird"), JsonNull.INSTANCE, new JsonArray()).health().isEmpty());
+        assertTrue(SentinelMapping.convertRaw(new com.google.gson.JsonPrimitive("weird"), JsonNull.INSTANCE, new JsonArray(), Set.of()).health().isEmpty());
     }
     @Test void aRespawnTimeOfZeroKeepsTheNpcDead() {
         CombatSettings settings = settings(convert("{\"respawnTime\":0}"));
@@ -187,6 +187,13 @@ class SentinelMappingTest {
         assertEquals("[\"tnt\"]", residue.get("byInventoryItem").toString());
         assertEquals("[\"angry\"]", residue.get("byStatus").toString());
         assertFalse(result.module().getAsJsonObject("preservedSettings").has("allIgnores"), "Nothing left over");
+    }
+    @Test void aUuidTargetNamingAnNpcOfTheSaveIsKeptInsteadOfMatchingPlayers() {
+        SentinelMapping.Result result = SentinelMapping.convert(json("""
+                {"allTargets":{"byOther":["uuid:00000000-0000-0000-0000-000000000002","uuid:00000000-0000-0000-0000-000000000009"]}}"""),
+                JsonNull.INSTANCE, new JsonArray(), Set.of("00000000-0000-0000-0000-000000000002"));
+        assertEquals(Set.of("00000000-0000-0000-0000-000000000009"), settings(result).targets().players());
+        assertEquals("[\"uuid:00000000-0000-0000-0000-000000000002\"]", result.module().getAsJsonObject("preservedSettings").getAsJsonObject("allTargets").get("byOther").toString());
     }
     @Test void eventsChatAndGuardedFightsConvert() {
         SentinelMapping.Result result = convert("""
@@ -371,7 +378,7 @@ class SentinelMappingTest {
     private static List<String> strings(JsonArray array) { return array.asList().stream().map(Object::toString).toList(); }
 
     @Test void aNonObjectRecordIsPreservedAndDisabled() {
-        SentinelMapping.Result result = SentinelMapping.convertRaw(new com.google.gson.JsonPrimitive("weird"), JsonNull.INSTANCE, new JsonArray());
+        SentinelMapping.Result result = SentinelMapping.convertRaw(new com.google.gson.JsonPrimitive("weird"), JsonNull.INSTANCE, new JsonArray(), Set.of());
         assertFalse(result.module().get("enabled").getAsBoolean());
         assertEquals("weird", result.module().get("preservedSettings").getAsString());
     }

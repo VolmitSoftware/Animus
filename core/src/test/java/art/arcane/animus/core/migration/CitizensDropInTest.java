@@ -178,7 +178,7 @@ class CitizensDropInTest {
             assertTrue(staged.contains("Folders: npcs/world/ 2, npcs/world_nether/ 1"), staged);
             assertTrue(staged.contains("1 shops"), staged);
             assertFalse(staged.contains("accept"), staged);
-            assertTrue(staged.contains("Kept, not converted: denizen 1\n"), staged);
+            assertTrue(staged.contains("Kept, not converted (needs an integration): assignment 1, sentinel 1\n"), staged);
             assertTrue(staged.contains("1 .schem/.nbt files") && staged.contains("1 old .schematic"), staged);
             assertTrue(staged.endsWith("Next: /animus import citizens apply, or /animus import citizens discard"), staged);
             assertTrue(npcs.all().isEmpty());
@@ -201,7 +201,7 @@ class CitizensDropInTest {
             assertThrows(IOException.class, () -> flow.preview("reject", Optional.empty(), Map.of(), false));
 
             String review = joined(flow.reviewApplied());
-            assertTrue(review.contains("Kept but not converted: denizen 1 https://docs.") && !review.contains("waypoints 1"), "an empty waypoint set is not a kept route: " + review);
+            assertTrue(review.contains("Kept, not converted (needs an integration): assignment 1, sentinel 1 https://docs.") && !review.contains("waypoints 1"), "an empty waypoint set is not a kept route: " + review);
             assertFalse(review.contains("accept") || review.contains("Waiting"), review);
 
             JsonObject armed = guard.json().getAsJsonObject("modules").getAsJsonObject("animus:combat");
@@ -244,13 +244,13 @@ class CitizensDropInTest {
             NpcRepository npcs = new NpcRepository(store); npcs.loadForStartup();
             CitizensDropIn flow = dropIn(store, npcs);
             List<String> staged = flow.preview("reject", Optional.empty(), Map.of(), false);
-            assertEquals(List.of("Citizens: 3 NPCs, 1 schematic; kept, not converted: denizen 1",
+            assertEquals(List.of("Citizens: 3 NPCs, 1 schematic; kept, not converted: assignment 1, sentinel 1",
                     "dtlTraders: 1 shop, 5 entries, 0 issues",
                     "Next: /animus import citizens review, then /animus import citizens apply"), staged, joined(staged));
 
             String review = joined(flow.reviewApplied());
             assertTrue(review.startsWith("Staged, not installed:"), review);
-            assertTrue(review.contains("Folders: npcs/world/ 2, npcs/world_nether/ 1") && review.contains("Kept, not converted: denizen 1"), review);
+            assertTrue(review.contains("Folders: npcs/world/ 2, npcs/world_nether/ 1") && review.contains("Kept, not converted (needs an integration): assignment 1, sentinel 1"), review);
             assertTrue(review.endsWith("Next: /animus import citizens apply, or /animus import citizens discard"), review);
 
             assertEquals(List.of(art.arcane.animus.core.text.Palette.success("Discarded the staged preview; nothing was installed")), flow.discardStaged());
@@ -322,6 +322,142 @@ class CitizensDropInTest {
 
             store.rollback(edit);
             npcs.reloadAfterRollback();
+            String undone = joined(flow.rollbackApplied());
+            assertTrue(undone.contains("Citizens import undone"), undone);
+            assertTrue(npcs.all().isEmpty());
+        }
+    }
+
+    /** A record that does not convert is named in the preview and review and left out; the others install. */
+    @Test void aRecordThatDoesNotConvertIsSkippedAndNamedWhileTheOthersInstall() throws Exception {
+        Files.writeString(Files.createDirectories(root.resolve("plugins/Animus/imports")).resolve("saves.yml"), SAVES + """
+                  '4':
+                    uuid: 00000000-0000-0000-0000-000000000004
+                    name: Ghost
+                    traits:
+                      type: PLAYER
+                """);
+        try (DocumentStore store = new DocumentStore(root.resolve("plugins/Animus"))) {
+            NpcRepository npcs = new NpcRepository(store); npcs.loadForStartup();
+            CitizensDropIn flow = dropIn(store, npcs);
+            List<String> staged = flow.preview("reject", Optional.empty(), Map.of(), false);
+            assertTrue(staged.getFirst().startsWith("Citizens: 3 NPCs (1 skipped)"), joined(staged));
+            assertTrue(staged.get(1).startsWith("Skipped citizens-4 Ghost: $.position.world"), joined(staged));
+            assertTrue(joined(flow.reviewApplied()).contains("Skipped citizens-4 Ghost: $.position.world"));
+            String applied = joined(flow.applyStaged());
+            assertEquals(3, npcs.all().size(), applied);
+            assertTrue(npcs.find("citizens-4").isEmpty());
+            String review = joined(flow.reviewApplied());
+            assertTrue(review.contains("3 NPCs installed") && review.contains("Skipped citizens-4 Ghost: $.position.world"), review);
+        }
+    }
+
+    /** Fields that did not convert are counted per trait under their report status, with the first warnings. */
+    @Test void keptFieldsAreCountedByTraitAndStatusWithTheFirstWarnings() throws Exception {
+        Files.writeString(Files.createDirectories(root.resolve("plugins/Animus/imports")).resolve("saves.yml"), """
+                npc:
+                  '1':
+                    uuid: 00000000-0000-0000-0000-000000000031
+                    name: Miller
+                    traits:
+                      type: PLAYER
+                      location: {world: world, x: 1, y: 64, z: 1}
+                      mystery: {answer: 42}
+                      assignment: {assignment: mill_script}
+                  '2':
+                    uuid: 00000000-0000-0000-0000-000000000032
+                    name: Rider
+                    traits:
+                      type: PLAYER
+                      location: {world: world, x: 2, y: 64, z: 2}
+                      mystery: {answer: 1}
+                      mounttrait: {mountedon: '00000000-0000-0000-0000-0000000000ff'}
+                """);
+        try (DocumentStore store = new DocumentStore(root.resolve("plugins/Animus"))) {
+            NpcRepository npcs = new NpcRepository(store); npcs.loadForStartup();
+            CitizensDropIn flow = dropIn(store, npcs);
+            List<String> staged = flow.preview("reject", Optional.empty(), Map.of(), false);
+            assertEquals("Citizens: 2 NPCs; kept, not converted: mystery 2, assignment 1", staged.getFirst(), joined(staged));
+            String review = joined(flow.reviewApplied());
+            for (String line : List.of("Kept, not converted (needs an integration): assignment 1",
+                    "Kept, not converted (no Animus equivalent): mystery 2", "Warning: citizens-2: /traits/mounttrait/mountedon NPC reference missing"))
+                assertTrue(review.contains(line), line + " in " + review);
+            flow.applyStaged();
+            String applied = joined(flow.reviewApplied());
+            assertTrue(applied.contains("Kept, not converted (no Animus equivalent): mystery 2 https://docs."), applied);
+            assertTrue(applied.contains("Warning: citizens-2: /traits/mounttrait/mountedon NPC reference missing"), applied);
+        }
+    }
+
+    /** A rollback stopped by a later edit leaves the allow-list and the copied schematics until it finishes. */
+    @Test void aStoppedRollbackKeepsTheCopiedSchematicsAndTheCommandNamespaces() throws Exception {
+        Files.writeString(Files.createDirectories(root.resolve("plugins/Animus/imports")).resolve("saves.yml"), PATROLS);
+        Files.createDirectories(root.resolve("plugins/Builder/schematics"));
+        Files.write(root.resolve("plugins/Builder/schematics/hut.schem"), new byte[]{1, 2, 3});
+        Path config = root.resolve("plugins/Animus/config.toml");
+        try (DocumentStore store = new DocumentStore(root.resolve("plugins/Animus"))) {
+            NpcRepository npcs = new NpcRepository(store); npcs.loadForStartup();
+            CitizensDropIn flow = dropIn(store, npcs);
+            flow.preview("reject", Optional.empty(), Map.of(), false);
+            flow.applyStaged();
+            assertTrue(Files.exists(store.resolve("schematics/hut.schem")));
+            assertTrue(Files.readString(config).contains("\"citizens\""), Files.readString(config));
+            NpcRepository.Draft draft = npcs.draft("citizens-5");
+            JsonObject renamed = draft.document();
+            renamed.addProperty("name", "Night Watch");
+            String edit = npcs.apply(new NpcRepository.Draft(draft.path(), draft.expectedHash(), draft.expectedRevision(), renamed));
+            String stopped = joined(flow.rollbackApplied());
+            assertTrue(stopped.contains("Rollback stopped"), stopped);
+            assertTrue(Files.exists(store.resolve("schematics/hut.schem")), stopped);
+            assertTrue(Files.readString(config).contains("\"citizens\""), "the imported commands still need their namespace");
+
+            store.rollback(edit);
+            npcs.reloadAfterRollback();
+            String undone = joined(flow.rollbackApplied());
+            assertTrue(undone.contains("Citizens import undone"), undone);
+            assertFalse(Files.exists(store.resolve("schematics/hut.schem")), undone);
+            assertFalse(Files.readString(config).contains("\"citizens\""), Files.readString(config));
+        }
+    }
+
+    /** While the import can be undone, rotation keeps the receipt of a later edit to an imported NPC, so that edit can be undone first. */
+    @Test void backupRotationKeepsLaterEditsOfImportedNpcsWhileTheImportCanBeUndone() throws Exception {
+        Files.writeString(Files.createDirectories(root.resolve("plugins/Animus/imports")).resolve("saves.yml"), SAVES);
+        try (DocumentStore store = new DocumentStore(root.resolve("plugins/Animus"))) {
+            NpcRepository npcs = new NpcRepository(store); npcs.loadForStartup();
+            CitizensDropIn flow = dropIn(store, npcs);
+            flow.preview("reject", Optional.empty(), Map.of(), false);
+            flow.applyStaged();
+            String unrelated = store.commit(List.of(new DocumentStore.Change("npcs/town/fern.json", "missing", FERN)));
+            NpcRepository.Draft draft = npcs.draft("citizens-2");
+            JsonObject renamed = draft.document();
+            renamed.addProperty("name", "Head Baker");
+            String edit = npcs.apply(new NpcRepository.Draft(draft.path(), draft.expectedHash(), draft.expectedRevision(), renamed));
+            Set<String> pinned = CitizensDropIn.pinned(store);
+            assertTrue(pinned.contains(edit), pinned.toString());
+            assertFalse(pinned.contains(unrelated), pinned.toString());
+            Files.setLastModifiedTime(store.resolve("backups/" + unrelated + ".json"), java.nio.file.attribute.FileTime.from(java.time.Instant.EPOCH));
+            store.rotateBackups(1, java.time.Duration.ofDays(1), pinned, java.time.Instant.now().plus(java.time.Duration.ofDays(30)));
+            assertTrue(Files.exists(store.resolve("backups/" + edit + ".json")));
+            assertFalse(Files.exists(store.resolve("backups/" + unrelated + ".json")), "a receipt the import does not need rotates out");
+            List<String> stopped = flow.rollbackApplied();
+            assertEquals("Next: /animus rollback " + edit.substring(0, 8) + ", then /animus import citizens rollback", stopped.getLast(), joined(stopped));
+        }
+    }
+
+    /** A save over one transaction's 10000 entries installs in several journaled transactions that one rollback undoes. */
+    @Test void aSaveTooLargeForOneTransactionInstallsInPartsThatOneRollbackUndoes() throws Exception {
+        StringBuilder save = new StringBuilder("npc:\n");
+        for (int id = 0; id < 5000; id++)
+            save.append("  '").append(id).append("':\n    name: Villager ").append(id).append("\n    traits:\n      type: PLAYER\n      location: {world: world, x: ").append(id).append(", y: 64, z: 0}\n");
+        Files.writeString(Files.createDirectories(root.resolve("plugins/Animus/imports")).resolve("saves.yml"), save.toString());
+        try (DocumentStore store = new DocumentStore(root.resolve("plugins/Animus"))) {
+            NpcRepository npcs = new NpcRepository(store); npcs.loadForStartup();
+            CitizensDropIn flow = dropIn(store, npcs);
+            flow.preview("reject", Optional.empty(), Map.of(), false);
+            String applied = joined(flow.applyStaged());
+            assertEquals(5000, npcs.all().size(), applied);
+            assertEquals(2, JsonDocuments.object(store.read(CitizensDropIn.STATE)).getAsJsonArray("transactions").size(), applied);
             String undone = joined(flow.rollbackApplied());
             assertTrue(undone.contains("Citizens import undone"), undone);
             assertTrue(npcs.all().isEmpty());

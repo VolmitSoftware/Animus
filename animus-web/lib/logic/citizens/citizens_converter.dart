@@ -186,8 +186,8 @@ CitizensPreview convertCitizens(String original, Map<String, String> worldMap, {
         _increment(sentinelFields, field);
       }
     }
-    final String type = javaLower(_scalar(traits, 'type', 'PLAYER'));
-    _increment(types, type);
+    final String type = _scalar(traits, 'type', 'PLAYER');
+    _increment(types, javaLower(type));
     final JObject definition = JObject();
     definition.addInt('schemaVersion', npcSchemaVersion);
     definition.addInt('revision', 1);
@@ -196,7 +196,7 @@ CitizensPreview convertCitizens(String original, Map<String, String> worldMap, {
     definition.addString('id', 'citizens-$key');
     definition.addString('group', 'citizens');
     definition.addString('name', _scalar(record, 'name', 'Citizen $key'));
-    definition.addString('type', type.contains(':') ? type : 'minecraft:$type');
+    definition.addString('type', type.contains(':') ? javaLower(type) : 'minecraft:${currentEntityName(type)}');
     final JElement? spawned = traits.get('spawned');
     definition.addBool('spawned', !(spawned is JBool && !spawned.value));
     final JObject migration = JObject();
@@ -253,7 +253,7 @@ CitizensPreview convertCitizens(String original, Map<String, String> worldMap, {
     }
     final JObject modules = JObject();
     if (traits.has('sentinel')) {
-      final SentinelModules sentinel = convertSentinel(reviewed.get('sentinel'), reviewed.get('equipment'), references);
+      final SentinelModules sentinel = convertSentinel(reviewed.get('sentinel'), reviewed.get('equipment'), references, npcUuids);
       modules.add('animus:combat', sentinel.combat);
       if (sentinel.health != null) modules.add(_healthModule, sentinel.health);
       final JElement? reviewedSentinel = reviewed.get('sentinel');

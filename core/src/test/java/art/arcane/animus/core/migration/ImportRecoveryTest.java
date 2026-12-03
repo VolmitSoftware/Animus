@@ -130,7 +130,7 @@ class ImportRecoveryTest {
             assertTrue(stopped.contains("Rollback stopped: shop dtltraders:bakery was edited by hand after the import")
                     && stopped.endsWith("Next: put that edit back, then /animus import citizens rollback"), stopped);
             assertEquals(applied, transactions(store), "nothing was undone, so both stay listed");
-            assertFalse(Files.exists(store.resolve("schematics/hut.schem")), "cleanup runs even when a transaction conflicts");
+            assertTrue(Files.exists(store.resolve("schematics/hut.schem")), "a stopped rollback leaves the copied schematics for the NPCs still installed");
             assertEquals(2, npcs.all().size());
 
             Files.writeString(store.resolve("shops/dtltraders/bakery.json"), shop);
@@ -138,6 +138,7 @@ class ImportRecoveryTest {
             assertTrue(undone.contains("undone"), undone);
             assertTrue(npcs.all().isEmpty());
             assertNull(store.read("shops/dtltraders/bakery.json"));
+            assertFalse(Files.exists(store.resolve("schematics/hut.schem")), "the finished rollback removes the copied schematics");
             assertTrue(transactions(store).isEmpty());
             dropIn(store, npcs).applyStaged();
             assertEquals(2, npcs.all().size());
@@ -240,8 +241,8 @@ class ImportRecoveryTest {
             CitizensImporter.Preview citizens = new CitizensImporter().preview(SharedFixtures.fixture("shopkeepers/admin-citizens.yml"), store, Map.of());
             String application = ImportApplications.stage(store, citizens.id(), "reject", null).applicationId();
             String first = UUID.randomUUID().toString();
-            assertEquals(first, ImportApplications.apply(store, citizens.id(), application, first));
-            assertEquals(first, ImportApplications.apply(store, citizens.id(), application, UUID.randomUUID().toString()));
+            assertEquals(List.of(first), ImportApplications.apply(store, citizens.id(), application, (ImportJournal.Step part) -> part.commit(first)));
+            assertEquals(List.of(first), ImportApplications.apply(store, citizens.id(), application, (ImportJournal.Step part) -> part.commit(UUID.randomUUID().toString())));
             assertEquals("already-applied", ImportApplications.apply(store, citizens.id(), application));
 
             NpcRepository npcs = new NpcRepository(store); npcs.reload();

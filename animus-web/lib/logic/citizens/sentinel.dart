@@ -25,10 +25,21 @@ const Map<String, String> _categories = <String, String>{
   'PLAYER': 'players', 'PLAYERS': 'players', 'NPC': 'npcs', 'NPCS': 'npcs', 'MONSTER': 'monsters', 'MONSTERS': 'monsters', //
   'MOB': 'mobs', 'MOBS': 'mobs', 'PASSIVE_MOB': 'animals', 'PASSIVE_MOBS': 'animals',
 };
+/// Entity names older Bukkit versions and Sentinel write, with the ids Minecraft uses now (EntityAliases.java).
 const Map<String, String> _entityAliases = <String, String>{
-  'ENDERMEN': 'enderman', 'SNOWMEN': 'snow_golem', 'SNOWMAN': 'snow_golem', 'IRON_GOLEMS': 'iron_golem', //
-  'ZOMBIE_PIGMEN': 'zombified_piglin', 'PIGZOMBIE': 'zombified_piglin', 'MUSHROOM_COW': 'mooshroom',
+  'MUSHROOM_COW': 'mooshroom', 'SNOWMAN': 'snow_golem', 'PIG_ZOMBIE': 'zombified_piglin', 'PIGZOMBIE': 'zombified_piglin', //
+  'ZOMBIE_PIGMEN': 'zombified_piglin', 'ENDERMEN': 'enderman', 'SNOWMEN': 'snow_golem', 'IRON_GOLEMS': 'iron_golem', //
+  'ENDER_CRYSTAL': 'end_crystal', 'ENDER_SIGNAL': 'eye_of_ender', 'DROPPED_ITEM': 'item', 'PRIMED_TNT': 'tnt', //
+  'FIREWORK': 'firework_rocket', 'LEASH_HITCH': 'leash_knot', 'FISHING_HOOK': 'fishing_bobber', 'LIGHTNING': 'lightning_bolt', //
+  'THROWN_EXP_BOTTLE': 'experience_bottle', 'MINECART_CHEST': 'chest_minecart', 'MINECART_FURNACE': 'furnace_minecart', //
+  'MINECART_HOPPER': 'hopper_minecart', 'MINECART_TNT': 'tnt_minecart', 'MINECART_MOB_SPAWNER': 'spawner_minecart', //
+  'MINECART_COMMAND': 'command_block_minecart',
 };
+
+/// The current id, without namespace, an older entity name stands for; a current name lower-cased.
+String currentEntityName(String name) {
+  return _entityAliases[javaUpper(name)] ?? javaLower(name);
+}
 const Map<String, String> _effectAliases = <String, String>{
   'SLOW': 'slowness', 'FAST_DIGGING': 'haste', 'SLOW_DIGGING': 'mining_fatigue', 'INCREASE_DAMAGE': 'strength', 'HEAL': 'instant_health', //
   'HARM': 'instant_damage', 'JUMP': 'jump_boost', 'CONFUSION': 'nausea', 'DAMAGE_RESISTANCE': 'resistance',
@@ -61,8 +72,9 @@ String? _text(JElement? value) => value is JString ? value.value : null;
 /// The converted combat module and, when the Sentinel record is an object, its health module.
 typedef SentinelModules = ({JObject combat, JObject? health});
 
-SentinelModules convertSentinel(JElement? sentinel, JElement? equipment, JArray references) {
-  if (sentinel is JObject) return _Converter(sentinel, equipment, references).run();
+/// [npcs] are the UUIDs of the NPCs in the save; a `uuid:` target naming one is kept, since player rules match only players.
+SentinelModules convertSentinel(JElement? sentinel, JElement? equipment, JArray references, [Set<String> npcs = const <String>{}]) {
+  if (sentinel is JObject) return _Converter(sentinel, equipment, references, npcs).run();
   // A record that is not an object converts to nothing, so its combat stays off and the record is only kept.
   final JObject module = _base()..addBool('enabled', false);
   module.add('preservedSettings', sentinel == null ? JNull.instance : sentinel.deepCopy());
@@ -73,7 +85,7 @@ SentinelModules convertSentinel(JElement? sentinel, JElement? equipment, JArray 
 enum _Scope { targets, avoids, ignores, nested }
 
 class _RuleList {
-  _RuleList(JObject list, _Scope scope) {
+  _RuleList(JObject list, _Scope scope, this._npcs) {
     for (final MapEntry<String, JElement> entry in list.entries) {
       final String kind = entry.key;
       if (kind == 'byAllInOne' || kind == 'byMultiple') {
@@ -89,7 +101,7 @@ class _RuleList {
       for (final String value in values) {
         if (kind == 'byEvent' && value == 'guarded_fight' && scope == _Scope.targets) {
           assist = true;
-        } else if (!_rule(kind, value, rules, scope)) {
+        } else if (!_rule(kind, value, rules, scope, _npcs)) {
           leftover.addString(value);
         }
       }
@@ -97,6 +109,7 @@ class _RuleList {
     }
   }
 
+  final Set<String> _npcs;
   final JObject rules = JObject();
   final JObject residue = JObject();
   bool assist = false;
@@ -115,7 +128,7 @@ class _RuleList {
     for (final JElement nested in lists) {
       JElement? converted;
       if (nested is JObject && scope != _Scope.nested) {
-        converted = kind == 'byAllInOne' ? _allInOne(nested) : (scope == _Scope.ignores ? null : _together(nested));
+        converted = kind == 'byAllInOne' ? _allInOne(nested, _npcs) : (scope == _Scope.ignores ? null : _together(nested, _npcs));
       }
       if (converted == null) {
         leftover.add(nested.deepCopy());
@@ -128,19 +141,19 @@ class _RuleList {
     if (leftover.isNotEmpty) residue.add(kind, leftover);
   }
 
-  static JElement? _allInOne(JObject list) {
-    final _RuleList nested = _RuleList(list, _Scope.nested);
+  static JElement? _allInOne(JObject list, Set<String> npcs) {
+    final _RuleList nested = _RuleList(list, _Scope.nested, npcs);
     return nested.residue.isEmpty && nested.rules.isNotEmpty ? nested.rules : null;
   }
 
-  static JElement? _together(JObject list) {
+  static JElement? _together(JObject list, Set<String> npcs) {
     final JArray parts = JArray();
     for (final MapEntry<String, JElement> entry in list.entries) {
       final List<String>? values = _strings(entry.value);
       if (values == null) return null;
       for (final String value in values) {
         final JObject part = JObject();
-        if (!_rule(entry.key, value, part, _Scope.nested)) return null;
+        if (!_rule(entry.key, value, part, _Scope.nested, npcs)) return null;
         parts.add(part);
       }
     }
@@ -148,7 +161,7 @@ class _RuleList {
   }
 }
 
-bool _rule(String kind, String value, JObject rules, _Scope scope) {
+bool _rule(String kind, String value, JObject rules, _Scope scope, Set<String> npcs) {
   switch (kind) {
     case 'targets':
       final String upper = javaUpper(value);
@@ -175,15 +188,15 @@ bool _rule(String kind, String value, JObject rules, _Scope scope) {
     case 'byGroup':
       return RegExp(r'^[A-Za-z0-9_.-]{1,64}$').hasMatch(value) && _add(rules, 'groups', value);
     case 'byOther':
-      return _other(value, rules);
+      return _other(value, rules, npcs);
     case 'byEvent':
-      return (scope == _Scope.targets || scope == _Scope.avoids) && _event(value, rules);
+      return (scope == _Scope.targets || scope == _Scope.avoids) && _event(value, rules, npcs);
     default:
       return false;
   }
 }
 
-bool _other(String value, JObject rules) {
+bool _other(String value, JObject rules, Set<String> npcs) {
   final int colon = value.indexOf(':');
   if (colon <= 0 || colon == value.length - 1) return false;
   final String prefix = javaLower(value.substring(0, colon));
@@ -192,7 +205,7 @@ bool _other(String value, JObject rules) {
     case 'squad':
       return _add(rules, 'squads', rest);
     case 'uuid':
-      return canonicalUuid(rest) && _add(rules, 'players', rest);
+      return canonicalUuid(rest) && !npcs.contains(rest) && _add(rules, 'players', rest);
     case 'healthabove':
     case 'healthbelow':
       double percent;
@@ -221,7 +234,7 @@ bool _other(String value, JObject rules) {
   }
 }
 
-bool _event(String value, JObject rules) {
+bool _event(String value, JObject rules, Set<String> npcs) {
   final String lower = javaLower(value);
   final String? fight = _fights[lower];
   final JObject events = rules.object('events') ?? JObject();
@@ -238,7 +251,7 @@ bool _event(String value, JObject rules) {
   } else if (lower.startsWith('pv:') || lower.startsWith('ev:')) {
     final String into = lower.startsWith('pv:') ? 'playerAttacks' : 'anyAttacks';
     final JObject attacked = events.object(into) ?? JObject();
-    if (!_label(value.substring(3), attacked)) return false;
+    if (!_label(value.substring(3), attacked, npcs)) return false;
     events.add(into, attacked);
     converted = true;
   }
@@ -246,12 +259,12 @@ bool _event(String value, JObject rules) {
   return converted;
 }
 
-bool _label(String label, JObject rules) {
+bool _label(String label, JObject rules, Set<String> npcs) {
   final int colon = label.indexOf(':');
-  if (colon < 0) return _rule('targets', label, rules, _Scope.nested);
+  if (colon < 0) return _rule('targets', label, rules, _Scope.nested, npcs);
   final String prefix = javaLower(label.substring(0, colon));
   final String? kind = _labelKinds[prefix];
-  return kind != null ? _rule(kind, label.substring(colon + 1), rules, _Scope.nested) : _other(label, rules);
+  return kind != null ? _rule(kind, label.substring(colon + 1), rules, _Scope.nested, npcs) : _other(label, rules, npcs);
 }
 
 bool _pattern(JObject rules, String section, String key, String value) {
@@ -319,11 +332,12 @@ bool validNamePattern(String source) {
 }
 
 class _Converter {
-  _Converter(this.source, this.equipment, this.references);
+  _Converter(this.source, this.equipment, this.references, this.npcs);
 
   final JObject source;
   final JElement? equipment;
   final JArray references;
+  final Set<String> npcs;
   final JObject module = _base();
   final JObject health = JObject();
   final JObject preserved = JObject();
@@ -430,7 +444,7 @@ class _Converter {
       _keep(field, 'not a target list');
       return;
     }
-    final _RuleList result = _RuleList(list, scope);
+    final _RuleList result = _RuleList(list, scope, npcs);
     if (result.assist) assist = true;
     if (result.rules.isNotEmpty) module.add(into, result.rules);
     if (result.residue.isNotEmpty) {
