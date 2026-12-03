@@ -471,7 +471,23 @@ public final class EditorApi implements EditorRequestHandler {
         return files(token, () -> EditorResponse.json(200, schemas.response(parts.host().capabilities())));
     }
 
-    static boolean visible(EditorTokens.Token<EditorScope> token, DocumentKind kind, String id) { return kind != DocumentKind.NPC || token.reaches(folder(id)); }
+    /**
+     * Kinds that reach NPCs in every folder, through the NPCs that name them or on their own: a token limited to NPC folders
+     * neither reads nor writes them.
+     */
+    static final Set<DocumentKind> EVERY_FOLDER = EnumSet.of(DocumentKind.GROUP, DocumentKind.BEHAVIOR, DocumentKind.PACK, DocumentKind.QUEST, DocumentKind.SERVER_BEHAVIORS,
+            DocumentKind.SHOP, DocumentKind.INVENTORY, DocumentKind.MENU, DocumentKind.HOLOGRAM, DocumentKind.TEXT_ANIMATION, DocumentKind.PRESETS);
+
+    static boolean visible(EditorTokens.Token<EditorScope> token, DocumentKind kind, String id) {
+        if (kind == DocumentKind.NPC) return token.reaches(folder(id));
+        return token.folders().isEmpty() || !EVERY_FOLDER.contains(kind);
+    }
+
+    /** Why a token cannot reach a document {@link #visible} hides from it. */
+    static String unreachable(DocumentKind kind, String id) {
+        return kind == DocumentKind.NPC ? "This token cannot reach NPC folder npcs/" + folder(id) + "."
+                : "This token is limited to NPC folders; a " + kind.wireName() + " reaches NPCs in every folder.";
+    }
 
     /** The NPC folder of an NPC id: everything before its last slash. */
     static String folder(String id) { return id.substring(0, Math.max(0, id.lastIndexOf('/'))); }
@@ -483,7 +499,7 @@ public final class EditorApi implements EditorRequestHandler {
     }
 
     static void group(EditorTokens.Token<EditorScope> token, DocumentKind kind, String id) throws EditorError {
-        if (!visible(token, kind, id)) throw new EditorError(EditorError.Code.GROUP_DENIED, "This token cannot reach NPC folder npcs/" + folder(id) + ".");
+        if (!visible(token, kind, id)) throw new EditorError(EditorError.Code.GROUP_DENIED, unreachable(kind, id));
     }
 
     static String decode(String segment) throws EditorError {
@@ -628,7 +644,8 @@ public final class EditorApi implements EditorRequestHandler {
     void scopes(EditorTokens.Token<EditorScope> token, Set<DocumentKind> kinds, List<String> npcIds) throws EditorError {
         for (DocumentKind kind : kinds)
             if (!token.has(kind.applyScope())) throw lacks(kind.applyScope());
-        for (String id : npcIds) if (id.contains("/")) group(token, DocumentKind.NPC, id);
+        for (DocumentKind kind : kinds) if (kind != DocumentKind.NPC) group(token, kind, "");
+        for (String id : npcIds) group(token, DocumentKind.NPC, id);
     }
 
     private CompletionStage<EditorResponse> apply(EditorRequest request, EditorTokens.Token<EditorScope> token, String[] segments) throws EditorError {
@@ -796,7 +813,7 @@ public final class EditorApi implements EditorRequestHandler {
             if (!token.has(EditorScope.READ)) throw lacks(EditorScope.READ);
             if (parts.events().open() >= parts.settings().openConnections())
                 throw new EditorError(EditorError.Code.BUSY, "The server has its maximum of event streams open.", 5000, null);
-            Runnable remove = parts.events().add(token.id(), sink, (String npc) -> visible(token, DocumentKind.NPC, npc));
+            Runnable remove = parts.events().add(token.id(), sink, (DocumentKind kind, String id) -> visible(token, kind, id));
             AtomicBoolean closed = new AtomicBoolean();
             Map<String, String> cors = cors(request);
             EditorResponse opened = EditorReplies.empty(200);

@@ -13,6 +13,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.BiPredicate;
 import java.util.function.Predicate;
 
 /**
@@ -26,17 +27,17 @@ public final class EditorEvents {
     /** The most entry bytes one catalog frame carries, so a frame fits the smallest relay frame limit. */
     public static final int CATALOG_FRAME_BYTES = 48 * 1024;
 
-    /** One authenticated stream. {@code visible} filters NPC documents by the token's groups. */
+    /** One authenticated stream. {@code visible} filters documents by kind and id as the token reaches them. */
     private static final class Stream {
         final String tokenId;
         final EditorEventSink sink;
-        final Predicate<String> visible;
+        final BiPredicate<DocumentKind, String> visible;
         final Deque<JsonObject> queue = new ArrayDeque<>();
         /** Catalog changes waiting to be sent, by {@code kind\nid}: a newer version or a delete replaces the older one. */
         final Map<String, JsonObject> documents = new LinkedHashMap<>(), deleted = new LinkedHashMap<>();
         boolean closed;
 
-        Stream(String tokenId, EditorEventSink sink, Predicate<String> visible) {
+        Stream(String tokenId, EditorEventSink sink, BiPredicate<DocumentKind, String> visible) {
             this.tokenId = tokenId;
             this.sink = sink;
             this.visible = visible;
@@ -46,8 +47,8 @@ public final class EditorEvents {
     private final List<Stream> streams = new ArrayList<>();
 
     /** Registers an authenticated stream. Returns a handle that removes it. */
-    public synchronized Runnable add(String tokenId, EditorEventSink sink, Predicate<String> npcVisible) {
-        Stream stream = new Stream(Objects.requireNonNull(tokenId), Objects.requireNonNull(sink), Objects.requireNonNull(npcVisible));
+    public synchronized Runnable add(String tokenId, EditorEventSink sink, BiPredicate<DocumentKind, String> visible) {
+        Stream stream = new Stream(Objects.requireNonNull(tokenId), Objects.requireNonNull(sink), Objects.requireNonNull(visible));
         streams.add(stream);
         return () -> remove(stream);
     }
@@ -130,24 +131,24 @@ public final class EditorEvents {
         stream.queue.addLast(frame);
     }
 
-    private static boolean visible(JsonArray documents, Predicate<String> npcVisible) {
-        for (JsonElement element : documents) if (allowed(element.getAsJsonObject(), npcVisible)) return true;
+    private static boolean visible(JsonArray documents, BiPredicate<DocumentKind, String> visible) {
+        for (JsonElement element : documents) if (allowed(element.getAsJsonObject(), visible)) return true;
         return documents.isEmpty();
     }
 
-    private static boolean allowed(JsonObject document, Predicate<String> npcVisible) {
-        return !document.get("kind").getAsString().equals("npc") || npcVisible.test(document.get("id").getAsString());
+    private static boolean allowed(JsonObject document, BiPredicate<DocumentKind, String> visible) {
+        return DocumentKind.parse(document.get("kind").getAsString()).map((DocumentKind kind) -> visible.test(kind, document.get("id").getAsString())).orElse(true);
     }
 
-    private static JsonObject filter(JsonObject event, Predicate<String> npcVisible) {
+    private static JsonObject filter(JsonObject event, BiPredicate<DocumentKind, String> visible) {
         JsonObject copy = new JsonObject();
         copy.addProperty("type", event.get("type").getAsString());
         JsonArray documents = new JsonArray();
-        for (JsonElement element : event.getAsJsonArray("documents")) if (allowed(element.getAsJsonObject(), npcVisible)) documents.add(element.deepCopy());
+        for (JsonElement element : event.getAsJsonArray("documents")) if (allowed(element.getAsJsonObject(), visible)) documents.add(element.deepCopy());
         copy.add("documents", documents);
         if (event.has("deleted")) {
             JsonArray deleted = new JsonArray();
-            for (JsonElement element : event.getAsJsonArray("deleted")) if (allowed(element.getAsJsonObject(), npcVisible)) deleted.add(element.deepCopy());
+            for (JsonElement element : event.getAsJsonArray("deleted")) if (allowed(element.getAsJsonObject(), visible)) deleted.add(element.deepCopy());
             copy.add("deleted", deleted);
         }
         return copy;

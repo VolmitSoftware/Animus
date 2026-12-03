@@ -42,7 +42,7 @@ class PlayerShopWritesTest {
     private String write(UUID player, String path, String content) throws IOException {
         DocumentStore store = runtime.documents();
         String current = store.read(path);
-        return ActingPlayer.call(Optional.of(new ActingPlayer.Actor(player, false, false)),
+        return ActingPlayer.call(Optional.of(new ActingPlayer.Actor(player, false, false, false)),
                 () -> store.commit(List.of(new DocumentStore.Change(path, current == null ? "missing" : JsonDocuments.hash(current), content))));
     }
 

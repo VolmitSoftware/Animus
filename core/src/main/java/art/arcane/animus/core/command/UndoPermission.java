@@ -3,9 +3,11 @@ package art.arcane.animus.core.command;
 import art.arcane.animus.core.editor.DocumentKind;
 import art.arcane.animus.core.storage.DocumentStore;
 import art.arcane.animus.core.storage.JsonDocuments;
+import com.google.gson.JsonElement;
 import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * The permission node {@code /animus undo} needs for one change, so a player cannot revert what they could no longer
@@ -43,6 +45,23 @@ final class UndoPermission {
         if (made && !deleted) return List.of(PermissionNodes.NPC_CREATE);
         if (deleted && !made) return List.of(PermissionNodes.NPC_DELETE);
         return own.map(List::of).orElse(NPC_CHANGES);
+    }
+
+    /** How many more NPCs {@code player} owns once {@code change} is undone: NPC files it brings back less those it removes. File lane. */
+    static int restores(RecentChanges.Change change, DocumentStore documents, UUID player) throws IOException {
+        int restored = 0;
+        for (DocumentStore.Change undo : documents.inverse(documents.transaction(change.transaction()))) {
+            if (DocumentKind.forPath(undo.path()).filter((DocumentKind kind) -> kind == DocumentKind.NPC).isEmpty()) continue;
+            if (undo.content() == null) restored -= owned(documents.read(undo.path()), player) ? 1 : 0;
+            else if (undo.expectedHash().equals(JsonDocuments.hash(null))) restored += owned(undo.content(), player) ? 1 : 0;
+        }
+        return restored;
+    }
+
+    private static boolean owned(String content, UUID player) {
+        if (content == null) return false;
+        try { return JsonDocuments.object(content).get("owner") instanceof JsonElement owner && owner.isJsonPrimitive() && owner.getAsString().equals(player.toString()); }
+        catch (IOException | RuntimeException unreadable) { return false; }
     }
 
     /** The node the commands and screens for a kind of file need. */

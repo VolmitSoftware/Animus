@@ -293,6 +293,26 @@ class TalkScreensTest extends ToolkitHarness {
         assertEquals("Saved", name(ToolScreen.SAVE), "the screen now edits what is on disk");
     }
 
+    @Test void aConversationThatRunsCommandsSavesOnlyWithTheCommandsNode() throws IOException {
+        store.check(new art.arcane.animus.core.editor.InGameCommandGuard(java.util.Set::of, java.util.Set::of));
+        JsonObject talk = JsonDocuments.object(store.read("behaviors/town/talk.json"));
+        JsonObject command = new JsonObject(), arguments = new JsonObject();
+        command.addProperty("type", "action");
+        command.addProperty("capability", "animus:command");
+        arguments.addProperty("command", "say hi");
+        command.add("arguments", arguments);
+        talk.getAsJsonObject("routines").getAsJsonObject("just-looking").getAsJsonArray("steps").add(command);
+        store.commit(List.of(new DocumentStore.Change("behaviors/town/talk.json", store.hash("behaviors/town/talk.json"), JsonDocuments.write(talk))));
+        editTalk();
+        click("Starts when", Click.LEFT);
+        click(ToolScreen.SAVE, Click.LEFT);
+        assertTrue(alex.messages.stream().anyMatch((String line) -> line.contains("Behavior town:talk runs commands; changing it needs animus.editor.commands or the console")),
+                alex.messages.toString());
+        alex.permissions.add(art.arcane.animus.core.command.PermissionNodes.EDITOR_COMMANDS);
+        click(ToolScreen.SAVE, Click.LEFT);
+        assertTrue(alex.messages.stream().anyMatch((String line) -> line.contains("Saved town:talk")), alex.messages.toString());
+    }
+
     @Test void aChangeMadeWhileTheSaveIsOnItsWayIsKeptAndStillUnsaved() throws IOException {
         editTalk();
         click("Starts when", Click.LEFT);

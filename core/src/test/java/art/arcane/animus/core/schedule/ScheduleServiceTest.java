@@ -43,7 +43,13 @@ class ScheduleServiceTest {
     private final FakeWorld world = new FakeWorld();
     private final AtomicReference<Map<String, NpcDefinition>> definitions = new AtomicReference<>(Map.of());
     private final List<String> namespaces = new ArrayList<>();
-    private final ScheduleService service = new ScheduleService(definitions::get, world, () -> namespaces, new Random(1), (String line) -> {});
+    /** The nodes the owning player holds now; everything else is a no. */
+    private final java.util.Set<String> held = new java.util.HashSet<>();
+    private final art.arcane.animus.core.owner.OwnerPermissions owners = new art.arcane.animus.core.owner.OwnerPermissions() {
+        @Override public Answer has(UUID player, String node) { return held.contains(node) ? Answer.YES : Answer.NO; }
+        @Override public Answer cached(UUID player, String node) { return has(player, node); }
+    };
+    private final ScheduleService service = new ScheduleService(definitions::get, world, () -> namespaces, () -> owners, new Random(1), (String line) -> {});
 
     private void define(String module, String extra) throws Exception {
         definitions.set(Map.of("baker", NpcDefinition.parse(JsonDocuments.write(ScheduleSettingsTest.definition("minecraft:player", module, extra)))));
@@ -99,6 +105,24 @@ class ScheduleServiceTest {
     @Test void importedCommandsRunOnceTheCitizensNamespaceIsAllowed() throws Exception {
         namespaces.add(ScheduleService.IMPORTED_COMMANDS);
         define("{\"locations\":[{\"time\":0,\"x\":4,\"y\":64,\"z\":4,\"commands\":[\"say hi\"]}]}", ",\"migration\":{}");
+        seconds(1);
+        world.leg.complete(null);
+        seconds(1);
+        assertTrue(world.calls.contains("command say hi"), world.calls.toString());
+    }
+
+    @Test void aPlayersNpcRunsArrivalCommandsOnlyWhileItsOwnerHoldsTheNode() throws Exception {
+        define("{\"locations\":[{\"time\":0,\"x\":4,\"y\":64,\"z\":4,\"commands\":[\"say hi\"]},{\"time\":12000,\"x\":0,\"y\":64,\"z\":0}]}",
+                ",\"owner\":\"0000000a-0000-4000-8000-0000000000a1\"");
+        seconds(1);
+        world.leg.complete(null);
+        seconds(1);
+        assertTrue(world.calls.stream().noneMatch((String call) -> call.startsWith("command")), world.calls.toString());
+        held.add(art.arcane.animus.core.command.PermissionNodes.OWNED_COMMANDS);
+        world.time = 12000;
+        seconds(1);
+        world.leg.complete(null);
+        world.time = 0;
         seconds(1);
         world.leg.complete(null);
         seconds(1);

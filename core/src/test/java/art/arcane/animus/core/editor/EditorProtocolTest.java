@@ -149,7 +149,8 @@ class EditorProtocolTest {
         String token = harness.token(new EditorTokens.Grant<>("", Optional.of(EditorHarness.ADMIN), EditorScope.DEFAULT_PAIRING, List.of("town"), Duration.ofDays(1)));
         JsonObject answer = valid("documents-read-response", harness.send("POST", "/v1/documents/read", token, refs("npc", "examples/greeter", "shop", "shop:bakery"), false));
         assertEquals("group-denied", answer.getAsJsonArray("errors").get(0).getAsJsonObject().get("code").getAsString());
-        assertEquals("shop:bakery", answer.getAsJsonArray("documents").get(0).getAsJsonObject().get("id").getAsString());
+        assertEquals("group-denied", answer.getAsJsonArray("errors").get(1).getAsJsonObject().get("code").getAsString(), "a shop reaches NPCs in every folder");
+        assertEquals(0, answer.getAsJsonArray("documents").size());
     }
 
     @Test

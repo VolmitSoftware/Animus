@@ -266,7 +266,7 @@ final class AnimusBukkit {
             hireTicks = ownerTicks.apply(measured.timed(Subsystem.BEHAVIORS, hireDesk::tick));
             AnimusRuntime scheduled = runtime;
             ScheduleService schedules = new ScheduleService(() -> scheduled.npcs().snapshot(), new RuntimeScheduleWorld<>(living, new BukkitScheduleHost(host.getServer(), living)),
-                    () -> scheduled.behaviorSettings().actions().commandNamespaces(), RandomGenerator.getDefault(), message -> host.getLogger().info(message));
+                    () -> scheduled.behaviorSettings().actions().commandNamespaces(), scheduled::ownerPermissions, RandomGenerator.getDefault(), message -> host.getLogger().info(message));
             scheduleTicks = ownerTicks.apply(measured.timed(Subsystem.BEHAVIORS, schedules::tick));
             bossBars = new art.arcane.animus.bukkit.runtime.BukkitBossBars(runtime::npcs, living);
             bossBarTicks = ownerTicks.apply(measured.timed(Subsystem.PRESENTATION, bossBars::tick));

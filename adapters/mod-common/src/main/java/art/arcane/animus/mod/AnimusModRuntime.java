@@ -168,7 +168,7 @@ public final class AnimusModRuntime {
             art.arcane.animus.core.AnimusRuntime scheduled = next.runtime;
             art.arcane.animus.core.schedule.ScheduleService schedules = new art.arcane.animus.core.schedule.ScheduleService(() -> scheduled.npcs().snapshot(),
                     new art.arcane.animus.core.schedule.RuntimeScheduleWorld<>(next.living, new ModScheduleHost(server, next.living)),
-                    () -> scheduled.behaviorSettings().actions().commandNamespaces(), java.util.random.RandomGenerator.getDefault(), LOGGER::info);
+                    () -> scheduled.behaviorSettings().actions().commandNamespaces(), scheduled::ownerPermissions, java.util.random.RandomGenerator.getDefault(), LOGGER::info);
             next.ticks.every(measured.timed(Subsystem.BEHAVIORS, schedules::tick));
             art.arcane.animus.core.AnimusRuntime presented = next.runtime;
             next.bossBars = new ModBossBars(server, presented::npcs, next.living);

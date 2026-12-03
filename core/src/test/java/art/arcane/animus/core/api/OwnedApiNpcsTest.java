@@ -91,7 +91,7 @@ class OwnedApiNpcsTest {
                 new art.arcane.animus.api.NpcModules.Module() {}).status());
         assertEquals(Outcome.Status.OK, await(npcs.create(NpcSpec.builder().id("stall").location(HERE).json("{" + OWNED + "}").module("pets:collar", "{}").build())).status());
         art.arcane.animus.core.admin.Administration admin = new art.arcane.animus.core.admin.Administration(harness.runtime);
-        art.arcane.animus.core.owner.ActingPlayer.Actor alex = new art.arcane.animus.core.owner.ActingPlayer.Actor(ALEX, false, false);
+        art.arcane.animus.core.owner.ActingPlayer.Actor alex = new art.arcane.animus.core.owner.ActingPlayer.Actor(ALEX, false, false, false);
         java.io.IOException refused = assertThrows(java.io.IOException.class, () -> art.arcane.animus.core.owner.ActingPlayer.call(Optional.of(alex),
                 () -> admin.edit("stall", "{\"modules\":{\"pets:collar\":{\"color\":\"gold\"}}}")));
         assertTrue(refused.getMessage().contains("cannot change a plugin's module data (module pets:collar) unless its owner holds " + PermissionNodes.OWNED_SERVER), refused.getMessage());

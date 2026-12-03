@@ -68,12 +68,32 @@ class UndoCommandTest {
             Administration admin = new Administration(runtime);
             String created = admin.create("guard", "minecraft:player", "world", 0, 64, 0, "", "Guard");
             RecentChanges.Change made = new RecentChanges.Change(created.substring(created.indexOf("tx ") + 3), "Made guard", "");
-            List<String> refused = AnimusCommandTree.undo(made, Set.of(PermissionNodes.TOOLS, PermissionNodes.NPC_EDIT)::contains, runtime.documents(), admin::rollback);
+            List<String> refused = AnimusCommandTree.undo(made, Set.of(PermissionNodes.TOOLS, PermissionNodes.NPC_EDIT)::contains, Optional.empty(), (int adding) -> Optional.empty(), runtime.documents(), admin::rollback);
             assertEquals(List.of("[Animus]: No permission: animus.npc.create; ask an operator to grant it"), refused.stream().map(RichText::plain).toList());
             assertTrue(runtime.npcs().find("guard").isPresent(), "nothing was undone");
-            List<String> undone = AnimusCommandTree.undo(made, Set.of(PermissionNodes.TOOLS, PermissionNodes.NPC_CREATE)::contains, runtime.documents(), admin::rollback);
+            List<String> undone = AnimusCommandTree.undo(made, Set.of(PermissionNodes.TOOLS, PermissionNodes.NPC_CREATE)::contains, Optional.empty(), (int adding) -> Optional.empty(), runtime.documents(), admin::rollback);
             assertEquals(List.of("[Animus]: Undid: Made guard"), undone.stream().map(RichText::plain).toList());
             assertTrue(runtime.npcs().find("guard").isEmpty());
+        }
+    }
+
+    @Test void undoingADeleteCountsTowardTheNpcLimit() throws Exception {
+        try (AnimusRuntime runtime = new AnimusRuntime(RuntimeEnvironment.bukkit("26.3", root))) {
+            runtime.start();
+            Administration admin = new Administration(runtime);
+            UUID alex = UUID.fromString("0000000a-0000-4000-8000-0000000000a1");
+            admin.create("stall", "minecraft:player", "world", 0, 64, 0, "", "Stall", Optional.of(alex));
+            String deleted = admin.delete("stall");
+            RecentChanges.Change gone = new RecentChanges.Change(deleted.substring(deleted.indexOf("tx ") + 3), "Deleted stall", "");
+            admin.create("cart", "minecraft:player", "world", 4, 64, 0, "", "Cart", Optional.of(alex));
+            AnimusCommandTree.Limit one = (int adding) -> art.arcane.animus.core.owner.NpcOwnership.full(runtime.npcs().all(), alex, java.util.OptionalInt.of(1), adding);
+            List<String> refused = AnimusCommandTree.undo(gone, Set.of(PermissionNodes.NPC_DELETE)::contains, Optional.of(alex), one, runtime.documents(), admin::rollback);
+            assertEquals(List.of("[Animus]: You own 1 NPC, your limit; remove one to make another"), refused.stream().map(RichText::plain).toList());
+            assertTrue(runtime.npcs().find("stall").isEmpty(), "nothing was undone");
+            admin.delete("cart");
+            List<String> undone = AnimusCommandTree.undo(gone, Set.of(PermissionNodes.NPC_DELETE)::contains, Optional.of(alex), one, runtime.documents(), admin::rollback);
+            assertEquals(List.of("[Animus]: Undid: Deleted stall"), undone.stream().map(RichText::plain).toList());
+            assertTrue(runtime.npcs().find("stall").isPresent());
         }
     }
 

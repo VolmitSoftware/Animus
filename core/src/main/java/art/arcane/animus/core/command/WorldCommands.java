@@ -1,6 +1,9 @@
 package art.arcane.animus.core.command;
 
 import art.arcane.animus.core.navigation.MovementProfile;
+import art.arcane.animus.core.npc.NpcDefinition;
+import art.arcane.animus.core.owner.OwnerNeed;
+import art.arcane.animus.core.owner.OwnerPermissions;
 import art.arcane.animus.core.text.ChatLine;
 import art.arcane.animus.core.text.Palette;
 import art.arcane.animus.core.virtual.Vec3;
@@ -26,6 +29,13 @@ final class WorldCommands {
     static void combat(CommandActor actor, Supplier<String> work) {
         try { actor.tell(work.get()); }
         catch (RuntimeException refused) { actor.tell(Palette.error("Combat: " + CommandGroup.reason(refused))); }
+    }
+
+    /** Why a player's NPC may not be set on a chosen target: its owner lacks {@code animus.owned.players}, as a behavior's would. */
+    static Optional<String> aimRefused(NpcDefinition npc, OwnerPermissions owners) {
+        Optional<UUID> owner = npc.owner();
+        if (owner.isEmpty() || owners.cached(owner.get(), PermissionNodes.OWNED_PLAYERS) == OwnerPermissions.Answer.YES) return Optional.empty();
+        return Optional.of(new OwnerNeed(PermissionNodes.OWNED_PLAYERS, "attack a chosen target", "combat command").refusal(npc.id()));
     }
 
     @Director(name = "navigation", description = "Send NPCs on a trip, turn them, watch or stop how they move")
@@ -219,7 +229,7 @@ final class WorldCommands {
                     @Param(name = "target", description = TARGET) String target,
                     @Param(name = "damage", defaultValue = "1", description = "Damage dealt") double damage) {
             CommandActor actor = actor();
-            entity(actor, target).ifPresent((UUID found) -> npc(actor, npc).ifPresent((String id) ->
+            entity(actor, target).ifPresent((UUID found) -> aiming(actor, npc).ifPresent((String id) ->
                     combat(actor, () -> Targets.named(services.combat().attack(id, found, damage), found, shown(actor, found, target)))));
         }
 
@@ -240,7 +250,7 @@ final class WorldCommands {
             Optional<String> npc = word.equalsIgnoreCase(SELECTED) ? npc(actor, word) : Optional.of(word);
             if (npc.isEmpty()) return Optional.empty();
             Optional<UUID> found = new Targets(actor.player(), services.shops()::playerNamed,
-                    (String id) -> runtime().npcs().find(id).map(art.arcane.animus.core.npc.NpcDefinition::uuid)).resolve(npc.get());
+                    (String id) -> runtime().npcs().find(id).map(NpcDefinition::uuid)).resolve(npc.get());
             if (found.isEmpty()) actor.tell(Palette.error("Combat: no online player or NPC named " + word + "; give a player name, an NPC id or a UUID"));
             return found;
         }
@@ -252,9 +262,18 @@ final class WorldCommands {
             catch (IllegalArgumentException named) { return typed; }
         }
 
+        /** The NPC a command sets on a chosen target, while {@link #aimRefused} allows it; empty after telling the actor why. */
+        private Optional<String> aiming(CommandActor actor, String npc) {
+            Optional<String> id = npc(actor, npc);
+            Optional<String> refused = id.flatMap(runtime().npcs()::find).flatMap((NpcDefinition found) -> aimRefused(found, runtime().ownerPermissions()));
+            if (refused.isEmpty()) return id;
+            actor.tell(Palette.error(refused.get()));
+            return Optional.empty();
+        }
+
         /** Runs the operation; a reply that names the target by UUID names it as typed, or says {@code you} for the sender. */
         private void run(CommandActor actor, String npc, CombatControl.Operation operation, Optional<UUID> target, String typed) {
-            npc(actor, npc).ifPresent((String id) -> combat(actor, () -> {
+            (target.isPresent() ? aiming(actor, npc) : npc(actor, npc)).ifPresent((String id) -> combat(actor, () -> {
                 String reply = services.combat().npc(id, operation, target);
                 return target.map((UUID found) -> Targets.named(reply, found, shown(actor, found, typed))).orElse(reply);
             }));

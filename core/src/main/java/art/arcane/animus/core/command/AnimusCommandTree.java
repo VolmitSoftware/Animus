@@ -540,9 +540,11 @@ public final class AnimusCommandTree extends CommandGroup {
         RecentChanges changes = changes();
         undoing(actor, changes, change).ifPresent((RecentChanges.Change chosen) -> {
             Predicate<String> holds = holds(actor, chosen);
+            OptionalInt limit = NpcOwnership.limit(actor.player(), actor::permitted, runtime().ownerSettings());
+            Limit full = (int adding) -> actor.player().flatMap((UUID player) -> NpcOwnership.full(runtime().npcs().all(), player, limit, adding));
             files(actor, () -> {
                 try {
-                    List<String> lines = undo(chosen, holds, runtime().documents(), this::rolledBack);
+                    List<String> lines = undo(chosen, holds, actor.player(), full, runtime().documents(), this::rolledBack);
                     actor.player().ifPresent((UUID player) -> toolkit().ifPresent((Toolkit<?, ?> menu) -> menu.undone(player, chosen.transaction())));
                     return lines;
                 }
@@ -563,10 +565,20 @@ public final class AnimusCommandTree extends CommandGroup {
 
     @FunctionalInterface interface Rollback { List<String> run(String transaction) throws IOException; }
 
-    /** Reverts {@code change} when {@code holds} grants a node it needs, else names the node. File lane. */
-    static List<String> undo(RecentChanges.Change change, Predicate<String> holds, DocumentStore documents, Rollback rollback) throws IOException {
+    /** Why the player may not own {@code adding} more NPCs, or empty while they fit their limit. */
+    @FunctionalInterface interface Limit { Optional<String> full(int adding); }
+
+    /**
+     * Reverts {@code change} when {@code holds} grants a node it needs and the NPCs it brings back to {@code player} fit
+     * their {@code limit}, else says why. File lane.
+     */
+    static List<String> undo(RecentChanges.Change change, Predicate<String> holds, Optional<UUID> player, Limit limit, DocumentStore documents, Rollback rollback)
+            throws IOException {
         List<String> needed = UndoPermission.needed(change, documents);
         if (needed.stream().noneMatch(holds)) return List.of(Palette.error("No permission: " + needed.getFirst() + "; ask an operator to grant it"));
+        int restoring = player.isEmpty() ? 0 : UndoPermission.restores(change, documents, player.get());
+        Optional<String> full = restoring > 0 ? limit.full(restoring) : Optional.empty();
+        if (full.isPresent()) return List.of(Palette.error(full.get()));
         return undone(change, rollback.run(change.transaction()));
     }
 

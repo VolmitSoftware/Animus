@@ -1,12 +1,14 @@
 package art.arcane.animus.core.schedule;
 
 import art.arcane.animus.core.AnimusLog;
+import art.arcane.animus.core.command.PermissionNodes;
 import art.arcane.animus.core.navigation.MovementSettings;
 import art.arcane.animus.core.npc.EquipmentSlot;
 import art.arcane.animus.core.npc.NpcAppearance;
 import art.arcane.animus.core.npc.NpcDefinition;
 import art.arcane.animus.core.npc.NpcItem;
 import art.arcane.animus.core.npc.NpcPose;
+import art.arcane.animus.core.owner.OwnerPermissions;
 import art.arcane.animus.core.virtual.Vec3;
 import art.arcane.animus.core.virtual.WorldPosition;
 import java.util.HashMap;
@@ -73,6 +75,7 @@ public final class ScheduleService {
     private final Supplier<Map<String, NpcDefinition>> definitions;
     private final ScheduleWorld world;
     private final Supplier<List<String>> commandNamespaces;
+    private final Supplier<OwnerPermissions> owners;
     private final RandomGenerator random;
     private final Consumer<String> log;
     private final Map<UUID, Walker> walkers = new ConcurrentHashMap<>();
@@ -80,10 +83,12 @@ public final class ScheduleService {
     private Map<UUID, Bound> bound = Map.of();
     private long ticks, seconds;
 
+    /** {@code owners}: the nodes of NPC owners, asked without waiting before a player's NPC runs arrival commands. */
     public ScheduleService(Supplier<Map<String, NpcDefinition>> definitions, ScheduleWorld world, Supplier<List<String>> commandNamespaces,
-                           RandomGenerator random, Consumer<String> log) {
+                           Supplier<OwnerPermissions> owners, RandomGenerator random, Consumer<String> log) {
         this.definitions = Objects.requireNonNull(definitions); this.world = Objects.requireNonNull(world);
-        this.commandNamespaces = Objects.requireNonNull(commandNamespaces); this.random = Objects.requireNonNull(random); this.log = Objects.requireNonNull(log);
+        this.commandNamespaces = Objects.requireNonNull(commandNamespaces); this.owners = Objects.requireNonNull(owners);
+        this.random = Objects.requireNonNull(random); this.log = Objects.requireNonNull(log);
     }
 
     /** Every owner tick; steps each scheduled NPC once a second. */
@@ -210,9 +215,10 @@ public final class ScheduleService {
             walker.posed = pose != walker.declared;
         });
         if (!location.commands().isEmpty()) {
-            if (commandsAllowed(walker.definition)) location.commands().forEach(world::command);
-            else AnimusLog.shared().routine("imported NPC schedules skipped arrival commands", id, "NPC " + id + " skipped the arrival commands of "
-                    + location.label(walker.location) + ": imported commands run once " + IMPORTED_COMMANDS + " is in [behaviors.actions] commandNamespaces", log);
+            Optional<String> skipped = skipped(walker.definition);
+            if (skipped.isEmpty()) location.commands().forEach(world::command);
+            else AnimusLog.shared().routine("NPC schedules skipped arrival commands", id, "NPC " + id + " skipped the arrival commands of "
+                    + location.label(walker.location) + ": " + skipped.get(), log);
         }
         walker.phase = Phase.AT;
         walker.stayUntil = stay(location, now);
@@ -232,8 +238,13 @@ public final class ScheduleService {
                 + walker.schedule.locations().get(walker.location).label(walker.location) + "; trying again in " + RETRY_SECONDS + " seconds", log);
     }
 
-    private boolean commandsAllowed(NpcDefinition definition) {
-        return !definition.json().has("migration") || commandNamespaces.get().contains(IMPORTED_COMMANDS);
+    /** Why the NPC's arrival commands may not run now, or empty when they may. */
+    private Optional<String> skipped(NpcDefinition definition) {
+        if (definition.json().has("migration") && !commandNamespaces.get().contains(IMPORTED_COMMANDS))
+            return Optional.of("imported commands run once " + IMPORTED_COMMANDS + " is in [behaviors.actions] commandNamespaces");
+        if (definition.owner().isPresent() && owners.get().cached(definition.owner().get(), PermissionNodes.OWNED_COMMANDS) != OwnerPermissions.Answer.YES)
+            return Optional.of("its owner lacks " + PermissionNodes.OWNED_COMMANDS);
+        return Optional.empty();
     }
 
     private long stay(ScheduleSettings.Location location, long now) {

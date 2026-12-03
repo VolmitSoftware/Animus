@@ -166,7 +166,7 @@ public final class EditorChanges {
             byPath.put(entry.get("path").getAsString(), new EditorDocuments.Location(kind, entry.get("id").getAsString(), entry.get("path").getAsString()));
             kinds.add(kind);
         }
-        scopes.check(kinds, byPath.values().stream().map(EditorDocuments.Location::id).toList());
+        scopes.check(kinds, byPath.values().stream().filter((EditorDocuments.Location location) -> location.kind() == DocumentKind.NPC).map(EditorDocuments.Location::id).toList());
         String requestHash = "undo:" + changeId;
         Optional<Outcome> replay = replay(key, requestHash);
         if (replay.isPresent()) return replay.get();
@@ -264,8 +264,8 @@ public final class EditorChanges {
         }
     }
 
-    /** Checks that the token may apply every kind and NPC id of a change before an undo runs. */
-    @FunctionalInterface public interface ScopeCheck { void check(Set<DocumentKind> kinds, List<String> ids) throws EditorError; }
+    /** Checks that the token may apply every kind and NPC id of a change before an undo runs; {@code npcIds} names only its NPC documents. */
+    @FunctionalInterface public interface ScopeCheck { void check(Set<DocumentKind> kinds, List<String> npcIds) throws EditorError; }
 
     /** Checks a document an apply or undo is about to write, as the exact text it stores, before anything is written. */
     @FunctionalInterface public interface WriteCheck { void writes(DocumentKind kind, String id, String content) throws EditorError, IOException; }

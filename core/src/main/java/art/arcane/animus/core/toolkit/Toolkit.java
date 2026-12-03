@@ -848,7 +848,7 @@ public final class Toolkit<P, S> implements AutoCloseable {
         UUID id = host().id(player);
         boolean admin = host().permitted(player, PermissionNodes.ADMIN), others = admin || host().permitted(player, PermissionNodes.NPC_OTHERS);
         state(id).others = others;
-        return Optional.of(new ActingPlayer.Actor(id, admin, others));
+        return Optional.of(new ActingPlayer.Actor(id, admin, others, host().permitted(player, PermissionNodes.EDITOR_COMMANDS)));
     }
 
     /** How many NPCs the player may own; empty for an admin. On the player's owner. */

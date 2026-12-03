@@ -30,8 +30,8 @@ import java.util.TreeSet;
  * asking for the scope:
  * <ul>
  *   <li>a behavior with a {@code capability} naming a privileged key or {@code animus:give-item}, or one that pays a quest's
- *   rewards: {@code animus:advance-quest}, {@code animus:complete-quest} unless {@code rewards} is false, and
- *   {@code animus:start-quest} unless {@code force} is false;</li>
+ *   rewards: {@code animus:advance-quest}, {@code animus:set-quest-state}, {@code animus:advance-quest-state},
+ *   {@code animus:complete-quest} unless {@code rewards} is false, and {@code animus:start-quest} unless {@code force} is false;</li>
  *   <li>a behavior in the namespace of a {@code rawTextBehaviors} entry, since flags and quest stages are shared by namespace
  *   and reach that behavior's raw command text;</li>
  *   <li>a chest GUI, menu or hologram with an action of {@code type} {@code command}, {@code give} or {@code economy};</li>

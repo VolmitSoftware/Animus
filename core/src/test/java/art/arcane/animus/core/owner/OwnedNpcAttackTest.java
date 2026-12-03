@@ -156,6 +156,39 @@ class OwnedNpcAttackTest {
         refused("{\"groups\":[\"vip\"]}", PermissionNodes.OWNED_COMMANDS, "run commands (behavior town:reward)");
     }
 
+    @Test void aTraitGroupWriteIsCheckedForEveryOwnedMember() throws IOException {
+        runtime.npcs().moduleRules(new art.arcane.animus.core.npc.NpcRepository.ModuleRules() {
+            @Override public List<String> problems(Optional<com.google.gson.JsonObject> previous, com.google.gson.JsonObject next) { return List.of(); }
+            @Override public Set<String> keys() { return Set.of("pets:collar"); }
+        });
+        write("groups/crew.json", group("{\"tags\":[\"crew\"]}"));
+        runtime.npcs().reload();
+        admin.edit("stall", "{\"groups\":[\"crew\"]}");
+        ActingPlayer.Actor alex = new ActingPlayer.Actor(ALEX, false, false, false);
+        String schedule = "{\"modules\":{\"animus:schedule\":{\"locations\":[{\"time\":1000,\"x\":0,\"y\":64,\"z\":0,\"commands\":[\"op Alex\"]}]}}}";
+        String collar = "{\"modules\":{\"pets:collar\":{\"color\":\"gold\"}}}";
+        groupRefused(Optional.of(alex), schedule, PermissionNodes.OWNED_COMMANDS, "run commands (schedule arrivals)");
+        groupRefused(Optional.of(alex), collar, PermissionNodes.OWNED_SERVER, "change a plugin's module data (module pets:collar)");
+        groupRefused(Optional.empty(), schedule, PermissionNodes.OWNED_COMMANDS, "run commands (schedule arrivals)");
+        ActingPlayer.call(Optional.of(new ActingPlayer.Actor(ActingWritesTest.SAM, true, true, true)), () -> { write("groups/crew.json", group(collar)); return null; });
+        held.add(PermissionNodes.OWNED_COMMANDS);
+        ActingPlayer.call(Optional.of(alex), () -> { write("groups/crew.json", group(schedule)); return null; });
+    }
+
+    private void groupRefused(Optional<ActingPlayer.Actor> actor, String values, String node, String what) {
+        IOException refused = assertThrows(IOException.class, () -> ActingPlayer.call(actor, () -> { write("groups/crew.json", group(values)); return null; }), values);
+        assertTrue(refused.getMessage().contains("stall is owned by a player, so it cannot " + what + " unless its owner holds " + node), refused.getMessage());
+    }
+
+    private static String group(String values) { return "{\"schemaVersion\":2,\"revision\":1,\"id\":\"crew\",\"values\":" + values + "}"; }
+
+    @Test void questStageWritesCountAsPayingAQuest() throws IOException {
+        write("behaviors/town/finish.json", behavior("town:finish", "{\"type\":\"action\",\"capability\":\"animus:set-quest-state\",\"arguments\":{\"name\":\"hunt\",\"value\":9}}"));
+        refused("{\"behaviors\":[\"town:finish\"]}", PermissionNodes.OWNED_ITEMS, "pay a quest's rewards (behavior town:finish)");
+        write("behaviors/town/step.json", behavior("town:step", "{\"type\":\"action\",\"capability\":\"animus:advance-quest-state\",\"arguments\":{\"name\":\"hunt\"}}"));
+        refused("{\"behaviors\":[\"town:step\"]}", PermissionNodes.OWNED_ITEMS, "pay a quest's rewards (behavior town:step)");
+    }
+
     @Test void anAdminWritingTheFileStillCannotGiveItPowersItsOwnerLacks() throws IOException {
         DocumentStore store = runtime.documents();
         String path = runtime.npcs().find("stall").orElseThrow().path();

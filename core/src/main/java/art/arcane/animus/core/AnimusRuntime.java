@@ -98,7 +98,8 @@ public final class AnimusRuntime implements AutoCloseable {
             NpcRepository repository = new NpcRepository(opened);
             repository.loadForStartup();
             art.arcane.animus.core.owner.OwnerWrites owned = new art.arcane.animus.core.owner.OwnerWrites(opened, repository, this::ownerPermissions, () -> privilegedCapabilities.get());
-            opened.check(owned);
+            art.arcane.animus.core.editor.InGameCommandGuard commands = new art.arcane.animus.core.editor.InGameCommandGuard(() -> privilegedCapabilities.get(), this::rawTextBehaviors);
+            opened.check((java.util.List<DocumentStore.Change> changes) -> { owned.check(changes); commands.check(changes); });
             repository.temporaryCheck(owned::temporary);
             BehaviorStateStore state = BehaviorStateStore.open(opened, loaded.behaviors().state());
             MutationLane lane = new MutationLane(loaded.files().maximumOperations(),
@@ -362,6 +363,12 @@ public final class AnimusRuntime implements AutoCloseable {
 
     /** How many players the editor's pickers list: the most recently seen. */
     public static final int KNOWN_PLAYERS = 500;
+
+    /** {@code [behaviors.actions] rawTextBehaviors} without the runtime's lock, for the in-game command check inside a commit; none before start. */
+    private Set<String> rawTextBehaviors() {
+        PluginSettings active = settings;
+        return active == null ? Set.of() : Set.copyOf(active.behaviors().actions().rawTextBehaviors());
+    }
 
     /** The capability keys the module registry marks privileged, for the owner check of NPC writes. */
     public void privilegedCapabilities(java.util.function.Supplier<Set<String>> keys) { privilegedCapabilities = Objects.requireNonNull(keys); }

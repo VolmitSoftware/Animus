@@ -70,10 +70,13 @@ public final class BehaviorNodes {
         return literal.get().isJsonPrimitive() && literal.get().getAsJsonPrimitive().isBoolean() && !literal.get().getAsBoolean();
     }
 
-    /** A node that can pay a quest's rewards: advancing past the last stage completes it, and a forced start repeats it. */
+    /**
+     * A node that can pay a quest's rewards: advancing past the last stage completes it, a forced start repeats it, and a
+     * stage written past the last, set or advanced as behavior state, completes it.
+     */
     public static boolean paysQuest(JsonObject node) {
         return switch (capability(node).orElse("")) {
-            case "animus:advance-quest" -> true;
+            case "animus:advance-quest", "animus:set-quest-state", "animus:advance-quest-state" -> true;
             case "animus:complete-quest" -> !off(node, "rewards", false);
             case "animus:start-quest" -> !off(node, "force", true);
             default -> false;

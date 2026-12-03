@@ -19,10 +19,11 @@ public final class ArgumentTemplate {
      */
     public static final java.util.regex.Pattern SAFE_TEXT=java.util.regex.Pattern.compile("[\\p{L}\\p{N}_.:+-]*");
     /**
-     * A player name that may be written into a console command: one word without quotes, brackets or selectors. Offline-mode
-     * servers accept names such as {@code @a}; Bedrock prefixes such as {@code .} and {@code *} pass.
+     * A player name that may be written into a console command: one word without quotes, brackets, selectors or the
+     * {@code *} wildcard. Offline-mode servers accept names such as {@code @a} and {@code *}; Bedrock prefixes such as
+     * {@code .} and a leading {@code *} before a name pass.
      */
-    public static boolean commandSafeName(String name){return name!=null&&name.matches("[\\p{L}\\p{N}_.*-]{1,32}");}
+    public static boolean commandSafeName(String name){return name!=null&&name.matches("\\*?[\\p{L}\\p{N}_.-]{1,31}|[\\p{L}\\p{N}_.-]{32}");}
     /**
      * How interpolated text is written. {@code SAFE}: privileged capabilities, where it must match {@link #SAFE_TEXT}.
      * {@code PLAIN}: text shown to players, where {@code %} becomes {@link art.arcane.animus.core.text.Placeholders#escape full width}

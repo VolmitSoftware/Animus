@@ -14,6 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import art.arcane.animus.core.config.EditorRelaySettings;
+import art.arcane.animus.core.editor.DocumentKind;
 import art.arcane.animus.core.editor.EditorEvents;
 import art.arcane.animus.core.editor.SharedFixtures;
 import com.google.gson.JsonObject;
@@ -223,7 +224,7 @@ class EditorRelayClientTest {
         session.send(request(6, "GET", "/v1/events"));
         FakeHandler.Stream stream = handler.streams.poll(5, TimeUnit.SECONDS);
         EditorEvents events = new EditorEvents();
-        Runnable remove = events.add("tok", stream.sink(), (String id) -> true);
+        Runnable remove = events.add("tok", stream.sink(), (DocumentKind kind, String id) -> true);
         stream.opened().complete(new EditorEventStream(EditorResponse.json(200, new JsonObject()), remove));
         assertEquals(200, session.next(WAIT).get("status").getAsInt());
         for (int i = 0; i <= EditorEvents.QUEUE_LIMIT; i++) {
@@ -252,7 +253,7 @@ class EditorRelayClientTest {
         for (long id : new long[]{7, 8}) {
             session.send(request(id, "GET", "/v1/events"));
             FakeHandler.Stream stream = handler.streams.poll(5, TimeUnit.SECONDS);
-            Runnable remove = events.add(id == 7 ? "revoked" : "kept", stream.sink(), (String npc) -> true);
+            Runnable remove = events.add(id == 7 ? "revoked" : "kept", stream.sink(), (DocumentKind kind, String npc) -> true);
             stream.opened().complete(new EditorEventStream(EditorResponse.json(200, new JsonObject()), remove));
             assertEquals(200, session.next(WAIT).get("status").getAsInt());
         }

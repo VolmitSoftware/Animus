@@ -36,6 +36,9 @@ final class GroupDetailScreen<P, S> extends ToolScreen<P, S> {
         return schema;
     }
 
+    /** The values a player is offered, as {@link PropertyScreen#offered} offers an NPC's fields. */
+    static JsonObject offered(java.util.function.Predicate<String> holds) { return PropertyScreen.offered(VALUE_SCHEMA, holds); }
+
     @Override void draw() {
         back();
         help("Members use its values unless they set their own. Delete takes it off every member; Undo in chat brings it back.", "21-in-game-toolkit", "one-trait-group");
@@ -54,7 +57,7 @@ final class GroupDetailScreen<P, S> extends ToolScreen<P, S> {
         button(MEMBERS, HEAD, title("Members"), lore(List.of("&7" + names(members, 6), FieldScreen.now(count, false)), any("list them")),
                 (GuiModel.Click click) -> push(new GroupMembersScreen<>(toolkit, viewer, commands, id)));
         button(VALUES, "minecraft:comparator", title("Values"), lore(List.of("&7The fields it sets on its members", FieldScreen.now(keys.isEmpty() ? "none" : names(keys, 4), false)), any("change them")),
-                (GuiModel.Click click) -> push(new FieldScreen<>(toolkit, viewer, commands, "Values of " + id, VALUE_SCHEMA,
+                (GuiModel.Click click) -> push(new FieldScreen<>(toolkit, viewer, commands, "Values of " + id, offered(this::holds),
                         () -> toolkit.npcs().groups().find(id).map(GroupDocument::values).map(JsonObject::deepCopy).orElseGet(JsonObject::new),
                         (JsonObject before, JsonObject after) -> files().values(id, after))));
         button(RENAME, "minecraft:name_tag", title("Rename"), lore(List.of("&7Its members follow the new id"), any("type a new id")),

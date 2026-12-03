@@ -12,9 +12,9 @@ import java.util.UUID;
 public final class ActingPlayer {
     /**
      * {@code admin}: the player held {@code animus.admin} when they acted; {@code others}: they held it or
-     * {@code animus.npc.others}. Both read on their own thread.
+     * {@code animus.npc.others}; {@code commands}: they held {@code animus.editor.commands}. All read on their own thread.
      */
-    public record Actor(UUID player, boolean admin, boolean others) {
+    public record Actor(UUID player, boolean admin, boolean others, boolean commands) {
         public Actor { Objects.requireNonNull(player); }
     }
 
@@ -23,6 +23,12 @@ public final class ActingPlayer {
     private ActingPlayer() {}
 
     public static Optional<Actor> current() { return Optional.ofNullable(CURRENT.get()); }
+
+    /** Text the acting player typed, with {@code %} escaped unless they are an admin, so it fills no other plugin's placeholder. */
+    public static String typed(String text) {
+        Actor actor = CURRENT.get();
+        return actor == null || actor.admin() ? text : art.arcane.animus.core.text.Placeholders.escape(text);
+    }
 
     @FunctionalInterface public interface Work<T> { T run() throws java.io.IOException; }
 

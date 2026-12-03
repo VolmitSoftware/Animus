@@ -3,6 +3,7 @@ package art.arcane.animus.core.toolkit;
 import art.arcane.animus.core.editor.EditorDocuments;
 import art.arcane.animus.core.npc.NpcDefinition;
 import art.arcane.animus.core.npc.NpcRepository;
+import art.arcane.animus.core.owner.ActingPlayer;
 import art.arcane.animus.core.shop.PlayerShops;
 import art.arcane.animus.core.shop.ShopBinding;
 import art.arcane.animus.core.shop.ShopCatalog;
@@ -190,9 +191,10 @@ final class PlayerShopFiles {
         } catch (IOException refused) { throw new IOException("It cannot be a " + kind.key() + " shop yet. " + refused.getMessage(), refused); }
     }
 
-    /** The shop's title and the name of every NPC that opens it. */
-    String rename(String id, String title) throws IOException {
-        if (title.isBlank() || title.length() > 64) throw new IOException("A shop name is 1 to 64 characters");
+    /** The shop's title and the name of every NPC that opens it; a title a player who is not an admin types fills no placeholder. */
+    String rename(String id, String typed) throws IOException {
+        if (typed.isBlank() || typed.length() > 64) throw new IOException("A shop name is 1 to 64 characters");
+        String title = ActingPlayer.typed(typed);
         Shop shop = read(id);
         List<NpcRepository.Draft> drafts = new ArrayList<>();
         for (String npc : shop.npcs()) {

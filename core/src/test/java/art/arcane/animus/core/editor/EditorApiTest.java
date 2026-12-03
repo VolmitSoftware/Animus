@@ -526,6 +526,26 @@ class EditorApiTest {
     }
 
     @Test
+    void folderLimitedToken_neitherReadsNorWritesWhatReachesEveryFolder() throws Exception {
+        String token = harness.token(new EditorTokens.Grant<>("", Optional.of(EditorHarness.ADMIN), EditorScope.DEFAULT_PAIRING, List.of("town"), Duration.ofDays(1)));
+        for (String kind : List.of("behavior", "pack", "shop", "inventory", "hologram", "text-animation"))
+            assertEquals(0, valid("catalog-response", harness.send("GET", "/v1/catalog?kind=" + kind, token, null)).getAsJsonArray("documents").size(), kind);
+        error("group-denied", 403, harness.send("GET", "/v1/documents/behavior/shop:keeper", token, null));
+        error("group-denied", 403, harness.send("GET", "/v1/documents/shop/shop:bakery", token, null));
+        JsonObject group = new JsonObject();
+        group.addProperty("schemaVersion", 2);
+        group.addProperty("id", "crew");
+        group.add("values", new JsonObject());
+        error("group-denied", 403, harness.send("POST", "/v1/changes", token, set("key-0000000000000090", change("group", "crew", null, group))));
+        JsonObject root = greeter().getAsJsonObject("source").deepCopy();
+        root.addProperty("id", "stray");
+        root.addProperty("group", "");
+        error("group-denied", 403, harness.send("POST", "/v1/changes", token, set("key-0000000000000091", change("npc", "stray", null, root))));
+        assertFalse(valid("catalog-response", harness.send("GET", "/v1/catalog?kind=behavior", harness.token(), null)).getAsJsonArray("documents").isEmpty(),
+                "an unlimited token still reads them");
+    }
+
+    @Test
     void document_existingAndMissing() throws Exception {
         JsonObject body = valid("document-response", harness.send("GET", "/v1/documents/npc/examples/greeter", harness.token(), null));
         assertEquals(1, body.get("revision").getAsLong());

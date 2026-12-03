@@ -82,7 +82,7 @@ class EditorPartsTest {
         events.add("tok_00000001", new EditorEventSink() {
             @Override public boolean send(JsonObject event) { sent.add(event); return true; }
             @Override public void close() {}
-        }, (String npc) -> !npc.startsWith("hidden/"));
+        }, (DocumentKind kind, String id) -> !id.startsWith("hidden/"));
         for (String id : List.of("a/one", "a/two", "a/one", "hidden/x")) {
             JsonObject frame = new JsonObject();
             frame.addProperty("type", "catalog");

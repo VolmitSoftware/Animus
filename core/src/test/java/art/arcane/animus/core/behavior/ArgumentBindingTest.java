@@ -30,6 +30,10 @@ class ArgumentBindingTest {
         assertEquals(1.25,resolved.getAsJsonArray("nested").get(1).getAsJsonObject().get("ratio").getAsDouble());
         assertTrue(resolved.getAsJsonPrimitive("label").isString());assertFalse(resolved.has("secret"));assertEquals(4,template.bindings());assertTrue(args.get("label").isJsonNull());
     }
+    @Test void aCommandNameIsOneWordAndNoWildcard(){
+        for(String name:List.of("Steve",".Steve","*Steve","Ana_99","a-b.c"))assertTrue(ArgumentTemplate.commandSafeName(name),name);
+        for(String name:List.of("*","**","St*ve","Steve*","@a","a b","",".".repeat(33)))assertFalse(ArgumentTemplate.commandSafeName(name),name);
+    }
     @Test void stringsEscapeSafelyAndPreserveUnicodeControlsAndExactIntegers(){
         String text="quoted \" slash \\ newline\n tab\t backspace\b formfeed\f return\r nul\0 Étoile 🐉";
         var vars=variables("string",text);String json=template(vars,object("{\"x\":null}"),bindings("/x")).resolve(values(vars));

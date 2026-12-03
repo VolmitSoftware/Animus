@@ -213,10 +213,11 @@ public final class Administration {
         return position;
     }
 
-    /** Sets the display name; colour codes are kept. */
-    public String rename(String id, String name) throws IOException {
+    /** Sets the display name; colour codes are kept, and a name a player who is not an admin types fills no placeholder. */
+    public String rename(String id, String typed) throws IOException {
         NpcRepository.Draft draft = runtime.npcs().draft(id);
         JsonObject document = draft.document();
+        String name = art.arcane.animus.core.owner.ActingPlayer.typed(typed);
         document.addProperty("name", name);
         NpcDefinition.parse(JsonDocuments.write(document));
         return "Renamed " + id + " to " + name + "; tx " + runtime.npcs().apply(new NpcRepository.Draft(draft.path(), draft.expectedHash(), draft.expectedRevision(), document));

@@ -65,6 +65,18 @@ class ToolkitOwnershipTest extends ToolkitHarness {
                 .has("mythic:mob"), "nor MythicMobs skills without animus.owned.commands");
     }
 
+    @Test void traitGroupValuesHideWhatTheNpcFieldsHide() {
+        com.google.gson.JsonObject offered = GroupDetailScreen.offered(alex.permissions::contains).getAsJsonObject("properties");
+        assertFalse(offered.has("clickRedirect"), "no click redirect without animus.owned.server");
+        assertFalse(offered.getAsJsonObject("modules").getAsJsonObject("properties").getAsJsonObject("animus:schedule").getAsJsonObject("properties").getAsJsonObject("locations")
+                .getAsJsonObject("items").getAsJsonObject("properties").has("commands"), "no arrival commands without animus.owned.commands");
+        com.google.gson.JsonObject held = GroupDetailScreen.offered(Set.of(PermissionNodes.OWNED_COMMANDS, PermissionNodes.OWNED_SERVER, PermissionNodes.OWNED_ITEMS)::contains)
+                .getAsJsonObject("properties");
+        assertTrue(held.has("clickRedirect"));
+        assertTrue(held.getAsJsonObject("modules").getAsJsonObject("properties").getAsJsonObject("animus:schedule").getAsJsonObject("properties").getAsJsonObject("locations")
+                .getAsJsonObject("items").getAsJsonObject("properties").has("commands"));
+    }
+
     @Test void newNpcStopsAtTheLimitAndOnlyTheirOwnCount() {
         make("First");
         assertTrue(npcs.find("first").isPresent());

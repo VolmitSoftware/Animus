@@ -110,7 +110,7 @@ final class EditorDocumentRoutes {
                 if (ref.kind().isEmpty()) { errors.add(error(ref, EditorError.Code.INVALID_REQUEST, "Unknown kind " + ref.kindName() + ".")); continue; }
                 DocumentKind kind = ref.kind().get();
                 if (!ref.id().matches(EditorMessages.DOCUMENT_ID)) { errors.add(error(ref, EditorError.Code.INVALID_REQUEST, "'" + ref.id() + "' is not a document id.")); continue; }
-                if (!EditorApi.visible(token, kind, ref.id())) { errors.add(error(ref, EditorError.Code.GROUP_DENIED, "This token cannot reach NPC folder npcs/" + EditorApi.folder(ref.id()) + ".")); continue; }
+                if (!EditorApi.visible(token, kind, ref.id())) { errors.add(error(ref, EditorError.Code.GROUP_DENIED, EditorApi.unreachable(kind, ref.id()))); continue; }
                 Optional<JsonObject> answer;
                 try { answer = body(kind, ref.id()); }
                 catch (EditorError refused) { errors.add(error(ref, refused.code(), refused.getMessage())); continue; }
