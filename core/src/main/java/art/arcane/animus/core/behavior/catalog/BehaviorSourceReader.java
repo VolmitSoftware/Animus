@@ -22,20 +22,24 @@ final class BehaviorSourceReader {
     record Scan(Map<String,Source> sources,Map<String,Source> manifests,Map<String,Fingerprint> manifest,int entries,long bytes){
         Scan{sources=Map.copyOf(sources);manifests=Collections.unmodifiableMap(new TreeMap<>(manifests));manifest=Map.copyOf(manifest);}
     }
-    private final Path root;private final Object rootKey;private BehaviorCatalog.Limits limits; // the catalog's lock
+    private final Path root;private final Object rootKey;private final boolean byPath;private BehaviorCatalog.Limits limits; // the catalog's lock
     void limits(BehaviorCatalog.Limits next){limits=Objects.requireNonNull(next);}
-    BehaviorSourceReader(Path dataRoot,BehaviorCatalog.Limits limits)throws IOException{
+    /** Scans by path only on the default filesystem, which on Windows has no directory handles; any other provider without them is refused. */
+    BehaviorSourceReader(Path dataRoot,BehaviorCatalog.Limits limits)throws IOException{this(dataRoot,limits,false);}
+    /** {@code forceByPath} scans by path even where the filesystem has directory handles. */
+    BehaviorSourceReader(Path dataRoot,BehaviorCatalog.Limits limits,boolean forceByPath)throws IOException{
         if(Files.isSymbolicLink(dataRoot))throw new IOException("Data root symlinks are not allowed");
         root=dataRoot.toRealPath();BasicFileAttributes attributes=Files.readAttributes(root,BasicFileAttributes.class,NOFOLLOW_LINKS);
-        if(!attributes.isDirectory()||attributes.fileKey()==null)throw new IOException("Data root requires a directory with stable file identity");
+        if(!attributes.isDirectory())throw new IOException("Data root must be a directory");
         rootKey=attributes.fileKey();this.limits=limits;
+        try(DirectoryStream<Path> probe=Files.newDirectoryStream(root)){byPath=forceByPath||!(probe instanceof SecureDirectoryStream<Path>);}
+        if(byPath&&root.getFileSystem()!=FileSystems.getDefault())throw new IOException("Filesystem provider lacks secure directory scanning");
     }
     Scan scan(boolean retainText)throws IOException{
         BasicFileAttributes before=Files.readAttributes(root,BasicFileAttributes.class,NOFOLLOW_LINKS);
-        if(!before.isDirectory()||!rootKey.equals(before.fileKey()))throw new IOException("Data root identity changed");
-        try(DirectoryStream<Path> opened=Files.newDirectoryStream(root)){
-            if(!(opened instanceof SecureDirectoryStream<Path> directory))throw new IOException("Filesystem provider lacks secure directory scanning");
-            if(!rootKey.equals(directory.getFileAttributeView(BasicFileAttributeView.class).readAttributes().fileKey()))throw new IOException("Data root changed during open");
+        if(!before.isDirectory()||!Objects.equals(rootKey,before.fileKey()))throw new IOException("Data root identity changed");
+        try(Folder directory=folder(Files.newDirectoryStream(root),root,byPath)){
+            if(!Objects.equals(rootKey,directory.self().fileKey()))throw new IOException("Data root changed during open");
             pending(directory);
             ScanBuilder builder=new ScanBuilder(retainText);
             builder.tree(directory,Path.of("behaviors"),"behaviors",true);
@@ -47,57 +51,92 @@ final class BehaviorSourceReader {
     }
     private void verifyRoot()throws IOException{
         BasicFileAttributes current=Files.readAttributes(root,BasicFileAttributes.class,NOFOLLOW_LINKS);
-        if(!current.isDirectory()||!rootKey.equals(current.fileKey()))throw new IOException("Data root identity changed during scan");
+        if(!current.isDirectory()||!Objects.equals(rootKey,current.fileKey()))throw new IOException("Data root identity changed during scan");
     }
-    private static void pending(SecureDirectoryStream<Path> root)throws IOException{
+    private static void pending(Folder root)throws IOException{
         BasicFileAttributes state=attributes(root,Path.of("state"));if(state==null)return;
         if(state.isSymbolicLink()||!state.isDirectory())throw new IOException("State path must be a real directory");
-        try(SecureDirectoryStream<Path> directory=root.newDirectoryStream(Path.of("state"),NOFOLLOW_LINKS)){
+        try(Folder directory=root.open(Path.of("state"))){
             if(attributes(directory,Path.of("pending.json"))!=null)throw new IOException("Pending transaction requires recovery; catalog leaves all files unchanged");
         }
     }
-    private static BasicFileAttributes attributes(SecureDirectoryStream<Path> directory,Path name)throws IOException{
-        try{return directory.getFileAttributeView(name,BasicFileAttributeView.class,NOFOLLOW_LINKS).readAttributes();}
+    private static BasicFileAttributes attributes(Folder directory,Path name)throws IOException{
+        try{return directory.entry(name);}
         catch(NoSuchFileException missing){return null;}
     }
-    private static BasicFileAttributes required(SecureDirectoryStream<Path> directory,Path name)throws IOException{
+    private static BasicFileAttributes required(Folder directory,Path name)throws IOException{
         BasicFileAttributes found=attributes(directory,name);if(found==null)throw new IOException("Entry disappeared during scan");return found;
     }
     private static Fingerprint fingerprint(BasicFileAttributes attributes,String hash){
         return new Fingerprint(attributes.fileKey(),attributes.size(),attributes.lastModifiedTime().to(java.util.concurrent.TimeUnit.NANOSECONDS),attributes.isDirectory(),hash);
     }
     private static void realDirectory(BasicFileAttributes attributes,String relative)throws IOException{
-        if(attributes.isSymbolicLink()||!attributes.isDirectory()||attributes.fileKey()==null)throw new IOException(relative+" must be a real directory with stable file identity");
+        if(attributes.isSymbolicLink()||!attributes.isDirectory())throw new IOException(relative+" must be a real directory");
+    }
+    /**
+     * A directory held open for one scan: by handle where the filesystem gives one, and by path on Windows, which has
+     * neither directory handles nor file keys, so a swap there is caught by the size and time checks alone.
+     */
+    private interface Folder extends Closeable,Iterable<Path>{
+        BasicFileAttributes self()throws IOException;
+        BasicFileAttributes entry(Path name)throws IOException;
+        Folder open(Path name)throws IOException;
+        java.nio.channels.SeekableByteChannel channel(Path name)throws IOException;
+    }
+    private static Folder folder(DirectoryStream<Path> stream,Path path,boolean byPath)throws IOException{
+        if(byPath)return new Named(stream,path);
+        if(stream instanceof SecureDirectoryStream<Path> secure)return new Held(secure);
+        stream.close();throw new IOException("Filesystem provider lacks secure directory scanning");
+    }
+    private record Held(SecureDirectoryStream<Path> stream)implements Folder{
+        @Override public BasicFileAttributes self()throws IOException{return stream.getFileAttributeView(BasicFileAttributeView.class).readAttributes();}
+        @Override public BasicFileAttributes entry(Path name)throws IOException{return stream.getFileAttributeView(name,BasicFileAttributeView.class,NOFOLLOW_LINKS).readAttributes();}
+        @Override public Folder open(Path name)throws IOException{return new Held(stream.newDirectoryStream(name,NOFOLLOW_LINKS));}
+        @Override public java.nio.channels.SeekableByteChannel channel(Path name)throws IOException{return stream.newByteChannel(name,Set.of(StandardOpenOption.READ,NOFOLLOW_LINKS));}
+        @Override public Iterator<Path> iterator(){return stream.iterator();}
+        @Override public void close()throws IOException{stream.close();}
+    }
+    private record Named(DirectoryStream<Path> stream,Path path)implements Folder{
+        @Override public BasicFileAttributes self()throws IOException{return Files.readAttributes(path,BasicFileAttributes.class,NOFOLLOW_LINKS);}
+        @Override public BasicFileAttributes entry(Path name)throws IOException{return Files.readAttributes(path.resolve(name.toString()),BasicFileAttributes.class,NOFOLLOW_LINKS);}
+        @Override public Folder open(Path name)throws IOException{
+            Path child=path.resolve(name.toString());
+            if(!Files.isDirectory(child,NOFOLLOW_LINKS))throw new IOException("Directory changed during open");
+            return new Named(Files.newDirectoryStream(child),child);
+        }
+        @Override public java.nio.channels.SeekableByteChannel channel(Path name)throws IOException{return Files.newByteChannel(path.resolve(name.toString()),Set.of(StandardOpenOption.READ,NOFOLLOW_LINKS));}
+        @Override public Iterator<Path> iterator(){return stream.iterator();}
+        @Override public void close()throws IOException{stream.close();}
     }
     private final class ScanBuilder {
         final boolean retainText;final Map<String,Source> sources=new TreeMap<>(),manifests=new TreeMap<>();final Map<String,Fingerprint> manifest=new TreeMap<>();int entries;long bytes;
         ScanBuilder(boolean retainText){this.retainText=retainText;}
         /** Walks one behavior tree if present. */
-        void tree(SecureDirectoryStream<Path> parent,Path name,String relative,boolean budgetRoot)throws IOException{
+        void tree(Folder parent,Path name,String relative,boolean budgetRoot)throws IOException{
             BasicFileAttributes attributes=attributes(parent,name);
             if(attributes==null)return;
             realDirectory(attributes,relative);
             manifest.put(relative,fingerprint(attributes,null));if(budgetRoot)entry();
-            try(SecureDirectoryStream<Path> child=parent.newDirectoryStream(name,NOFOLLOW_LINKS)){
-                if(!Objects.equals(attributes.fileKey(),child.getFileAttributeView(BasicFileAttributeView.class).readAttributes().fileKey()))throw new IOException("Behavior directory changed during open");
+            try(Folder child=parent.open(name)){
+                if(!Objects.equals(attributes.fileKey(),child.self().fileKey()))throw new IOException("Behavior directory changed during open");
                 walk(child,relative,0);
             }
             if(!fingerprint(attributes,null).equals(fingerprint(required(parent,name),null)))throw new IOException("Behavior directory changed during scan");
         }
-        void packs(SecureDirectoryStream<Path> root)throws IOException{
+        void packs(Folder root)throws IOException{
             BasicFileAttributes attributes=attributes(root,Path.of("packs"));
             if(attributes==null)return;
             realDirectory(attributes,"packs");
             manifest.put("packs",fingerprint(attributes,null));entry();
-            try(SecureDirectoryStream<Path> packs=root.newDirectoryStream(Path.of("packs"),NOFOLLOW_LINKS)){
-                if(!Objects.equals(attributes.fileKey(),packs.getFileAttributeView(BasicFileAttributeView.class).readAttributes().fileKey()))throw new IOException("Pack directory changed during open");
+            try(Folder packs=root.open(Path.of("packs"))){
+                if(!Objects.equals(attributes.fileKey(),packs.self().fileKey()))throw new IOException("Pack directory changed during open");
                 for(Path name:names(packs)){
                     String relative="packs/"+name;BasicFileAttributes pack=required(packs,name);
                     if(pack.isSymbolicLink())throw new IOException("Pack symlinks are not allowed");
                     if(!pack.isDirectory()){manifest.put(relative,fingerprint(pack,null));continue;}
                     realDirectory(pack,relative);manifest.put(relative,fingerprint(pack,null));
-                    try(SecureDirectoryStream<Path> directory=packs.newDirectoryStream(name,NOFOLLOW_LINKS)){
-                        if(!pack.fileKey().equals(directory.getFileAttributeView(BasicFileAttributeView.class).readAttributes().fileKey()))throw new IOException("Pack directory changed during open");
+                    try(Folder directory=packs.open(name)){
+                        if(!Objects.equals(pack.fileKey(),directory.self().fileKey()))throw new IOException("Pack directory changed during open");
                         BasicFileAttributes file=attributes(directory,Path.of(MANIFEST));
                         Source found=null;
                         if(file!=null){
@@ -113,23 +152,22 @@ final class BehaviorSourceReader {
             if(!fingerprint(attributes,null).equals(fingerprint(required(root,Path.of("packs")),null)))throw new IOException("Pack directory changed during scan");
         }
         private void entry()throws IOException{if(++entries>limits.maximumEntries())throw new IOException("Behavior tree entry budget exceeded");}
-        private List<Path> names(SecureDirectoryStream<Path> directory)throws IOException{
+        private List<Path> names(Folder directory)throws IOException{
             List<Path> names=new ArrayList<>();
             for(Path path:directory){entry();names.add(path.getFileName());}
             names.sort(Comparator.comparing(Path::toString));
             return names;
         }
-        void walk(SecureDirectoryStream<Path> directory,String parent,int depth)throws IOException{
+        void walk(Folder directory,String parent,int depth)throws IOException{
             for(Path name:names(directory)){
                 if(depth+1>limits.maximumDepth())throw new IOException("Behavior tree depth budget exceeded");
                 String relative=parent+"/"+name;BasicFileAttributes before=required(directory,name);
                 if(manifest.containsKey(relative))throw new IOException("Ambiguous filesystem path representation");
-                if(before.fileKey()==null)throw new IOException("Behavior entry has no stable file identity");
                 if(before.isSymbolicLink())throw new IOException("Behavior tree symlinks are not allowed");
                 if(before.isDirectory()){
                     manifest.put(relative,fingerprint(before,null));
-                    try(SecureDirectoryStream<Path> child=directory.newDirectoryStream(name,NOFOLLOW_LINKS)){
-                        if(!before.fileKey().equals(child.getFileAttributeView(BasicFileAttributeView.class).readAttributes().fileKey()))throw new IOException("Behavior directory changed during open");
+                    try(Folder child=directory.open(name)){
+                        if(!Objects.equals(before.fileKey(),child.self().fileKey()))throw new IOException("Behavior directory changed during open");
                         walk(child,relative,depth+1);
                     }
                     if(!fingerprint(before,null).equals(fingerprint(required(directory,name),null)))throw new IOException("Behavior directory changed during scan");
@@ -140,13 +178,13 @@ final class BehaviorSourceReader {
                 }else throw new IOException("Behavior tree contains a non-regular filesystem entry");
             }
         }
-        private Source read(SecureDirectoryStream<Path> directory,Path name,String relative,BasicFileAttributes before)throws IOException{
+        private Source read(Folder directory,Path name,String relative,BasicFileAttributes before)throws IOException{
             if(before.size()>limits.maximumAggregateBytes()-bytes)throw new IOException("Behavior aggregate byte budget exceeded");bytes+=before.size();
             String hash=null,text=null,error=null;
             if(before.size()>limits.maximumDocumentBytes())error="behavior-document-too-large";
             else{
                 byte[] raw;
-                try(var channel=directory.newByteChannel(name,Set.of(StandardOpenOption.READ,NOFOLLOW_LINKS));InputStream input=Channels.newInputStream(channel)){
+                try(var channel=directory.channel(name);InputStream input=Channels.newInputStream(channel)){
                     raw=input.readNBytes(limits.maximumDocumentBytes()+1);
                 }
                 if(raw.length!=before.size())throw new IOException("Behavior file changed during read");

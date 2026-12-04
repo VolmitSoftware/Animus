@@ -955,7 +955,7 @@ public final class NativePacketAdapter implements BodyTransport<Player, ItemStac
         /** Drops the arm swing that follows a click on an NPC, which the server would read as a click on air, and swings the arm for others instead. */
         private boolean echoedSwing(Object message) throws ReflectiveOperationException {
             if (!session.echoes.echo(System.nanoTime()) || !current(session)) return false;
-            boolean offHand = String.valueOf(nativeApi.swingInputHand.invoke(message)).equals("OFF_HAND");
+            boolean offHand = nativeApi.swingInputHand != null && String.valueOf(nativeApi.swingInputHand.invoke(message)).equals("OFF_HAND");
             ReferenceCountUtil.release(message);
             Player viewer = session.viewer;
             try { session.scheduler.execute(viewer, offHand ? viewer::swingOffHand : viewer::swingMainHand); }
@@ -1065,6 +1065,7 @@ public final class NativePacketAdapter implements BodyTransport<Player, ItemStac
         private final Class<?> controlPacket, clientTickEndPacket;
         /** What a client sends after its own click: the use of the held item, and the arm swing with the hand it names. */
         private final Class<?> useItemInput, swingInput;
+        /** Null from 26.3, where the main-arm swing is a punch packet with no hand. */
         private final Method swingInputHand;
         private final Method controlValue;
         private final Method[] controlFlags;
@@ -1205,8 +1206,15 @@ public final class NativePacketAdapter implements BodyTransport<Player, ItemStac
             controlPacket = type("net.minecraft.network.protocol.game.ServerboundPlayerInputPacket");
             clientTickEndPacket = type("net.minecraft.network.protocol.game.ServerboundClientTickEndPacket");
             useItemInput = type("net.minecraft.network.protocol.game.ServerboundUseItemPacket");
-            swingInput = type("net.minecraft.network.protocol.game.ServerboundSwingPacket");
-            swingInputHand = swingInput.getMethod("getHand");
+            Class<?> swingType; Method swingHand;
+            try {
+                swingType = type("net.minecraft.network.protocol.game.ServerswingTypePacket");
+                swingHand = swingType.getMethod("getHand");
+            } catch (ClassNotFoundException renamed) {
+                swingType = type("net.minecraft.network.protocol.game.ServerboundPunchPacket");
+                swingHand = null;
+            }
+            swingInput = swingType; swingInputHand = swingHand;
             controlValue = controlPacket.getMethod("input");
             Class<?> controlInput = type("net.minecraft.world.entity.player.Input");
             String[] flagNames = {"forward", "backward", "left", "right", "jump", "shift", "sprint"};
