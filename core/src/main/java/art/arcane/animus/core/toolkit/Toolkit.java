@@ -91,13 +91,14 @@ public final class Toolkit<P, S> implements AutoCloseable {
     /**
      * What the command layer hooks into the screens: the inspect reply, the editor pairing link, {@code revive} as
      * {@code /animus npc revive} does it, whether a player is recording now, the running behavior runs of an NPC, how
-     * shop prices read with the server's economy now, and the container shops players run.
+     * shop prices read with the server's economy now, the container shops players run, and {@code undo} as
+     * {@code /animus undo} does it, running its {@link Runnable} once the reply is told.
      */
     public record Commands(BiConsumer<CommandActor, String> inspect, Consumer<CommandActor> pair, BiConsumer<CommandActor, String> revive, Predicate<UUID> recording,
-                           Runs runs, Supplier<Prices> prices, Supplier<art.arcane.animus.core.shop.PlayerShops> shops) {
+                           Runs runs, Supplier<Prices> prices, Supplier<art.arcane.animus.core.shop.PlayerShops> shops, BiConsumer<CommandActor, Runnable> undo) {
         public Commands {
             Objects.requireNonNull(inspect); Objects.requireNonNull(pair); Objects.requireNonNull(revive); Objects.requireNonNull(recording); Objects.requireNonNull(runs);
-            Objects.requireNonNull(prices); Objects.requireNonNull(shops);
+            Objects.requireNonNull(prices); Objects.requireNonNull(shops); Objects.requireNonNull(undo);
         }
     }
 

@@ -92,7 +92,7 @@ final class MountScreen<P, S> extends ToolScreen<P, S> {
                 (GuiModel.Click click) -> push(new SettingsScreen<>(toolkit, viewer, commands, CombatFields.seat())));
         button(RIDING, "minecraft:carrot_on_a_stick", title("Players can ride it"), lore(List.of("&7How players ride it: permission, speed, leash, lifetime"), any("open")),
                 (GuiModel.Click click) -> push(new SettingsScreen<>(toolkit, viewer, commands, CombatFields.riding())));
-        confirm(DISMOUNT, "minecraft:barrier", "Dismount", first + " stops riding; Undo in chat brings it back", 0, true,
+        confirm(DISMOUNT, "minecraft:barrier", "Dismount", first + " stops riding; Undo brings it back", 0, true,
                 () -> toolkit.write(viewer, (ToolkitFiles ignored) -> new CombatFiles(toolkit.npcs()).dismount(first)));
     }
 

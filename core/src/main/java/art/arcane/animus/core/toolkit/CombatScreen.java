@@ -43,7 +43,7 @@ final class CombatScreen<P, S> extends ToolScreen<P, S> {
 
     @Override void draw() {
         back();
-        help("Sets whether the selected NPC fights, who it attacks and its health; each change saves at once with Undo in chat. "
+        help("Sets whether the selected NPC fights, who it attacks and its health; each change saves at once with Undo. "
                 + "Advanced adds the rule lists, live controls and every setting.", "21-in-game-toolkit", "combat");
         List<String> ids = toolkit.selected(viewer.id());
         List<NpcDefinition> npcs = ids.stream().map(toolkit.npcs()::find).flatMap(Optional::stream).toList();

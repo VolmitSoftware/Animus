@@ -80,6 +80,36 @@ class ToolkitRepliesTest extends ToolkitHarness {
         assertTrue(alex.sounds.isEmpty(), "a menu reply adds no success sound: " + alex.sounds);
     }
 
+    @Test void undoIsGreyWhileThereIsNothingToUndo() {
+        toolkit.open(alex.id);
+        assertEquals("Nothing to undo", name(undoSlot()));
+        assertEquals("", lore(undoSlot()));
+        click(undoSlot(), Click.LEFT);
+        drain();
+        assertFalse(calls.contains("undo"), calls.toString());
+    }
+
+    @Test void undoNamesTheNewestChangeAndAClickRevertsItAndReadsTheScreenAgain() {
+        toolkit.open(alex.id);
+        click("Copy", Click.LEFT);
+        drain();
+        assertEquals(3, npcs.stored().size(), "the copy is saved");
+        toolkit.home(alex.id);
+        click("NPCs", Click.LEFT);
+        drain();
+        assertEquals(3, entries(), buttons().toString());
+        assertEquals("Undo", name(undoSlot()));
+        assertEquals("Copied guard, despawned\nClick: undo", lore(undoSlot()));
+        click(undoSlot(), Click.LEFT);
+        drain();
+        assertEquals(List.of("undo"), calls.stream().filter("undo"::equals).toList());
+        assertEquals(2, npcs.stored().size(), "the copy is gone");
+        assertEquals(2, entries(), "the list was read again: " + buttons());
+    }
+
+    /** NPC entries the list screen shows in its first four rows. */
+    private long entries() { return buttons().keySet().stream().filter((Integer slot) -> slot < ToolScreen.ENTRIES).count(); }
+
     @Test void clearEmptiesTheSelection() {
         toolkit.selection().toggle(alex.id, "baker");
         toolkit.clear(alex.id);

@@ -57,7 +57,7 @@ final class EquipmentScreen<P, S> extends ToolScreen<P, S> {
         for (EquipmentSlot slot : EquipmentSlot.values()) slot(slot, ids.stream().map((String id) -> item(NpcScreen.stored(toolkit, id), slot)).distinct().toList(), types);
         head(COPY, title("Copy my outfit"), lore(List.of("&7Your empty slots clear " + (ids.size() == 1 ? "its slots" : "their slots")), any("put it on " + (ids.size() == 1 ? "it" : "them"))), viewer.host().name(viewer.player()),
                 (GuiModel.Click click) -> chosen().ifPresent((List<String> chosen) -> ask(COPY, "Puts your hands and armor on " + named(chosen) + "; your empty slots clear theirs", chosen.size(), false, this::copy)));
-        confirm(CLEAR, "minecraft:lava_bucket", "Clear all", "Empties every slot of " + named(ids) + "; Undo in chat brings them back", ids.size(), true,
+        confirm(CLEAR, "minecraft:lava_bucket", "Clear all", "Empties every slot of " + named(ids) + "; Undo brings them back", ids.size(), true,
                 () -> equip(empty(List.of(EquipmentSlot.values()))));
     }
 

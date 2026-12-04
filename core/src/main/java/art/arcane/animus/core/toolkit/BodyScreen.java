@@ -71,7 +71,7 @@ final class BodyScreen<P, S> extends ToolScreen<P, S> {
     @Override void draw() {
         back();
         if (creating.isPresent()) help("Pick what your new NPC looks like. A player body wears a skin, which you pick next.", "21-in-game-toolkit", "new-npc");
-        else help("Pick what the NPC looks like. A new body drops settings only the old one had; Undo in chat brings them back.", "04-npc-definitions", "body-settings");
+        else help("Pick what the NPC looks like. A new body drops settings only the old one had; Undo brings them back.", "04-npc-definitions", "body-settings");
         creating.ifPresent((CreateFlow flow) -> flow.showing(this));
         List<String> ids = toolkit.selected(viewer.id());
         Optional<String> now = creating.isPresent() || ids.isEmpty() ? Optional.empty() : toolkit.npcs().find(ids.getFirst()).map((NpcDefinition npc) -> PropertyScreen.type(npc.json()));
@@ -179,7 +179,7 @@ final class BodyScreen<P, S> extends ToolScreen<P, S> {
         chosen().ifPresent((List<String> ids) -> {
             List<String> drops = drops(ids, type);
             String what = drops.isEmpty() ? "Changes " + named(ids) + " to " + Words.readable(type)
-                    : "Drops " + and(drops) + "; Undo in chat brings " + (drops.size() == 1 ? "it" : "them") + " back";
+                    : "Drops " + and(drops) + "; Undo brings " + (drops.size() == 1 ? "it" : "them") + " back";
             ask(slot, what, ids.size(), !drops.isEmpty(), () -> {
                 toolkit.write(viewer, (ToolkitFiles ignored) -> change(toolkit.npcs(), ids, type));
                 if (every) viewer.back();

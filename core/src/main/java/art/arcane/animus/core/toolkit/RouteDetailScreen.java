@@ -121,7 +121,7 @@ final class RouteDetailScreen<P, S> extends ToolScreen<P, S> {
                 });
 
         List<String> users = shown.users();
-        confirm(DELETE, "minecraft:lava_bucket", "Delete", "Deletes route " + Words.readable(shown.id()) + (users.isEmpty() ? "" : " and takes it off " + names(users, 4)) + "; Undo in chat brings it back",
+        confirm(DELETE, "minecraft:lava_bucket", "Delete", "Deletes route " + Words.readable(shown.id()) + (users.isEmpty() ? "" : " and takes it off " + names(users, 4)) + "; Undo brings it back",
                 users.size(), true, () -> write(shown.id(), (ToolkitFiles ignored) -> files().delete(shown.id(), !users.isEmpty())));
     }
 

@@ -73,7 +73,7 @@ abstract class ToolkitHarness {
     art.arcane.animus.core.inventory.Economy economy = art.arcane.animus.core.shop.PricesTest.coins("Coins");
     final Toolkit.Commands commands = new Toolkit.Commands((CommandActor actor, String id) -> calls.add("inspect " + id), (CommandActor actor) -> calls.add("pair"),
             (CommandActor actor, String id) -> calls.add("revive " + id), (UUID player) -> recording, (String npc) -> runs.running(npc),
-            () -> new art.arcane.animus.core.shop.Prices(economy, art.arcane.animus.core.config.ShopSettings.DEFAULT), () -> this.shops);
+            () -> new art.arcane.animus.core.shop.Prices(economy, art.arcane.animus.core.config.ShopSettings.DEFAULT), () -> this.shops, this::undo);
     /** The container shops the menu sees; reloading reads them from the store's files. */
     art.arcane.animus.core.shop.PlayerShops shops;
     /** Lines the shops sent to players, as {@code uuid: text}. */
@@ -113,6 +113,16 @@ abstract class ToolkitHarness {
         toolkit.hook(commands);
         toolkit.joined(alex.id);
         drain();
+    }
+
+    /** {@code /animus undo} as the command layer runs it for the menu: rolls Alex's newest change back, then runs {@code after}. */
+    private void undo(CommandActor actor, Runnable after) {
+        calls.add("undo");
+        toolkit.changes().latest(alex.id).ifPresent((art.arcane.animus.core.command.RecentChanges.Change change) -> {
+            try { store.rollback(change.transaction()); npcs.reloadAfterRollback(); }
+            catch (IOException failed) { throw new java.io.UncheckedIOException(failed); }
+        });
+        after.run();
     }
 
     /** Reads the shop files into {@link #shops}, as a catalog reload does. */
@@ -177,11 +187,17 @@ abstract class ToolkitHarness {
     /** Whether an item's name contains {@code name}. */
     boolean shows(String name) { return alex.frame.items().values().stream().anyMatch((ScreenFrame.Item item) -> item.name().map(RichText::plain).orElse("").contains(name)); }
 
-    /** Every item that is not filler, by slot: its plain name. */
+    /** The slot of the Undo every screen with Back or Close shows. */
+    int undoSlot() { return (alex.frame.rows() - 1) * ToolScreen.WIDTH + ToolScreen.UNDO - ToolScreen.BACK; }
+
+    /** Every item that is not filler or the shared Undo, by slot: its plain name. */
     Map<Integer, String> buttons() {
         Map<Integer, String> shown = new TreeMap<>();
-        for (Map.Entry<Integer, ScreenFrame.Item> item : alex.frame.items().entrySet())
-            if (!item.getValue().item().id().equals(ToolScreen.FILLER)) shown.put(item.getKey(), item.getValue().name().map(RichText::plain).orElse(""));
+        for (Map.Entry<Integer, ScreenFrame.Item> item : alex.frame.items().entrySet()) {
+            String name = item.getValue().name().map(RichText::plain).orElse("");
+            boolean undo = item.getKey() == undoSlot() && (name.equals("Undo") || name.equals("Nothing to undo"));
+            if (!undo && !item.getValue().item().id().equals(ToolScreen.FILLER)) shown.put(item.getKey(), name);
+        }
         return shown;
     }
 }

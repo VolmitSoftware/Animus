@@ -55,7 +55,7 @@ final class ListScreen<P, S> extends ValueScreen<P, S> {
         list(IntStream.range(0, entries.size()).boxed().toList(), (Integer index) -> text(entries.get(index)), "No entries yet; Add an entry adds one",
                 (Integer slot, Integer index) -> entry(slot, index, entries.get(index)));
         if (fixed() < 0 && entries.size() < most()) add(entries);
-        if (current() != null) confirm(RESET, "minecraft:lava_bucket", "Reset", "Removes the whole list; Undo in chat brings it back", affected(path), true, () -> set(path, Optional.empty()));
+        if (current() != null) confirm(RESET, "minecraft:lava_bucket", "Reset", "Removes the whole list; Undo brings it back", affected(path), true, () -> set(path, Optional.empty()));
         back();
         help("Click an entry to change it, right-click it to move or remove it. Each change saves at once; Undo is in the chat line.", "21-in-game-toolkit", "fields");
     }
@@ -178,7 +178,7 @@ final class ListScreen<P, S> extends ValueScreen<P, S> {
 
         @Override void draw() {
             back();
-            help("Move up and Move down change its place in the list. Remove takes it out; Undo in chat brings it back.", "21-in-game-toolkit", "fields");
+            help("Move up and Move down change its place in the list. Remove takes it out; Undo brings it back.", "21-in-game-toolkit", "fields");
             int at = index;
             JsonArray entries = entries();
             if (at >= entries.size()) { icon(ENTRY, "minecraft:paper", "&7This entry is gone", List.of("&7Go back to see the list"), Optional.empty()); return; }
@@ -186,7 +186,7 @@ final class ListScreen<P, S> extends ValueScreen<P, S> {
             icon(ENTRY, FieldScreen.TEXT, title(entryName(at, value)), List.of("&7Entry " + (at + 1) + " of " + entries.size()), Optional.empty());
             if (at > 0) button(UP, "minecraft:arrow", title("Move up"), any("move it up"), (GuiModel.Click click) -> move(UP, at, -1));
             if (at < entries.size() - 1) button(DOWN, "minecraft:arrow", title("Move down"), any("move it down"), (GuiModel.Click click) -> move(DOWN, at, 1));
-            confirm(REMOVE, "minecraft:lava_bucket", "Remove", "Removes " + entryName(at, value) + "; Undo in chat brings it back", affected(path), true, () -> {
+            confirm(REMOVE, "minecraft:lava_bucket", "Remove", "Removes " + entryName(at, value) + "; Undo brings it back", affected(path), true, () -> {
                 JsonArray next = entries();
                 if (at < next.size()) next.remove(at);
                 save(next);

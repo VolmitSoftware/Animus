@@ -39,7 +39,7 @@ final class ToolkitCommands extends CommandGroup {
     /** Hooks the commands into the menu installed for these services, so a menu the wand opens works as one a command opens. */
     ToolkitCommands(CommandServices services) {
         super(services);
-        if (services != null) Toolkit.of(services.shops().screens()).ifPresent((Toolkit<?, ?> toolkit) -> toolkit.hook(commands()));
+        if (services != null) Toolkit.of(services.shops().screens()).ifPresent((Toolkit<?, ?> toolkit) -> toolkit.hook(commands(toolkit)));
     }
 
     /** {@code /animus tools} or {@code /animus tool} alone runs the hidden {@code /animus tools menu}. */
@@ -100,11 +100,12 @@ final class ToolkitCommands extends CommandGroup {
         actor.tell(Palette.success("Mode: " + chosen.get().label()));
     }
 
-    /** What the menu takes from the command layer: inspect, pairing, revive, whether a player is recording, the running behavior runs and shop prices. */
-    private Toolkit.Commands commands() {
+    /** What the menu takes from the command layer: inspect, pairing, revive, whether a player is recording, the running behavior runs, shop prices and undo. */
+    private Toolkit.Commands commands(Toolkit<?, ?> toolkit) {
         return new Toolkit.Commands(this::inspect, (CommandActor viewer) -> services.editor().pair(viewer, "", "", "", ""),
                 (CommandActor viewer, String id) -> NpcCommands.revive(this, viewer, id), (UUID player) -> services.recordings().recording(player), runs(services.behaviors()),
-                () -> services.shops().prices(), () -> services.shops().players());
+                () -> services.shops().prices(), () -> services.shops().players(),
+                (CommandActor viewer, Runnable after) -> AnimusCommandTree.undo(this, viewer, toolkit.changes(), "", after));
     }
 
     /** The running menu. */

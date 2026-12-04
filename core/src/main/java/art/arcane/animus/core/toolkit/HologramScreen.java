@@ -273,7 +273,7 @@ final class HologramScreen<P, S> extends ToolScreen<P, S> {
             button(EDIT, "minecraft:writable_book", title("Edit text"), any(mixed ? "type it for all" : "type the text"), (GuiModel.Click click) -> retext(this, EDIT, at));
             if (at > 0) button(UP, "minecraft:arrow", title("Move up"), any("move it up"), (GuiModel.Click click) -> move(UP, -1));
             if (at < longest - 1) button(DOWN, "minecraft:arrow", title("Move down"), any("move it down"), (GuiModel.Click click) -> move(DOWN, 1));
-            confirm(REMOVE, "minecraft:lava_bucket", "Remove", "Removes line " + (at + 1) + " from " + named(ids) + "; Undo in chat brings it back", ids.size(), true, () -> {
+            confirm(REMOVE, "minecraft:lava_bucket", "Remove", "Removes line " + (at + 1) + " from " + named(ids) + "; Undo brings it back", ids.size(), true, () -> {
                 chosen().ifPresent((List<String> chosen) -> toolkit.write(viewer, (ToolkitFiles ignored) -> lines(toolkit.npcs(), chosen, (List<JsonElement> lines) -> {
                     if (at >= lines.size()) return Optional.empty();
                     lines.remove(at);

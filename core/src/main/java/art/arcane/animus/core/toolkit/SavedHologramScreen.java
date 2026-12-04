@@ -83,7 +83,7 @@ final class SavedHologramScreen<P, S> extends ToolScreen<P, S> {
                         reload();
                         changed.run();
                     })));
-            confirm(DELETE, "minecraft:lava_bucket", "Delete", users != null && !users.isEmpty() ? "Refused while NPCs show it; remove it from them first" : "Deletes this hologram; Undo in chat brings it back",
+            confirm(DELETE, "minecraft:lava_bucket", "Delete", users != null && !users.isEmpty() ? "Refused while NPCs show it; remove it from them first" : "Deletes this hologram; Undo brings it back",
                     0, true, () -> ShopFiles.save(toolkit, viewer, (ToolkitFiles ignored) -> files(toolkit).deleteGui(DocumentKind.HOLOGRAM, hologram.id()), RELOAD, () -> { changed.run(); viewer.back(); }));
             back();
             help("Use it shows this hologram above the selected NPCs. Delete works once no NPC or trait group shows it.", "11-guis-holograms-menus", "holograms");

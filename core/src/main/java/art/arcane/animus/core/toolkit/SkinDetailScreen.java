@@ -34,7 +34,7 @@ final class SkinDetailScreen<P, S> extends ToolScreen<P, S> {
                 (GuiModel.Click click) -> prompt("Skin name", skin.label().orElse(""), (String label) -> done(() -> toolkit.write(viewer, (ToolkitFiles ignored) -> files().rename(skin.hash(), label)))));
         if (skin.used()) button(DELETE, "minecraft:lava_bucket", title("Delete"), lore(List.of("&7Worn now; take it off first"), any("delete")),
                 (GuiModel.Click click) -> refuse(SkinScreen.worn(toolkit, skin) + "; take it off first"));
-        else confirm(DELETE, "minecraft:lava_bucket", "Delete", "Deletes this skin; Undo in chat brings it back", 0, true,
+        else confirm(DELETE, "minecraft:lava_bucket", "Delete", "Deletes this skin; Undo brings it back", 0, true,
                 () -> done(() -> toolkit.write(viewer, (ToolkitFiles ignored) -> files().delete(skin.hash()))));
         back();
         help("A skin is the look a player body wears. Rename it to find it again; delete it once nothing wears it.", "21-in-game-toolkit", "skins");

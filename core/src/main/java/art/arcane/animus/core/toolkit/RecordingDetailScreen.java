@@ -78,7 +78,7 @@ final class RecordingDetailScreen<P, S> extends ToolScreen<P, S> {
         });
         playback(shown);
         List<String> players = shown.playerIds();
-        confirm(DELETE, "minecraft:lava_bucket", "Delete", "Deletes recording " + Words.readable(shown.id()) + (players.isEmpty() ? "" : " and stops it on " + names(players, 4)) + "; Undo in chat brings it back",
+        confirm(DELETE, "minecraft:lava_bucket", "Delete", "Deletes recording " + Words.readable(shown.id()) + (players.isEmpty() ? "" : " and stops it on " + names(players, 4)) + "; Undo brings it back",
                 players.size(), true, () -> write(shown.id(), (ToolkitFiles ignored) -> RecordingScreen.files(toolkit).delete(shown.id(), !players.isEmpty())));
     }
 

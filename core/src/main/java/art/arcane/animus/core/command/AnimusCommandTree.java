@@ -517,15 +517,15 @@ public final class AnimusCommandTree extends CommandGroup {
     @Director(description = "Undo any change by its id, the one after tx in a reply")
     void rollback(@Param(name = "transaction", description = "The id after tx in a reply, or its first characters") String transaction) {
         CommandActor actor = actor();
-        files(actor, () -> rolledBack(transaction));
+        files(actor, () -> rolledBack(this, transaction));
     }
 
     /** Rolls a transaction back and reloads what it touched. File lane. */
-    private List<String> rolledBack(String transaction) throws IOException {
+    private static List<String> rolledBack(CommandGroup group, String transaction) throws IOException {
         AnimusMetrics metrics = AnimusMetrics.current();
         long started = metrics.start();
-        try { return administration().rollback(transaction); }
-        finally { metrics.stop(Subsystem.IMPORTS, started); living().refresh(); }
+        try { return new Administration(group.runtime()).rollback(transaction); }
+        finally { metrics.stop(Subsystem.IMPORTS, started); group.living().refresh(); }
     }
 
     /**
@@ -537,20 +537,23 @@ public final class AnimusCommandTree extends CommandGroup {
     @AnimusPermission(PermissionNodes.TOOLS)
     @Positional("change")
     void undo(@Param(name = "change", defaultValue = "", description = "The id an [Undo] carries; your last change when left out") String change) {
-        CommandActor actor = actor();
-        RecentChanges changes = changes();
+        undo(this, actor(), changes(), change, () -> {});
+    }
+
+    /** {@code /animus undo} for {@code actor}, also from the Animus menu's Undo; {@code after} runs on the actor's owner once the reply is told. */
+    static void undo(CommandGroup group, CommandActor actor, RecentChanges changes, String change, Runnable after) {
         undoing(actor, changes, change).ifPresent((RecentChanges.Change chosen) -> {
             Predicate<String> holds = holds(actor, chosen);
-            OptionalInt limit = NpcOwnership.limit(actor.player(), actor::permitted, runtime().ownerSettings());
-            Limit full = (int adding) -> actor.player().flatMap((UUID player) -> NpcOwnership.full(runtime().npcs().all(), player, limit, adding));
-            files(actor, () -> {
+            OptionalInt limit = NpcOwnership.limit(actor.player(), actor::permitted, group.runtime().ownerSettings());
+            Limit full = (int adding) -> actor.player().flatMap((UUID player) -> NpcOwnership.full(group.runtime().npcs().all(), player, limit, adding));
+            group.files(actor, () -> {
                 try {
-                    List<String> lines = undo(chosen, holds, actor.player(), full, runtime().documents(), this::rolledBack);
-                    actor.player().ifPresent((UUID player) -> toolkit().ifPresent((Toolkit<?, ?> menu) -> menu.undone(player, chosen.transaction())));
+                    List<String> lines = undo(chosen, holds, actor.player(), full, group.runtime().documents(), (String transaction) -> rolledBack(group, transaction));
+                    actor.player().ifPresent((UUID player) -> Toolkit.of(group.services.shops().screens()).ifPresent((Toolkit<?, ?> menu) -> menu.undone(player, chosen.transaction())));
                     return lines;
                 }
                 finally { actor.player().ifPresent((UUID player) -> changes.forget(player, chosen.transaction())); }
-            });
+            }, after);
         });
     }
 

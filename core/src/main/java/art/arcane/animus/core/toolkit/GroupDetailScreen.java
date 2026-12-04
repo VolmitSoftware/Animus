@@ -41,7 +41,7 @@ final class GroupDetailScreen<P, S> extends ToolScreen<P, S> {
 
     @Override void draw() {
         back();
-        help("Members use its values unless they set their own. Delete takes it off every member; Undo in chat brings it back.", "21-in-game-toolkit", "one-trait-group");
+        help("Members use its values unless they set their own. Delete takes it off every member; Undo brings it back.", "21-in-game-toolkit", "one-trait-group");
         String id = group;
         Optional<GroupDocument> found = toolkit.npcs().groups().find(id);
         if (found.isEmpty()) {
@@ -69,7 +69,7 @@ final class GroupDetailScreen<P, S> extends ToolScreen<P, S> {
         button(DESCRIPTION, "minecraft:writable_book", title("Description"), lore(List.of("&7" + (document.description().isEmpty() ? "None yet" : document.description())), any("type one, or nothing to remove it")),
                 (GuiModel.Click click) -> prompt("Description", document.description(), (String text) -> toolkit.write(viewer, (ToolkitFiles files) -> files().describe(id, text.strip()))));
         unassign(id, members);
-        confirm(DELETE, "minecraft:lava_bucket", "Delete", "Deletes " + id + " and takes it off " + ToolkitFiles.count(members.size()) + "; Undo in chat brings it back", members.size(), true,
+        confirm(DELETE, "minecraft:lava_bucket", "Delete", "Deletes " + id + " and takes it off " + ToolkitFiles.count(members.size()) + "; Undo brings it back", members.size(), true,
                 () -> toolkit.write(viewer, (ToolkitFiles files) -> files().delete(id)));
     }
 
@@ -80,7 +80,7 @@ final class GroupDetailScreen<P, S> extends ToolScreen<P, S> {
             icon(UNASSIGN, "minecraft:shears", "&7Remove from NPC", List.of("&7No selected NPC has it"), Optional.empty());
             return;
         }
-        confirm(UNASSIGN, "minecraft:shears", "Remove from NPC", "Takes " + id + " off " + named(having) + "; Undo in chat brings it back", having.size(), true,
+        confirm(UNASSIGN, "minecraft:shears", "Remove from NPC", "Takes " + id + " off " + named(having) + "; Undo brings it back", having.size(), true,
                 () -> toolkit.write(viewer, (ToolkitFiles files) -> files.groups(id, having, false)));
     }
 

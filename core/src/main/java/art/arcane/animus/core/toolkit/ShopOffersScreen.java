@@ -37,7 +37,7 @@ final class ShopOffersScreen<P, S> extends ToolScreen<P, S> {
             List<String> lines = new ArrayList<>(List.of("&7" + deal(offer, commands.prices().get())));
             if (advanced()) lines.add("&8" + offer.entry().id() + ", page " + (offer.page() + 1) + " slot " + (offer.slot() + 1));
             button(slot, offer.entry().item(), title(name), lore(lines, any("remove it")), (GuiModel.Click click) ->
-                    ask(slot, "Removes " + name + " from " + shop.name() + "; Undo in chat brings it back", 0, true,
+                    ask(slot, "Removes " + name + " from " + shop.name() + "; Undo brings it back", 0, true,
                             () -> ShopFiles.save(toolkit, viewer, (ToolkitFiles ignored) -> files().removeOffer(shop.id(), offer), ShopBindScreen.RELOAD_COMMAND, () -> { reload(); changed.run(); })));
         });
         back();

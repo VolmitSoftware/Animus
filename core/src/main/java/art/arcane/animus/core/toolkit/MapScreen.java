@@ -52,9 +52,9 @@ final class MapScreen<P, S> extends ValueScreen<P, S> {
                 List<ChoiceScreen.Option> options = new ArrayList<>();
                 for (String key : keys) options.add(new ChoiceScreen.Option(new JsonPrimitive(key), key, List.of(FieldScreen.now(text(map.get(key)), false)), ""));
                 push(new ChoiceScreen<>(toolkit, viewer, commands, "Remove an entry", options, null, (JsonElement chosen) ->
-                        ask(REMOVE, "Removes " + chosen.getAsString() + "; Undo in chat brings it back", affected(path), true, () -> set(append(path, chosen.getAsString()), Optional.empty()))));
+                        ask(REMOVE, "Removes " + chosen.getAsString() + "; Undo brings it back", affected(path), true, () -> set(append(path, chosen.getAsString()), Optional.empty()))));
             });
-        if (here != null) confirm(RESET, "minecraft:lava_bucket", "Reset", "Removes every entry; Undo in chat brings them back", affected(path), true, () -> set(path, Optional.empty()));
+        if (here != null) confirm(RESET, "minecraft:lava_bucket", "Reset", "Removes every entry; Undo brings them back", affected(path), true, () -> set(path, Optional.empty()));
         back();
         help("Each entry has a name you choose. Add an entry asks for the name; Remove an entry and Reset take entries out.", "21-in-game-toolkit", "fields");
     }

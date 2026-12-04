@@ -101,7 +101,7 @@ final class GroupMembersScreen<P, S> extends ToolScreen<P, S> {
                 toolkit.only(viewer.player(), id);
                 push(new NpcScreen<>(toolkit, viewer, commands));
             });
-            confirm(LEAVE, "minecraft:shears", "Take off", "Takes " + group + " off " + id + "; Undo in chat brings it back", 1, true, () -> {
+            confirm(LEAVE, "minecraft:shears", "Take off", "Takes " + group + " off " + id + "; Undo brings it back", 1, true, () -> {
                 toolkit.write(viewer, (ToolkitFiles files) -> files.groups(group, List.of(id), false));
                 viewer.back();
             });

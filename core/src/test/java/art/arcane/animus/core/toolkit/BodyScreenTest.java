@@ -87,7 +87,7 @@ class BodyScreenTest extends ToolkitHarness {
         assertEquals("2 NPCs", name(BodyScreen.HEADER));
         click("Villager", Click.LEFT);
         assertEquals("Click again to confirm", name(MockScreenHost.slot(alex, "Click again")));
-        assertTrue(lore("Click again").contains("Drops skin; Undo in chat brings it back"), lore("Click again"));
+        assertTrue(lore("Click again").contains("Drops skin; Undo brings it back"), lore("Click again"));
         assertEquals(ToolkitFiles.PLAYER, type("guard"), "the first click only asks");
         click("Click again", Click.LEFT);
         assertEquals("minecraft:villager", type("guard"));

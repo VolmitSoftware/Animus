@@ -1,6 +1,7 @@
 package art.arcane.animus.core.toolkit;
 
 import art.arcane.animus.core.command.PermissionNodes;
+import art.arcane.animus.core.command.RecentChanges;
 import art.arcane.animus.core.gui.GuiModel;
 import art.arcane.animus.core.gui.Screen;
 import art.arcane.animus.core.gui.ScreenFrame;
@@ -26,13 +27,13 @@ import java.util.function.Supplier;
 
 /**
  * A code-built Animus menu window: nine wide, filler in empty slots, a handler per button. The last row is navigation
- * only (Back, Search, page arrows, Discard, Save or Mode, Help); a list pages 36 entries through rows 0-3 and keeps its
+ * only (Back, Search, Undo, page arrows, Discard, Save or Mode, Help); a list pages 36 entries through rows 0-3 and keeps its
  * own actions in row 4. See {@link #list}, {@link #confirm}, {@link #draft} and {@link #help}.
  */
 abstract class ToolScreen<P, S> implements Screen {
     static final int WIDTH = 9, ENTRIES = 36, ACTIONS = 36;
     /** Navigation slots of a six-row screen; {@link #bottom} moves them to a shorter screen's last row. SAVE and MODE share a slot. */
-    static final int BACK = 45, SEARCH = 46, PREVIOUS = 48, PAGE = 49, NEXT = 50, DISCARD = 51, SAVE = 52, MODE = 52, HELP = 53;
+    static final int BACK = 45, SEARCH = 46, UNDO = 47, PREVIOUS = 48, PAGE = 49, NEXT = 50, DISCARD = 51, SAVE = 52, MODE = 52, HELP = 53;
     /** Changes to more NPCs than this ask once more, as destructive changes always do. */
     static final int BULK = 20;
     static final String FILLER = "minecraft:gray_stained_glass_pane", HEAD = "minecraft:player_head", NOTICE = "minecraft:red_stained_glass_pane";
@@ -108,6 +109,7 @@ abstract class ToolScreen<P, S> implements Screen {
         handlers.clear();
         if (forSelection() && !toolkit.selected(viewer.id()).isEmpty()) held = true;
         draw();
+        if (handlers.containsKey(bottom(BACK)) && !items.containsKey(bottom(UNDO))) undo();
         if (armed != null) {
             ScreenFrame.Item under = items.get(armed.slot());
             NpcItem icon = under == null ? new NpcItem(NOTICE, 1, Optional.empty(), Optional.empty()) : under.item();
@@ -311,6 +313,24 @@ abstract class ToolScreen<P, S> implements Screen {
 
     /** Close, for the first screen of a window. */
     void closeButton() { button(bottom(BACK), "minecraft:barrier", title("Close"), any("close the window"), (GuiModel.Click click) -> viewer.close()); }
+
+    /**
+     * Undo, beside Back or Close on every screen: reverts the player's newest change as {@code /animus undo} does, then
+     * reads this screen again. Grey while there is nothing to undo.
+     */
+    private void undo() {
+        Optional<RecentChanges.Change> latest = toolkit.changes().latest(viewer.id());
+        if (latest.isEmpty()) { icon(bottom(UNDO), "minecraft:gray_dye", "&7Nothing to undo", List.of(), Optional.empty()); return; }
+        String what = latest.get().what().isEmpty() ? "Change " + ChatLine.shortId(latest.get().transaction()) : latest.get().what();
+        button(bottom(UNDO), "minecraft:recovery_compass", title("Undo"), lore(List.of("&f" + what), any("undo")), (GuiModel.Click click) -> {
+            if (!allows(PermissionNodes.TOOLS)) return;
+            commands.undo().accept(toolkit.actor(viewer.player()), () -> {
+                if (!viewer.shows(this)) return;
+                begun = false;
+                viewer.refresh();
+            });
+        });
+    }
 
     /** What {@link #draft}'s Save shows as; a screen whose prices are emeralds shows something else. */
     String saveIcon() { return "minecraft:emerald"; }

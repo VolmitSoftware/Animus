@@ -117,7 +117,7 @@ final class ShopDetailScreen<P, S> extends ToolScreen<P, S> {
                 chosen().ifPresent((List<String> ids) -> ask(REMOVE, "Takes " + shop.name() + " off " + named(ids), ids.size(), false,
                         () -> toolkit.write(viewer, (ToolkitFiles ignored) -> files().unbindShop(shop.id(), ids)))));
         if (!users.isEmpty()) icon(DELETE, "minecraft:gray_dye", "&7Delete", List.of("&7On " + npcNames(users, 3) + "; remove it first"), Optional.empty());
-        else confirm(DELETE, "minecraft:lava_bucket", "Delete", "Deletes the shop; Undo in chat brings it back", 0, true,
+        else confirm(DELETE, "minecraft:lava_bucket", "Delete", "Deletes the shop; Undo brings it back", 0, true,
                 () -> ShopFiles.save(toolkit, viewer, (ToolkitFiles ignored) -> files().deleteShop(shop.id()), ShopBindScreen.RELOAD_COMMAND, () -> { changed.run(); viewer.back(); }));
         back();
         help("Click an item in your inventory, or hold it and click Add held item, to sell it here. Window style and Opens on change the selected NPCs that use this shop.", "10-shops", "stocking-a-shop-in-game");

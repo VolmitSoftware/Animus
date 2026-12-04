@@ -134,7 +134,7 @@ final class NpcScreen<P, S> extends ToolScreen<P, S> {
         }
         String shop = shops.isEmpty() ? "" : shops.size() == 1 ? " and its shop " + RichText.plain(RichText.colorize(shops.getFirst().title())) : " and " + shops.size() + " shops";
         List<String> files = shops.stream().map(ShopDocument::id).toList();
-        confirm(DELETE, "minecraft:lava_bucket", "Delete", "Deletes " + named(ids) + shop + "; Undo in chat brings " + (shops.isEmpty() ? "it" : "them") + " back", count, true, () -> {
+        confirm(DELETE, "minecraft:lava_bucket", "Delete", "Deletes " + named(ids) + shop + "; Undo brings " + (shops.isEmpty() ? "it" : "them") + " back", count, true, () -> {
             if (!allows(PermissionNodes.NPC_DELETE)) return;
             toolkit.write(viewer, (ToolkitFiles found) -> found.delete(ids, files), () -> { if (!files.isEmpty()) commands.shops().get().reload(); leave(); });
         });

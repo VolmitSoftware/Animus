@@ -79,7 +79,7 @@ final class GuiDetailScreen<P, S> extends ToolScreen<P, S> {
         }
         if (users == null || !users.isEmpty())
             icon(DELETE, "minecraft:gray_dye", "&7Delete", List.of(users == null ? "&7Reading what uses it" : "&7Used by " + npcNames(users, 3) + "; remove it first"), Optional.empty());
-        else confirm(DELETE, "minecraft:lava_bucket", "Delete", "Deletes the file; Undo in chat brings it back", 0, true,
+        else confirm(DELETE, "minecraft:lava_bucket", "Delete", "Deletes the file; Undo brings it back", 0, true,
                 () -> ShopFiles.save(toolkit, viewer, (ToolkitFiles ignored) -> files().deleteGui(gui.kind(), gui.id()), GuiBindScreen.RELOAD_COMMAND, () -> { changed.run(); viewer.back(); }));
         back();
         help("Settings change the selected NPCs that use this file; its layout is drawn in the web editor.", "21-in-game-toolkit", "guis-and-holograms");

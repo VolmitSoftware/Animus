@@ -77,7 +77,7 @@ final class FieldScreen<P, S> extends ValueScreen<P, S> {
             button(RESET_FIELD, "minecraft:brush", title("Reset a field"), lore(List.of("&7Back to its default"), any("pick the field")), (GuiModel.Click click) -> pickReset(set, values));
         if (!root() && here != null) {
             String what = module.map((ModuleScreen.Module shown) -> "Removes every " + shown.name() + " setting").orElse("Removes all of these settings");
-            confirm(RESET, "minecraft:lava_bucket", module.isPresent() ? "Remove settings" : "Reset", what + "; Undo in chat brings them back",
+            confirm(RESET, "minecraft:lava_bucket", module.isPresent() ? "Remove settings" : "Reset", what + "; Undo brings them back",
                     affected(path), true, () -> set(path, Optional.empty()));
         }
         back();
