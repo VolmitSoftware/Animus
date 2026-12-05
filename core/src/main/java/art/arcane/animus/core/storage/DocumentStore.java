@@ -27,6 +27,11 @@ public final class DocumentStore implements AutoCloseable {
     private static final List<String> PRUNED_OBJECTS = List.of("npc-definitions", "behavior-catalog", "rig-catalog", "import-applications");
     private static final java.util.regex.Pattern OBJECT_HASH = java.util.regex.Pattern.compile("[a-f0-9]{64}");
     static { WriteNotices.preload(); }
+    /**
+     * False under {@code -Danimus.storage.unsynced=true}, which skips the flush to disk after each write. A crash can
+     * then lose a commit, so only the test tasks set it: one flush costs about 100 ms on macOS.
+     */
+    private static final boolean SYNCED = !Boolean.getBoolean("animus.storage.unsynced");
     private final Path root;
     private final FileChannel lockChannel;
     private final FileLock lock;
@@ -591,7 +596,7 @@ public final class DocumentStore implements AutoCloseable {
         try {
             try (FileChannel output = FileChannel.open(temporary, WRITE)) {
                 while (bytes.hasRemaining()) output.write(bytes);
-                output.force(true);
+                if (SYNCED) output.force(true);
             }
             if (text != null) WriteNotices.written(path, text);
             try { Files.move(temporary, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING); }
@@ -641,7 +646,7 @@ public final class DocumentStore implements AutoCloseable {
      * all, and some file systems refuse a directory sync, so a refusal must not fail a commit whose rename already happened.
      */
     private static void syncDirectory(Path directory) {
-        if (WINDOWS) return;
+        if (WINDOWS || !SYNCED) return;
         try (FileChannel channel = FileChannel.open(directory, READ)) { channel.force(true); }
         catch (IOException | UnsupportedOperationException unsupported) { /* The rename stands; only its directory entry flush is skipped. */ }
     }

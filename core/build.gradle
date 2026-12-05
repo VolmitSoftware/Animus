@@ -44,6 +44,9 @@ tasks.withType(Test).configureEach {
     File sharedSchemas = new File(animusRoot, 'schema')
     inputs.dir(sharedSchemas).withPropertyName('sharedSchemas')
     systemProperty('animusSchemaDirectory', sharedSchemas.absolutePath)
+    // No test reads a store after a crash, and each flush to disk costs about 100 ms on macOS.
+    systemProperty('animus.storage.unsynced', 'true')
+    maxParallelForks = Math.max(1, Math.min(4, Runtime.runtime.availableProcessors().intdiv(2)))
     // -Danimus.regenerateGolden=true rewrites schema/fixtures/citizens/expected (see CitizensGoldenTest).
     if (providers.systemProperty('animus.regenerateGolden').isPresent()) {
         systemProperty('animus.regenerateGolden', providers.systemProperty('animus.regenerateGolden').get())
