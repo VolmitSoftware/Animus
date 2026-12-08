@@ -105,7 +105,10 @@ void main() {
       final PairProblem blocked = pairProblemOf('local-network-blocked', pageOrigin: 'https://animus.example', directUrl: 'http://127.0.0.1:9797');
       expect(blocked.title, contains('browser blocked'));
       expect(blocked.newLink, isFalse);
-      expect(pairProblemOf('relay-unavailable', pageOrigin: 'https://animus.example').title, 'The server did not answer.');
+      final PairProblem relay = pairProblemOf('relay-unavailable', pageOrigin: 'https://animus.example');
+      expect(relay.title, 'Could not reach the server through the relay.');
+      expect(relay.next, contains('/animus editor status'));
+      expect(relay.newLink, isFalse);
       expect(pairProblemOf('pairing-used', pageOrigin: 'https://animus.example').title, 'This link was already used.');
     });
 
@@ -138,7 +141,7 @@ void main() {
       expect(of(PairingFailure.localNetworkBlocked).title, contains('browser blocked'), reason: 'blocked whatever the page address');
       expect(of(PairingFailure.unreachable).title, 'The server did not answer.');
       expect(of(PairingFailure.unreachable, origin: 'https://animus.example', direct: 'http://127.0.0.1:9797').title, contains('browser blocked'));
-      expect(of(PairingFailure.relayUnavailable).title, 'The server did not answer.');
+      expect(of(PairingFailure.relayUnavailable).title, 'Could not reach the server through the relay.');
       expect(of(PairingFailure.wrongServer).title, 'A different server answered.');
       expect(of(PairingFailure.other).title, pairingFailureCopy(PairingFailure.other).cause);
       expect(pairProblemFor(PairingRefused('rate-limited', serverCopy('rate-limited')), pageOrigin: 'http://x').title, 'The server is busy.',

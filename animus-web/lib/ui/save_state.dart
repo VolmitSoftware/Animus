@@ -86,7 +86,7 @@ SaveBarState localSaveState({required bool saving, required bool unsaved, String
 }
 
 /// The link to a paired server, as the save bar sees it.
-enum ServerLink { online, connecting, reconnecting, offline, needsPairing, otherTab }
+enum ServerLink { online, connecting, reconnecting, offline, refused, needsPairing, otherTab }
 
 /// A paired server's workspace: [changes] drafts not applied, an apply in
 /// progress, the reason the last one failed, how many the last one applied
@@ -116,17 +116,20 @@ SaveBarState serverSaveState({
   int loadFailed = 0,
   bool history = false,
   bool retry = true,
+  bool hasUnansweredApply = false,
 }) {
   final String kept = changes == 0 ? '' : ' ${_changes(changes)} kept.';
   // Review opens only when it has something in it: changes, a failure, a
   // conflict, or in Advanced ([history]) the apply history, the log and
   // Validate. Simple up to date shows none, as a browser workspace does.
-  final List<SaveAction> review = changes > 0 || history ? const <SaveAction>[SaveAction.review] : const <SaveAction>[];
+  final List<SaveAction> review = changes > 0 || history || hasUnansweredApply ? const <SaveAction>[SaveAction.review] : const <SaveAction>[];
   switch (link) {
     case ServerLink.otherTab:
       return const SaveBarState('Open in another tab.', SaveTone.quiet, primary: SaveAction.takeOver);
     case ServerLink.needsPairing:
       return SaveBarState('Pairing ended.$kept', SaveTone.failed, primary: SaveAction.pairAgain);
+    case ServerLink.refused:
+      return SaveBarState('Connection refused.$kept', SaveTone.failed, primary: SaveAction.review);
     case ServerLink.connecting:
       return SaveBarState('Connecting...$kept', SaveTone.busy, secondary: review);
     case ServerLink.reconnecting:
@@ -137,6 +140,7 @@ SaveBarState serverSaveState({
       break;
   }
   if (applying) return const SaveBarState('Applying...', SaveTone.busy);
+  if (hasUnansweredApply && changes == 0) return const SaveBarState('An earlier apply has no answer.', SaveTone.attention, primary: SaveAction.review);
   final String? blocked = changes > 0 || stale > 0 ? applyBlockedReason(problems: changes > 0 ? problems : 0, serverChanged: stale, commands: changes > 0 ? commands : 0) : null;
   if (blocked != null) return SaveBarState(blocked, SaveTone.attention, primary: SaveAction.review);
   if (failure != null && changes > 0) {

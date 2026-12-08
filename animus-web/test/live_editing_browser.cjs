@@ -207,10 +207,10 @@ async function run(browser, width, height, label, theme) {
     // and the forced conflict's 409 answer as a failed resource.
     (conflictExpected && /status of 409/.test(text)));
 
-  // Pair: the server's name, what the editor may do, the link out of the address.
+  // Pair: the server's name, where to see its grants, the link out of the address.
   await page.goto(`${site}/#/pair/${code}`);
   await page.getByRole('heading', {level: 1, name: 'Animus fake server'}).waitFor();
-  await page.getByText('Edit NPCs, behaviors, shops and GUIs').waitFor();
+  await page.getByText('The server grants permissions when you pair.', {exact: false}).waitFor();
   assert.match(await page.getByTestId('pair-fingerprint').textContent(), /^sha256:/, 'Advanced keeps the fingerprint under Details');
   assert.equal(await page.evaluate(() => location.hash), '#/pair', 'the link code leaves the address once read');
   assert.equal(await page.getByRole('switch', {name: 'Stay paired'}).count(), 1, 'remember is a labelled switch');
@@ -321,6 +321,12 @@ async function run(browser, width, height, label, theme) {
   await control('drop', {path: 'all', seconds: 15});
   await status(page, 'reconnecting');
   await editDraft(page, (json) => { json.name = 'After Recovery'; });
+  await review(page);
+  const exported = page.waitForEvent('download');
+  await reviewBody(page).getByRole('button', {name: 'Export zip', exact: true}).click();
+  const copy = await exported;
+  assert.match(copy.suggestedFilename(), /\.zip$/);
+  assert.ok(fs.statSync(await copy.path()).size > 0, 'the offline workspace exports a copy');
   await shot(page, `${label}-06-reconnecting`);
   await expectNotice(page, 'Resynced with the server; nothing changed while disconnected.', async () => {
     await control('restore', {});
@@ -408,7 +414,7 @@ async function failures(browser, width, height, label, theme) {
   await page.getByRole('heading', {level: 1, name: 'Pair a server'}).waitFor();
   const problem = page.getByTestId('pair-problem');
   await problem.getByText('This is not a pairing link.').waitFor();
-  await problem.getByText('run /animus editor pair for a new one', {exact: false}).waitFor();
+  await problem.getByText('Copy the whole link from game chat or the server console.').waitFor();
   await page.getByRole('textbox', {name: 'New link'}).waitFor();
   await shot(page, `${label}-f01-bad-code`);
   assert.equal(await page.evaluate(() => location.hash), '#/pair', 'a bad code leaves the address too');

@@ -33,6 +33,7 @@ import '../../ui/mode.dart';
 import '../../ui/tone.dart';
 import '../list_page.dart' show listNoun;
 import '../offline/page_parts.dart';
+import '../rig/rig_actions.dart' show exportWorkspace;
 import 'connection_pill.dart';
 import 'connection_words.dart';
 import 'pair_link_form.dart';
@@ -185,6 +186,32 @@ class _LiveBarState extends State<LiveBar> {
       <Widget>[
         stack(spacing: 16, <Widget>[
           ..._status(status),
+          if (!status.online && !session.waiting && drafts.isNotEmpty)
+            ActionRow(
+              label: 'Save a copy',
+              secondary: <RowAction>[
+                RowAction('Export zip', () {
+                  if (_store.workspace case final workspace?) exportWorkspace(workspace);
+                }),
+              ],
+            ),
+          if (session.binding?.pending.isNotEmpty == true && session.busy != 'Applying' && session.busy != 'Undoing')
+            AppAlert(
+              tone: AlertTone.warning,
+              title: 'An earlier apply has no answer',
+              message: !status.online
+                  ? 'Reconnect to check whether the server applied your changes.'
+                  : session.pendingProblem?.text ?? 'Check whether the server applied your changes.',
+              action: online
+                  ? ActionRow(
+                      label: 'Earlier apply',
+                      secondary: <RowAction>[
+                        if (session.pendingProblem != null) RowAction('Stop waiting', idle ? session.forgetPending : null),
+                        RowAction('Check again', idle ? session.checkPending : null),
+                      ],
+                    )
+                  : null,
+            ),
           if (advanced) dom.div(<Widget>[ConnectionPill(status: status, hasToken: session.connection.token != null, elsewhere: session.waiting, detailed: true)]),
           if (session.busy != null) dom.div(attributes: const <String, String>{'role': 'status'}, <Widget>[mutedText('${session.busy}...')]),
           if (serverChanged.isNotEmpty) _serverChanged(serverChanged, online && idle),
@@ -251,13 +278,34 @@ class _LiveBarState extends State<LiveBar> {
         ),
       ];
     }
-    if (status.phase == ConnectionPhase.needsPairing || status.phase == ConnectionPhase.refused || !hasToken) {
+    if (status.phase == ConnectionPhase.refused) {
+      return <Widget>[
+        AppAlert(
+          tone: AlertTone.error,
+          title: 'Connection refused',
+          message: status.message ?? 'Check the server address and editor settings.',
+          action: Button.link(
+            label: 'Connection settings',
+            href: Docs.connecting.url,
+            size: ButtonSize.sm,
+            attributes: const <String, String>{'target': '_blank', 'rel': 'noopener'},
+          ),
+          live: true,
+        ),
+      ];
+    }
+    if (status.phase == ConnectionPhase.needsPairing || !hasToken) {
       return <Widget>[
         dom.div(
           attributes: const <String, String>{'data-testid': 'review-pair'},
           <Widget>[
-            AppAlert(tone: AlertTone.error, title: 'Pairing ended', message: status.message ?? 'Run /animus editor pair in game, then paste the new link.', live: true),
-            PairLinkForm(id: 'review-pair-link', label: 'New link', onCode: (String code) => navigate(PairRoute(code).format())),
+            AppAlert(tone: AlertTone.error, title: 'Pairing ended', message: status.message ?? 'Make a fresh link on the same server with /animus editor pair.', live: true),
+            PairLinkForm(
+              id: 'review-pair-link',
+              label: 'New link',
+              hint: 'Use a link from this server to return to this workspace.',
+              onCode: (String code) => navigate(PairRoute(code).format()),
+            ),
           ],
         ),
       ];
@@ -415,16 +463,6 @@ class _LiveBarState extends State<LiveBar> {
     final ServerBinding? binding = session.binding;
     final List<AppliedChange> history = (binding?.history ?? const <AppliedChange>[]).reversed.take(10).toList();
     return <Widget>[
-      if (binding != null && binding.pending.isNotEmpty && session.pendingProblem != null)
-        AppAlert(
-          tone: AlertTone.warning,
-          title: 'An earlier apply has no answer',
-          message: session.pendingProblem!.cause,
-          action: ActionRow(
-            label: 'Earlier apply',
-            secondary: <RowAction>[RowAction('Stop waiting', session.busy == null && session.owned ? session.forgetPending : null), RowAction('Check again', ready ? session.checkPending : null)],
-          ),
-        ),
       if (preview != null)
         stack(spacing: 4, <Widget>[
           dom.p(

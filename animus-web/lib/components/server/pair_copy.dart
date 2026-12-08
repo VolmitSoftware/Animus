@@ -9,10 +9,10 @@ import '../../services/server/server_pairing.dart';
 const String pairCommand = '/animus editor pair';
 
 /// The in-game step, one line.
-const String pairStep = 'Run $pairCommand in game, then open the link or paste it here.';
+const String pairStep = 'Run $pairCommand as an operator in game, or animus editor pair in the server console. Open the link or paste it here.';
 
 /// The next step whenever the link itself is spent.
-const String newLinkStep = 'Run $pairCommand in game, then open or paste the new link.';
+const String newLinkStep = 'Make a fresh link on your server with $pairCommand, then open or paste it.';
 
 class PairProblem {
   const PairProblem(this.title, this.next, {this.newLink = false});
@@ -31,7 +31,7 @@ class PairProblem {
 }
 
 /// A pasted or opened link that is not a pairing link.
-const PairProblem notALink = PairProblem('This is not a pairing link.', 'Copy the whole link from the chat, or run $pairCommand for a new one.', newLink: true);
+const PairProblem notALink = PairProblem('This is not a pairing link.', 'Copy the whole link from game chat or the server console.', newLink: true);
 
 /// A link whose ten minutes are up, found before anything is sent.
 const PairProblem expiredLink = PairProblem('This link expired.', newLinkStep, newLink: true);
@@ -84,6 +84,9 @@ const PairProblem _blocked = PairProblem('The browser blocked the connection to 
 
 const PairProblem _silent = PairProblem('The server did not answer.', 'Check that it is running, then press Pair again.');
 
+const PairProblem _relay = PairProblem('Could not reach the server through the relay.',
+    'Run /animus editor status on the server to check the relay connection, then press Pair again.');
+
 /// The problem for a refusal [code]: a server `error-code`, the browser's
 /// own (such as `unreachable`) or a typed failure's code.
 PairProblem pairProblemOf(String code, {required String pageOrigin, String? directUrl, ErrorCopy? copy}) =>
@@ -95,9 +98,9 @@ PairProblem _problem(PairingFailure failure, String code, {required String pageO
       PairingFailure.unknown => const PairProblem('The server does not know this link.', newLinkStep, newLink: true),
       PairingFailure.expired => expiredLink,
       PairingFailure.originNotAllowed => PairProblem('The server does not accept this editor\'s address.',
-          'Add $pageOrigin to allowedOrigins under [editor] in plugins/Animus/config.toml, then press Pair again.'),
+          'On the server, add $pageOrigin to allowedOrigins under [editor] in config.toml, then press Pair again.'),
       PairingFailure.localNetworkBlocked => _blocked,
-      PairingFailure.relayUnavailable => _silent,
+      PairingFailure.relayUnavailable => _relay,
       PairingFailure.unreachable => _unanswered(pageOrigin, directUrl),
       PairingFailure.wrongServer => const PairProblem('A different server answered.', newLinkStep, newLink: true),
       PairingFailure.other => _untyped(code, pageOrigin: pageOrigin, directUrl: directUrl, copy: copy),
@@ -111,7 +114,8 @@ PairProblem _unanswered(String pageOrigin, String? directUrl) =>
 /// A refusal no [PairingFailure] covers, worded by its own code.
 PairProblem _untyped(String code, {required String pageOrigin, String? directUrl, ErrorCopy? copy}) => switch (code) {
       'no-path' => const PairProblem('This link has no server address.', newLinkStep, newLink: true),
-      'no-answer' || 'timeout' || 'relay-unreachable' || 'server-offline' || 'dropped' || 'closed' => _unanswered(pageOrigin, directUrl),
+      'relay-unreachable' || 'server-offline' => _relay,
+      'no-answer' || 'timeout' || 'dropped' || 'closed' => _unanswered(pageOrigin, directUrl),
       'rate-limited' || 'busy' => const PairProblem('The server is busy.', 'Wait a few seconds, then press Pair again.'),
       _ => PairProblem(copy?.cause ?? 'The server refused the link.', copy?.next ?? 'Press Pair again, or make a new link.'),
     };

@@ -38,7 +38,7 @@ async function homeCounts(page, jobs) {
     const state = await control('state');
     const count = kind => String(state.documents.filter(document => document.kind === kind).length);
     const expected = {npcs: count('npc'), behaviors: count('behavior'), shops: count('shop'), movement: '0', holograms: count('hologram')};
-    const {code} = await control('pair?paths=both', {});
+    const {code} = await control('pair?paths=both&scopes=read', {});
     const context = await browser.newContext({viewport: {width: 1440, height: 900}});
     await context.addInitScript(() => window.localStorage.setItem('animus.mode', 'simple'));
     const page = await context.newPage();
@@ -58,6 +58,8 @@ async function homeCounts(page, jobs) {
 
     await page.goto(`${site}/#/pair/${code}`);
     await page.getByTestId('pair-submit').waitFor();
+    await page.getByText('The server grants permissions when you pair.', {exact: false}).waitFor();
+    assert.equal(await page.getByText('Spawn and despawn NPCs', {exact: true}).count(), 0, 'the pairing form does not promise grants it has not received');
     await page.evaluate(() => {
       const button = document.querySelector('[data-testid="pair-submit"]');
       button.addEventListener('click', () => {
@@ -84,6 +86,10 @@ async function homeCounts(page, jobs) {
     const attention = page.locator('[aria-labelledby="home-attention"]');
     await attention.locator('a[href$="/npc/examples%2Fbroken"]').waitFor();
     assert.deepEqual(await homeCounts(page, Object.keys(expected)), expected, 'the counts stay once the documents are read');
+    await page.getByRole('button', {name: 'Advanced', exact: true}).click();
+    const scopes = page.getByTestId('server-scopes').getByRole('listitem');
+    await scopes.first().waitFor();
+    assert.deepEqual(await scopes.allTextContents(), ['See files'], 'Home shows the grants the server issued');
     assert.deepEqual(errors, []);
     await context.close();
     console.log('pair_home_browser: ok');

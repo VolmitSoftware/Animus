@@ -1,5 +1,5 @@
-/// `#/pair/<code>`: one card that names the server the link is for, what the
-/// editor may do there, this browser's name and Pair. The code moves into
+/// `#/pair/<code>`: one card that names the server the link is for, this
+/// browser's name and Pair. The code moves into
 /// memory and the address becomes `#/pair`, so the secret stays out of
 /// history. A link that cannot work says why in one sentence, gives the
 /// next step and, when a new link is needed, the field to paste it. `#/pair`
@@ -7,7 +7,6 @@
 library;
 
 import 'package:arcane_jaspr/arcane_jaspr.dart';
-import 'package:arcane_jaspr/component/view/check_list.dart' show ArcaneCheckList;
 import 'package:jaspr/dom.dart' as dom;
 import 'package:jaspr/jaspr.dart' show Component;
 import 'package:web/web.dart' as web;
@@ -25,10 +24,8 @@ import '../../ui/field.dart';
 import '../../ui/info_tip.dart';
 import '../../ui/mode.dart';
 import '../../ui/section.dart';
-import '../offline/page_parts.dart';
 import 'pair_copy.dart';
 import 'pair_link_form.dart';
-import '../../services/server/scope_words.dart';
 import '../../ui/stack.dart';
 import '../../model/display_name.dart' show closing;
 
@@ -150,7 +147,7 @@ class _PairPageState extends State<PairPage> {
               if (spent || payload == null)
                 PairLinkForm(key: ValueKey<String>('new-link:$_code'), id: 'pair-new-link', label: unread ? 'Pairing link' : 'New link', primary: unread, onCode: _newLink)
               else ...<Widget>[
-                _abilities(),
+                mutedText('The server grants permissions when you pair. See what it allows in Advanced mode under Home, then Server.'),
                 Field(
                   label: 'Browser name',
                   forId: _nameId,
@@ -177,13 +174,6 @@ class _PairPageState extends State<PairPage> {
       ],
     );
   }
-
-  /// What the editor may do, in words.
-  Widget _abilities() => stack(spacing: 8, <Widget>[
-    sectionHeading('The editor can', tip: 'What a link made by an operator allows. A link can be made to allow less.', docs: Docs.tokens),
-    // Plain checks in the text colour: pink stays for the Pair button.
-    const ArcaneCheckList(items: fullPairing, listGap: '0.375rem', iconColor: 'var(--foreground)'),
-  ]);
 
   /// The fingerprint, the ways in and the link itself, folded.
   Widget _details(PairingPayload payload) => AppSection(

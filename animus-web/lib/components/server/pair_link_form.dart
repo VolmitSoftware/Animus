@@ -37,7 +37,7 @@ class _PairLinkFormState extends State<PairLinkForm> {
   void _submit() {
     final String code = extractPairingCode(_text);
     if (!code.startsWith(pairingPrefix)) {
-      setState(() => _error = _text.trim().isEmpty ? 'Paste the link from the chat.' : notALink.title);
+      setState(() => _error = _text.trim().isEmpty ? 'Paste the link from game chat or the server console.' : notALink.title);
       return;
     }
     component.onCode(code);

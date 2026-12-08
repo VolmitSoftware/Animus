@@ -99,7 +99,8 @@ ServerLink linkOf(LiveSession session) {
     ConnectionPhase.online => ServerLink.online,
     ConnectionPhase.connecting => ServerLink.connecting,
     ConnectionPhase.reconnecting => ServerLink.reconnecting,
-    ConnectionPhase.needsPairing || ConnectionPhase.refused => ServerLink.needsPairing,
+    ConnectionPhase.needsPairing => ServerLink.needsPairing,
+    ConnectionPhase.refused => ServerLink.refused,
     ConnectionPhase.offline => ServerLink.offline,
   };
 }
@@ -160,6 +161,7 @@ class ShellSaveBar extends StatelessWidget {
       loadFailed: session.loadReport?.failed.length ?? 0,
       history: advanced,
       retry: state.retry,
+      hasUnansweredApply: session.binding?.pending.isNotEmpty ?? false,
     );
   }
 

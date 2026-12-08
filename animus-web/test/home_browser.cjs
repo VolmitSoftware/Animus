@@ -3,7 +3,7 @@
 // link, Blank workspace and Import in Simple and Advanced, then the returning
 // visit's Continue list (each workspace once, Open, Rename with Enter and
 // Escape, Duplicate, Delete with Escape and confirm, Restore) with every way
-// in as a row with its line. Routes to a missing workspace or file name the cause and
+// in as a row with labelled buttons. Routes to a missing workspace or file name the cause and
 // a way back. ../schema/fixtures/export opened as a data folder shows Home
 // with the job cards and the document that needs attention, and
 // ../schema/fixtures/upgrades/before (schemaVersion 1) lists the upgraded
@@ -63,7 +63,7 @@ async function run(browser, viewport, label) {
   assert.deepEqual((await page.locator('.ui-start-card h2').allInnerTexts()).map(text => text.replace(/[\ue000-\uf8ff]/g, '').trim()), ['Pair a server', 'Try the examples', 'Open my files']);
   assert.equal(await page.locator('.ui-start-card').first().getAttribute('data-testid'), 'start-pair');
   assert.equal(await page.locator(".ui-start .arcane-button[data-variant='primary']:visible").count(), 1, 'one primary action on the start page');
-  await page.getByText('Run /animus editor pair in game, then open the link or paste it here.', {exact: true}).waitFor();
+  await page.getByText('Run /animus editor pair as an operator in game, or animus editor pair in the server console. Open the link or paste it here.', {exact: true}).waitFor();
   // Import and a blank workspace sit under the cards in Simple as in Advanced.
   await page.getByRole('button', {name: 'Import', exact: true}).waitFor();
   await page.getByRole('button', {name: 'Blank workspace', exact: true}).waitFor();
@@ -89,10 +89,11 @@ async function run(browser, viewport, label) {
   await page.evaluate(() => window.localStorage.setItem('animus.mode', 'simple'));
   await page.goto(url);
   await page.getByRole('heading', {name: 'Continue'}).waitFor();
-  // Returning, every way in is a row with its line and labelled buttons.
+  // Returning, every way in is a row with labelled buttons.
   const ways = page.locator('[data-way]');
   assert.deepEqual(await ways.evaluateAll(rows => rows.map(row => row.getAttribute('data-way'))), ['pair', 'examples', 'files', 'blank', 'import']);
-  for (const way of await ways.all()) assert.ok((await way.innerText()).split('\n').length >= 3, 'a label, a line and a button');
+  for (const way of await ways.all()) assert.ok(await way.getByRole('button').count() > 0, 'each row has an action');
+  assert.match(await ways.filter({has: page.getByRole('button', {name: 'Pair a server', exact: true})}).innerText(), /\/animus editor pair/);
   assert.equal(await page.locator('#start-more-button').count(), 0, 'no unlabelled menu of ways in');
   await page.getByRole('button', {name: 'Open examples', exact: true}).click();
   await page.waitForFunction(() => /#\/workspace\/[^/]+$/.test(location.hash));

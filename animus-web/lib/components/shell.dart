@@ -743,13 +743,14 @@ class _EditorShellState extends State<EditorShell> with WorkspaceActions {
     final DocumentRoute? selected = route is DocumentRoute ? route : null;
     final AnimusDocument? document = selected == null ? null : component.store.shown(selected.kind, selected.documentId);
     final LiveSession? session = workspace.server == null ? null : component.session;
+    final ServerLink? link = session == null ? null : linkOf(session);
     return PickerScope(
       workspaceId: workspace.id,
       route: route,
       onNavigate: component.onNavigate,
       nameOf: (DocumentKind kind, String id) => component.store.libraryEntry(kind, id)?.name,
       child: EditScope(
-        editable: session == null || linkOf(session) != ServerLink.needsPairing,
+        editable: link != ServerLink.needsPairing && link != ServerLink.refused,
         child: dom.div(key: ValueKey<String>('workspace:${workspace.id}'), classes: 'ui-page-body', <Widget>[
         if (route is CitizensRoute)
           CitizensScreen(key: const ValueKey<String>('citizens'), hub: component.hub, store: component.store, onNavigate: component.onNavigate, announce: announce, landmark: false)

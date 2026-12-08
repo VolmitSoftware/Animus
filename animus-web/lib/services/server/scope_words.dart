@@ -29,7 +29,3 @@ List<String> scopeSentences(Iterable<String> scopes) {
       if (!scopeWords.containsKey(scope)) scope,
   ];
 }
-
-/// What a pairing made by an operator allows, before the server says: every
-/// permission unless the pair command narrowed it.
-const List<String> fullPairing = <String>['Edit NPCs, behaviors, shops and GUIs', 'Spawn and despawn NPCs', 'Preview changes in game', 'Import from other plugins'];

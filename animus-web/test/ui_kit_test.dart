@@ -195,6 +195,9 @@ void main() {
       expect(ended.secondary, isEmpty);
       expect(ended.message, 'Pairing ended. 2 changes kept.');
       expect(ended.tone, SaveTone.failed, reason: 'no pink dot: nothing can be applied');
+      final SaveBarState refused = serverSaveState(link: ServerLink.refused, changes: 2);
+      expect(refused.message, 'Connection refused. 2 changes kept.');
+      expect(refused.primary, SaveAction.review);
       final SaveBarState otherTab = serverSaveState(link: ServerLink.otherTab, changes: 4);
       expect(otherTab.message, 'Open in another tab.');
       expect(otherTab.primary, SaveAction.takeOver);
@@ -202,6 +205,14 @@ void main() {
       expect(stale.message, '1 file changed on the server. Compare it before Apply.');
       expect(stale.primary, SaveAction.review);
       expect(serverSaveState(link: ServerLink.online, changes: 3, stale: 2).message, '2 files changed on the server. Compare them before Apply.');
+    });
+
+    test('should offer Review for an unanswered apply even without drafts', () {
+      final SaveBarState online = serverSaveState(link: ServerLink.online, changes: 0, hasUnansweredApply: true);
+      expect(online.message, 'An earlier apply has no answer.');
+      expect(online.primary, SaveAction.review);
+      final SaveBarState offline = serverSaveState(link: ServerLink.offline, changes: 0, hasUnansweredApply: true);
+      expect(offline.secondary, <SaveAction>[SaveAction.review]);
     });
 
     test('should name what stops Apply and offer Review instead of an Apply that fails', () {

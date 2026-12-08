@@ -135,7 +135,7 @@ async function run(browser, viewport, label, skinFile) {
   await go(page, `${base}/new`);
   await page.getByRole('heading', {name: 'New file', exact: true}).waitFor();
   await shot(page, label, '01-new-kind');
-  await pickLead(page, page.getByRole('combobox', {name: 'Kind'}), 'NPC');
+  await page.getByRole('navigation', {name: 'Kinds'}).locator('[data-kind="npc"]').click();
   await page.getByRole('dialog', {name: 'New NPC'}).waitFor();
 
   // NPC: the New NPC dialog, the same one the NPC list opens: a name and a body.

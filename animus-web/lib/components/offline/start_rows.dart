@@ -27,7 +27,7 @@ class StartWay {
 /// alike.
 List<StartWay> startWays({required bool returning}) => <StartWay>[
       if (returning) ...<StartWay>[
-        const StartWay(StartAction.pair, 'Server', <String>['Pair a server'], line: 'Run $pairCommand in game, then open its link here.'),
+        const StartWay(StartAction.pair, 'Server', <String>['Pair a server'], line: 'Make a link with $pairCommand on your server.'),
         const StartWay(StartAction.examples, 'Examples', <String>['Open examples']),
         const StartWay(StartAction.files, 'My files', <String>['Open folder', 'Open zip']),
       ],
