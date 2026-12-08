@@ -62,6 +62,25 @@ class MutationLaneTest {
             assertThrows(IllegalArgumentException.class,()->lane.limits(2,Duration.ZERO));
         }
     }
+    @Test void followUpUsesTheSameAdmissionAndAQueuedCancellationSettlesItsResult() throws Exception {
+        try (MutationLane lane = new MutationLane(2)) {
+            Executor files = lane.executor((Runnable task, MutationLane.EngineTaskEvent event, Throwable failure) -> {});
+            CountDownLatch started = new CountDownLatch(1), followUp = new CountDownLatch(1);
+            var active = MutationLane.completeOnLane(files, () -> {
+                started.countDown();
+                release(followUp);
+                return MutationLane.completeOnLane(files, () -> 17).join();
+            });
+            try {
+                release(started);
+                var queued = MutationLane.completeOnLane(files, () -> fail("cancelled follow-up ran"));
+                lane.close(Duration.ZERO);
+                followUp.countDown();
+                assertEquals(17, await(active));
+                assertThrows(CancellationException.class, () -> await(queued));
+            } finally { followUp.countDown(); }
+        }
+    }
     @Test void shutdownDrainsQueuedWritesAfterTheRunningCommit()throws Exception{
         MutationLane lane=new MutationLane(3);CountDownLatch started=new CountDownLatch(1),continueCommit=new CountDownLatch(1);AtomicInteger engineRan=new AtomicInteger();
         try{

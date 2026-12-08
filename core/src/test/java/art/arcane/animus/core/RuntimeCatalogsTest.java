@@ -48,21 +48,22 @@ class RuntimeCatalogsTest {
         }
     }
 
-    private static CompletableFuture<?> queued(List<String> ran, String name) {
+    private static CompletableFuture<List<String>> queued(List<String> ran, String name) {
         ran.add(name);
-        return CompletableFuture.completedFuture(null);
+        return CompletableFuture.completedFuture(List.of());
     }
 
     @Test void theResultCompletesOnlyOnceEveryQueuedReloadIsLive() throws Exception {
         try (AnimusRuntime runtime = new AnimusRuntime(RuntimeEnvironment.bukkit("26.3", root))) {
             runtime.start();
-            CompletableFuture<Void> shops = new CompletableFuture<>(), holograms = new CompletableFuture<>();
-            RuntimeCatalogs catalogs = new RuntimeCatalogs(new RuntimeCatalogs.Parts(runtime, () -> {}, () -> null, () -> shops, () -> holograms, () -> java.util.concurrent.CompletableFuture.completedFuture(null), (String line) -> {}));
+            CompletableFuture<List<String>> shops = new CompletableFuture<>(), holograms = new CompletableFuture<>();
+            RuntimeCatalogs catalogs = new RuntimeCatalogs(new RuntimeCatalogs.Parts(runtime, () -> {}, () -> null, () -> shops, () -> holograms,
+                    () -> CompletableFuture.completedFuture(List.of()), (String line) -> {}));
             CompletableFuture<Void> live = catalogs.reloaded(new CatalogChange(Set.of(DocumentKind.SHOP, DocumentKind.MENU), Set.of(), false), (String problem) -> {});
             assertFalse(live.isDone());
-            shops.complete(null);
+            shops.complete(List.of());
             assertFalse(live.isDone());
-            holograms.complete(null);
+            holograms.complete(List.of());
             assertTrue(live.isDone());
             assertTrue(catalogs.reloaded(new CatalogChange(Set.of(DocumentKind.NPC), Set.of(), false), (String problem) -> {}).isDone());
         }

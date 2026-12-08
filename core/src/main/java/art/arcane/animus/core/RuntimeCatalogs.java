@@ -14,13 +14,13 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
  * The catalog reloads every platform shares: NPCs, behaviors, shops and chest GUIs, holograms and menus, quests and rigs, each
- * only when a change touched its kind. Runs on the file lane; the behavior, shop and hologram reloads queue their own file
- * work, which {@link #reloaded} waits for without blocking the lane.
+ * only when a change touched its kind. Subsystems reuse the current file-lane admission when possible.
  */
 public final class RuntimeCatalogs implements CatalogReloads {
     /**
@@ -29,8 +29,8 @@ public final class RuntimeCatalogs implements CatalogReloads {
      * @param holograms reloads holograms, menus and text animations; completes once the new catalog is live
      * @param quests reloads quests; completes once the new catalog is live
      */
-    public record Parts(AnimusRuntime runtime, Runnable refresh, Supplier<BehaviorCommands> behaviors, Supplier<CompletableFuture<?>> shops,
-                        Supplier<CompletableFuture<?>> holograms, Supplier<CompletableFuture<?>> quests, Consumer<String> log) {
+    public record Parts(AnimusRuntime runtime, Runnable refresh, Supplier<BehaviorCommands> behaviors, Supplier<CompletableFuture<List<String>>> shops,
+                        Supplier<CompletableFuture<List<String>>> holograms, Supplier<CompletableFuture<List<String>>> quests, Consumer<String> log) {
         public Parts {
             Objects.requireNonNull(runtime); Objects.requireNonNull(refresh); Objects.requireNonNull(behaviors);
             Objects.requireNonNull(shops); Objects.requireNonNull(holograms); Objects.requireNonNull(quests); Objects.requireNonNull(log);
@@ -39,11 +39,20 @@ public final class RuntimeCatalogs implements CatalogReloads {
 
     /** How a reported NPC reload failure begins; a hotload refuses its NPC edits with it, since none of them applied. */
     public static final String NPC_RELOAD_FAILED = "NPC reload failed: ";
-    private static final Set<DocumentKind> NPCS = Set.of(DocumentKind.NPC, DocumentKind.SKIN, DocumentKind.ROUTE, DocumentKind.RECORDING, DocumentKind.GROUP);
-    private static final Set<DocumentKind> BEHAVIORS = Set.of(DocumentKind.BEHAVIOR, DocumentKind.PACK, DocumentKind.SERVER_BEHAVIORS);
-    private static final Set<DocumentKind> SHOPS = Set.of(DocumentKind.SHOP, DocumentKind.INVENTORY);
-    private static final Set<DocumentKind> HOLOGRAMS = Set.of(DocumentKind.MENU, DocumentKind.HOLOGRAM, DocumentKind.TEXT_ANIMATION, DocumentKind.PRESETS);
-    private static final Set<DocumentKind> RIGS = Set.of(DocumentKind.RIG, DocumentKind.ANIMATION);
+    private enum Group {
+        NPCS(NPC_RELOAD_FAILED, DocumentKind.NPC, DocumentKind.SKIN, DocumentKind.ROUTE, DocumentKind.RECORDING, DocumentKind.GROUP),
+        BEHAVIORS("Behavior reload failed: ", DocumentKind.BEHAVIOR, DocumentKind.PACK, DocumentKind.SERVER_BEHAVIORS),
+        SHOPS("Shop and GUI reload failed: ", DocumentKind.SHOP, DocumentKind.INVENTORY),
+        HOLOGRAMS("Hologram and menu reload failed: ", DocumentKind.MENU, DocumentKind.HOLOGRAM, DocumentKind.TEXT_ANIMATION, DocumentKind.PRESETS),
+        QUESTS("Quest reload failed: ", DocumentKind.QUEST),
+        RIGS("Rig reload failed: ", DocumentKind.RIG, DocumentKind.ANIMATION);
+
+        private final String failure;
+        private final Set<DocumentKind> kinds;
+
+        Group(String failure, DocumentKind... kinds) { this.failure = failure; this.kinds = Set.of(kinds); }
+        boolean touched(CatalogChange change) { return change.kinds().stream().anyMatch(kinds::contains); }
+    }
     private final Parts parts;
 
     public RuntimeCatalogs(Parts parts) { this.parts = Objects.requireNonNull(parts); }
@@ -58,8 +67,8 @@ public final class RuntimeCatalogs implements CatalogReloads {
     }
 
     private CompletableFuture<Void> apply(CatalogChange change, Consumer<String> reported) {
-        List<CompletableFuture<?>> queued = new ArrayList<>();
-        if (touches(change, NPCS)) {
+        List<CompletableFuture<List<String>>> queued = new ArrayList<>();
+        if (Group.NPCS.touched(change)) {
             try {
                 List<String> problems = change.rollback() ? parts.runtime().npcs().reloadAfterRollback() : parts.runtime().npcs().reload();
                 problems.stream().limit(8).forEach((String problem) -> parts.log().accept("Catalog reload: NPC file refused: " + problem));
@@ -71,23 +80,57 @@ public final class RuntimeCatalogs implements CatalogReloads {
             }
             parts.refresh().run();
         }
-        if (touches(change, BEHAVIORS) || !change.removedBehaviors().isEmpty()) {
+        if (Group.BEHAVIORS.touched(change) || !change.removedBehaviors().isEmpty()) {
             BehaviorCommands behaviors = parts.behaviors().get();
-            if (behaviors != null) queued.add(behaviors.reload(console(), change.removedBehaviors()));
+            if (behaviors != null) queued.add(reload(Group.BEHAVIORS, () -> behaviors.reload(console(), change.removedBehaviors())));
         }
-        if (touches(change, SHOPS)) queued.add(parts.shops().get());
-        if (touches(change, HOLOGRAMS)) queued.add(parts.holograms().get());
-        if (touches(change, Set.of(DocumentKind.QUEST))) queued.add(parts.quests().get());
-        if (touches(change, RIGS)) {
-            RigCatalog rigs = parts.runtime().rigs().reload();
-            if (!rigs.problems().isEmpty()) parts.log().accept("Catalog reload: " + rigs.problems().size() + " rig problems; see /animus rigs problems");
-            rigs.problems().forEach(reported);
-            parts.refresh().run();
+        if (Group.SHOPS.touched(change)) queued.add(reload(Group.SHOPS, parts.shops()));
+        if (Group.HOLOGRAMS.touched(change)) queued.add(reload(Group.HOLOGRAMS, parts.holograms()));
+        if (Group.QUESTS.touched(change)) queued.add(reload(Group.QUESTS, parts.quests()));
+        if (Group.RIGS.touched(change)) {
+            try {
+                RigCatalog rigs = parts.runtime().rigs().reload();
+                if (!rigs.problems().isEmpty()) parts.log().accept("Catalog reload: " + rigs.problems().size() + " rig problems; see /animus rigs problems");
+                rigs.problems().forEach(reported);
+                parts.refresh().run();
+            } catch (RuntimeException | LinkageError failure) { reported.accept(failed(Group.RIGS, failure)); }
         }
-        return CompletableFuture.allOf(queued.toArray(CompletableFuture<?>[]::new));
+        return CompletableFuture.allOf(queued.toArray(CompletableFuture<?>[]::new)).thenRun(() -> {
+            for (CompletableFuture<List<String>> reload : queued) reload.join().forEach(reported);
+        });
     }
 
-    private static boolean touches(CatalogChange change, Set<DocumentKind> kinds) { return change.kinds().stream().anyMatch(kinds::contains); }
+    private CompletableFuture<List<String>> reload(Group group, Supplier<CompletableFuture<List<String>>> start) {
+        try {
+            return start.get().handle((List<String> problems, Throwable failure) -> {
+                if (failure != null) return List.of(failed(group, failure));
+                return problems.stream().map((String problem) -> problem.startsWith("catalog: ")
+                        ? group.failure + problem.substring("catalog: ".length()) : problem).toList();
+            });
+        } catch (RuntimeException | LinkageError failure) {
+            return CompletableFuture.completedFuture(List.of(failed(group, failure)));
+        }
+    }
+
+    private String failed(Group group, Throwable failure) {
+        Throwable cause = failure instanceof CompletionException && failure.getCause() != null ? failure.getCause() : failure;
+        String problem = group.failure + AnimusLog.cause(cause);
+        parts.log().accept("Catalog reload: " + problem);
+        return problem;
+    }
+
+    /** Diagnostic for this exact file, or for a reload that failed for its whole catalog. */
+    public static Optional<String> refusal(DocumentKind kind, String path, List<String> problems) {
+        for (String problem : problems) {
+            if (problem.startsWith(path + ": ")) return Optional.of(problem.substring(path.length() + 2));
+            if (problem.startsWith(path + " ")) return Optional.of(problem.substring(path.length() + 1));
+            int named = problem.indexOf(" " + path + ": ");
+            if (named >= 0) return Optional.of(problem.substring(named + path.length() + 3));
+        }
+        for (Group group : Group.values()) if (group.kinds.contains(kind))
+            return problems.stream().filter((String problem) -> problem.startsWith(group.failure)).findFirst();
+        return Optional.empty();
+    }
 
     /** Reports behavior reload lines to the server log. */
     private CommandActor console() {

@@ -67,6 +67,10 @@ public final class HotloadMessages {
         return ChatLine.error("Refused " + FileWords.subject(target, content, known) + ": " + reason + "; " + kept + ".");
     }
 
+    static ChatLine reloadRefused(HotloadTargets.Target target, String known, String content, String error) {
+        return ChatLine.error("Could not hotload " + FileWords.subject(target, content, known) + ": " + FileWords.reason(error) + ".");
+    }
+
     /** The server log's account of an applied file: each changed key with both values, at most {@link #LOGGED_PER_FILE}. */
     public static String logged(String file, String before, String after, List<HotloadDiff.Change> changes) {
         if (before == null) return file + " (new file)";

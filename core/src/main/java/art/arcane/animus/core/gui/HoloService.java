@@ -3,6 +3,7 @@ package art.arcane.animus.core.gui;
 import art.arcane.animus.core.AnimusLog;
 import art.arcane.animus.core.text.RichText;
 import art.arcane.animus.core.AnimusRuntime;
+import art.arcane.animus.core.extension.MutationLane;
 import art.arcane.animus.core.behavior.builtin.BehaviorPlatform;
 import art.arcane.animus.core.command.CommandActor;
 import art.arcane.animus.core.text.Palette;
@@ -33,7 +34,6 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
-import java.util.concurrent.RejectedExecutionException;
 import java.util.function.Consumer;
 
 /**
@@ -166,26 +166,23 @@ public final class HoloService<P, S> implements AutoCloseable {
         HologramView(String key, HologramDocument document, Optional<UUID> npc) { this.key = key; this.document = document; this.npc = npc; }
     }
 
-    /** Reads every document on the file lane, then the chest GUIs and shops, and reports problems. The result completes once the new catalog is live, or at once when the queue refuses the work. */
-    public CompletableFuture<Void> reload(Consumer<HoloCatalog> done) {
-        CompletableFuture<Void> published = new CompletableFuture<>();
-        try {
-            files.execute(() -> {
-                try {
-                    HoloCatalog next;
-                    try { next = HoloCatalog.load(data, runtime.behaviorSettings().actions()::commandAllowed); }
-                    catch (IOException | RuntimeException failure) {
-                        log.accept("Hologram and menu catalog could not be read: " + failure.getMessage());
-                        next = new HoloCatalog(catalog.holograms(), catalog.menus(), catalog.animations(), List.of("catalog: " + failure.getMessage()));
-                    }
-                    next = next.retaining(catalog, data, runtime.behaviorSettings().actions()::commandAllowed);
-                    catalog = next;
-                    next.problems().stream().limit(40).forEach((String problem) -> log.accept("Hologram or menu refused: " + problem));
-                    done.accept(next);
-                } finally { published.complete(null); }
-            });
-        } catch (RejectedExecutionException full) { log.accept("Hologram and menu reload refused: the file queue is full"); published.complete(null); }
-        return published;
+    /** Publishes the catalog on the file lane and returns the diagnostics from that reload. */
+    public CompletableFuture<List<String>> reload(Consumer<HoloCatalog> done) {
+        return MutationLane.completeOnLane(files, () -> {
+            HoloCatalog next;
+            try { next = HoloCatalog.load(data, runtime.behaviorSettings().actions()::commandAllowed); }
+            catch (IOException | RuntimeException failure) {
+                log.accept("Hologram and menu catalog could not be read: " + failure.getMessage());
+                next = new HoloCatalog(catalog.holograms(), catalog.menus(), catalog.animations(), List.of("catalog: " + failure.getMessage()));
+            }
+            next = next.retaining(catalog, data, runtime.behaviorSettings().actions()::commandAllowed);
+            catalog = next;
+            next.problems().stream().limit(40).forEach((String problem) -> log.accept("Hologram or menu refused: " + problem));
+            done.accept(next);
+            return next.problems();
+        }).whenComplete((List<String> problems, Throwable failure) -> {
+            if (failure != null) log.accept("Hologram and menu reload failed: " + failure.getMessage());
+        });
     }
 
     /** One owner tick for one online player. */

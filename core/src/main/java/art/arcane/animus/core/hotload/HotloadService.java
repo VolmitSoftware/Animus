@@ -8,11 +8,13 @@ import art.arcane.animus.core.building.schematic.SchematicReader;
 import art.arcane.animus.core.config.BuildSettings;
 import art.arcane.animus.core.config.HotloadSettings;
 import art.arcane.animus.core.editor.DocumentKind;
+import art.arcane.animus.core.extension.MutationLane;
 import art.arcane.animus.core.npc.NpcDefinition;
 import art.arcane.animus.core.runtime.NpcRuntime;
 import art.arcane.animus.core.storage.JsonDocuments;
 import art.arcane.animus.core.storage.SchemaMigrations;
 import art.arcane.animus.core.storage.WriteNotices;
+import art.arcane.animus.core.text.ChatLine;
 import art.arcane.animus.core.text.PlainWords;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -28,6 +30,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
@@ -48,7 +51,6 @@ import java.util.function.Predicate;
 public final class HotloadService implements AutoCloseable {
     public static final long POLL_MILLIS = 500;
     private static final long APPLY_TIMEOUT_SECONDS = 60, ACTIVATION_TIMEOUT_SECONDS = 10;
-    private static final Set<DocumentKind> NPC_GROUP = EnumSet.of(DocumentKind.NPC, DocumentKind.SKIN, DocumentKind.ROUTE, DocumentKind.RECORDING, DocumentKind.GROUP);
     private static final Set<DocumentKind> SCREENS = EnumSet.of(DocumentKind.SHOP, DocumentKind.INVENTORY, DocumentKind.MENU,
             DocumentKind.HOLOGRAM, DocumentKind.TEXT_ANIMATION, DocumentKind.PRESETS);
 
@@ -166,6 +168,7 @@ public final class HotloadService implements AutoCloseable {
         }
         List<Item> valid = checked.stream().filter((Item item) -> item.verdict().valid() && engine.current(item.snapshot())).toList();
         List<String> reported = new ArrayList<>();
+        Optional<String> applyFailure = Optional.empty();
         Map<String, String> upgraded = Map.of(), replaced = new HashMap<>();
         for (Item item : valid) if (item.verdict().upgrade().isPresent()) replaced.put(item.target().path(), engine.known(item.target().path()));
         if (!valid.isEmpty()) {
@@ -176,13 +179,17 @@ public final class HotloadService implements AutoCloseable {
             } else {
                 reported = outcome.get().problems();
                 upgraded = outcome.get().upgrades();
+                applyFailure = outcome.get().failure();
             }
         }
         boolean screens = false;
         List<Logged> applied = new ArrayList<>();
         for (Item item : checked) {
-            Item settled = reloadRefusal(item, reported);
             String file = item.target().path();
+            Optional<String> reloadFailure = item.verdict().valid() ? applyFailure : Optional.empty();
+            if (item.verdict().valid() && reloadFailure.isEmpty() && item.verdict().kind().isPresent())
+                reloadFailure = RuntimeCatalogs.refusal(item.verdict().kind().get(), file, reported);
+            Item settled = reloadFailure.map(item::refused).orElse(item);
             if (!settled.verdict().valid()) {
                 engine.settle(item.snapshot(), HotloadEngine.Outcome.REJECTED);
                 String error = settled.verdict().error().orElse("invalid");
@@ -190,7 +197,9 @@ public final class HotloadService implements AutoCloseable {
                 if (item.target().kind().filter((DocumentKind kind) -> kind == DocumentKind.NPC).isPresent() && item.snapshot().content() != null)
                     parts.runtime().npcs().refused(file, JsonDocuments.hash(item.snapshot().content()));
                 parts.warn().accept("Hotload refused " + file + ": " + error);
-                parts.operators().notifyOperators(HotloadMessages.refused(item.target(), engine.known(file), item.snapshot().content(), error), settings().sound());
+                ChatLine notice = reloadFailure.isPresent() ? HotloadMessages.reloadRefused(item.target(), engine.known(file), item.snapshot().content(), error)
+                        : HotloadMessages.refused(item.target(), engine.known(file), item.snapshot().content(), error);
+                parts.operators().notifyOperators(notice, settings().sound());
                 continue;
             }
             String transaction = upgraded.get(file);
@@ -224,7 +233,7 @@ public final class HotloadService implements AutoCloseable {
     private record Logged(String brief, String detail) {}
 
     /** What a file-lane apply reported: the reload problems, and the rollback transaction of each file it upgraded. */
-    private record Applied(List<String> problems, Map<String, String> upgrades) {}
+    private record Applied(List<String> problems, Map<String, String> upgrades, Optional<String> failure) {}
 
     /**
      * Stale NPC and group files are migrated first, in one journaled transaction with a rollback receipt, committed only
@@ -247,56 +256,34 @@ public final class HotloadService implements AutoCloseable {
         // Settings can change the command allow-list that shops, chest GUIs, menus, holograms and quests are checked against.
         if (settings.isPresent()) { kinds.add(DocumentKind.SHOP); kinds.add(DocumentKind.MENU); kinds.add(DocumentKind.QUEST); }
         Optional<art.arcane.animus.core.config.PluginSettings> next = settings;
-        CompletableFuture<Applied> done = new CompletableFuture<>();
-        try {
-            parts.files().execute(() -> {
+        CompletableFuture<Applied> done = MutationLane.completeOnLane(parts.files(), () -> {
+            List<String> problems = new ArrayList<>();
+            Map<String, String> upgrades = new TreeMap<>();
+            if (!stale.isEmpty()) {
                 try {
-                    List<String> problems = new ArrayList<>();
-                    Map<String, String> upgrades = new TreeMap<>();
-                    if (!stale.isEmpty()) {
-                        try {
-                            SchemaMigrations.Report report = SchemaMigrations.standard().upgrade(parts.runtime().documents(), stale);
-                            for (String path : report.migrated()) upgrades.put(path, String.join(", ", report.transactions()));
-                            problems.addAll(report.problems());
-                        } catch (IOException changed) {
-                            for (SchemaMigrations.Document document : stale)
-                                problems.add(document.path() + ": not upgraded to the current schema (" + changed.getMessage() + "); the file is unchanged");
-                        }
-                    }
-                    next.ifPresent(parts.runtime()::applySettings);
-                    CatalogChange change = new CatalogChange(kinds, removed, false);
-                    // Behavior, shop and hologram reloads queue behind this task; the notice waits for them to go live.
-                    CompletableFuture<Void> live = change.empty() ? CompletableFuture.completedFuture(null) : parts.runtime().catalogs().reloaded(change, problems::add);
-                    live.whenComplete((Void ignored, Throwable failure) -> {
-                        if (failure != null) done.completeExceptionally(failure);
-                        else done.complete(new Applied(List.copyOf(problems), Map.copyOf(upgrades)));
-                    });
-                } catch (RuntimeException | LinkageError failure) { done.completeExceptionally(failure); }
-            });
-        } catch (RejectedExecutionException busy) { return Optional.empty(); }
+                    SchemaMigrations.Report report = SchemaMigrations.standard().upgrade(parts.runtime().documents(), stale);
+                    for (String path : report.migrated()) upgrades.put(path, String.join(", ", report.transactions()));
+                    problems.addAll(report.problems());
+                } catch (IOException changed) {
+                    for (SchemaMigrations.Document document : stale)
+                        problems.add(document.path() + ": not upgraded to the current schema (" + changed.getMessage() + "); the file is unchanged");
+                }
+            }
+            next.ifPresent(parts.runtime()::applySettings);
+            CatalogChange change = new CatalogChange(kinds, removed, false);
+            CompletableFuture<Void> live = change.empty() ? CompletableFuture.completedFuture(null) : parts.runtime().catalogs().reloaded(change, problems::add);
+            return live.thenApply((Void ignored) -> new Applied(List.copyOf(problems), Map.copyOf(upgrades), Optional.empty()));
+        }).thenCompose(java.util.function.Function.identity());
         try { return Optional.of(done.get(APPLY_TIMEOUT_SECONDS, TimeUnit.SECONDS)); }
         catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); return Optional.empty(); }
         catch (TimeoutException slow) { return Optional.empty(); }
         catch (ExecutionException failure) {
-            parts.warn().accept("Hotload apply failed: " + failure.getCause());
-            return Optional.of(new Applied(List.of(String.valueOf(failure.getCause().getMessage())), Map.of()));
+            Throwable cause = failure.getCause();
+            if (cause instanceof RejectedExecutionException || cause instanceof CancellationException) return Optional.empty();
+            String reason = art.arcane.animus.core.AnimusLog.cause(cause);
+            parts.warn().accept("Hotload apply failed: " + reason);
+            return Optional.of(new Applied(List.of(), Map.of(), Optional.of(reason)));
         }
-    }
-
-    /**
-     * An NPC reload applies each definition file on its own, so only a problem that names this file refuses it; another
-     * file's error never refuses a valid edit of the same batch. A rig refusal names its file too. A reload that failed as
-     * a whole applied none of the batch's NPC edits, so it refuses each of them.
-     */
-    private static Item reloadRefusal(Item item, List<String> problems) {
-        if (!item.verdict().valid() || problems.isEmpty() || item.verdict().kind().isEmpty()) return item;
-        DocumentKind kind = item.verdict().kind().get();
-        String path = item.target().path();
-        Optional<String> own = problems.stream().filter((String problem) -> problem.startsWith(path) || problem.contains(" " + path)
-                        || problem.startsWith(RuntimeCatalogs.NPC_RELOAD_FAILED) && NPC_GROUP.contains(kind)).findFirst()
-                .map((String problem) -> problem.startsWith(path + ": ") ? problem.substring(path.length() + 2) : problem);
-        if (own.isPresent() && (NPC_GROUP.contains(kind) || kind == DocumentKind.RIG || kind == DocumentKind.ANIMATION)) return item.refused(own.get());
-        return item;
     }
 
     /** The editor's activation check on the console owner. Empty when the server refused or did not answer in time. */

@@ -97,6 +97,7 @@ class EditorStore {
   static const int undoLimit = historyLimit;
 
   WorkspaceSnapshot? _workspace;
+  int _workspaceSession = 0;
 
   /// The open workspace as it is stored now: what the next save writes the
   /// difference from. Behind [_workspace] while an edit is held unsaved.
@@ -137,6 +138,10 @@ class EditorStore {
   String? _lock;
 
   WorkspaceSnapshot? get workspace => _workspace;
+
+  /// Changes when the workspace closes or opens, even when an id is reopened.
+  int get workspaceSession => _workspaceSession;
+
   List<WorkspaceSummary> get workspaces => _workspaces;
 
   final Library _library = Library();
@@ -410,6 +415,7 @@ class EditorStore {
 
   /// Makes [snapshot], as stored, the open workspace with no history yet.
   void _opened(WorkspaceSnapshot? snapshot) {
+    _workspaceSession++;
     _workspace = snapshot;
     _stored = snapshot;
     _codeDrafts.clear();
@@ -550,6 +556,18 @@ class EditorStore {
     return done;
   }
 
+  /// Applies a sync result only while its compared snapshot and target are current.
+  Future<bool> commitIfCurrent(
+    WorkspaceSnapshot expected, {
+    required List<DocumentChange> documents,
+    required bool Function() targetIsCurrent,
+    bool undoable = true,
+  }) =>
+      _enqueue(() async {
+        if (!identical(_workspace, expected) || !targetIsCurrent()) return false;
+        return _commit(documents, const <String, Uint8List?>{}, null, null, undoable, null);
+      });
+
   void _showSoon() {
     _showTimer ??= Timer(showDelay, () {
       _showTimer = null;
@@ -557,7 +575,7 @@ class EditorStore {
     });
   }
 
-  Future<void> _commit(
+  Future<bool> _commit(
     List<DocumentChange> documents,
     Map<String, Uint8List?> resources,
     String? coalesce,
@@ -566,7 +584,8 @@ class EditorStore {
     String? label,
   ) async {
     final WorkspaceSnapshot? current = _workspace;
-    if (current == null) return;
+    if (current == null) return false;
+    final int session = _workspaceSession;
     final ServerBinding? binding = current.server == null || server == null ? current.server : server(current.server!);
     final Map<String, AnimusDocument> byKey = Map<String, AnimusDocument>.of(current.byKey);
     final Set<String> touched = <String>{};
@@ -611,7 +630,7 @@ class EditorStore {
         nextResources[resource.key] = resource.value!;
       }
     }
-    if (!changed && identical(binding, current.server)) return;
+    if (!changed && identical(binding, current.server)) return true;
     _revalidateRigs(byKey, touched);
     final List<AnimusDocument> next = !documentsChanged
         ? current.documents
@@ -632,16 +651,18 @@ class EditorStore {
       }
     }
     final bool saved = await _save(current, after, record: record, lands: documents);
-    if (!saved) return;
+    if (!saved || _workspaceSession != session) return false;
     if (widened != null) {
       final HistoryStep top = widened;
       _undo[_undo.length - 1] = top;
       await _persistHistory(() => repository.replaceHistoryTop(current.id, HistoryStack.undo, top));
+      if (_workspaceSession != session) return false;
     }
     if (changed && undoable) {
       _editCount++;
       _lastEditAt = DateTime.now();
       await _clearRedo(current.id);
+      if (_workspaceSession != session) return false;
     }
     if (undoable) {
       _coalesce = coalesce;
@@ -650,6 +671,7 @@ class EditorStore {
       // holds ends that step, so the next keystroke starts from what it left.
       _coalesce = null;
     }
+    return true;
   }
 
   /// Animations whose rig or own text changed, and rigs when any rig or
@@ -706,15 +728,18 @@ class EditorStore {
   /// [lands] are the commit's changes, settled as [next] (or the reloaded
   /// copy) takes their place.
   Future<bool> _save(WorkspaceSnapshot current, WorkspaceSnapshot next, {HistoryStep? record, List<DocumentChange>? lands}) async {
+    final int session = _workspaceSession;
+    bool isOpen() => _workspaceSession == session && _workspace?.id == current.id;
     final WorkspaceSnapshot? stored = _stored?.id == next.id ? _stored : null;
     final Set<String>? changed = stored == null ? null : changedKeys(stored, next);
     try {
       await repository.save(next, previous: stored, changed: changed);
     } on WorkspaceConflict {
       if (lands != null) _settle(lands);
-      await _reload(current.id, lost: true);
+      if (isOpen()) await _reload(current.id, lost: true);
       return false;
     } on Object catch (failure) {
+      if (!isOpen()) return false;
       // The edit stays on screen at the stored generation, so the next save
       // (or Save again) writes it on top of the stored copy.
       _keep(next.atGeneration(current.generation), record);
@@ -725,12 +750,14 @@ class EditorStore {
       _changed();
       return true;
     }
-    _keep(next, record);
-    _stored = next;
+    if (isOpen()) {
+      _keep(next, record);
+      _stored = next;
+      _unsaved = false;
+      _problem = null;
+    }
     if (lands != null) _settle(lands);
     if (record != null) await _persistHistory(() => repository.pushHistory(current.id, HistoryStack.undo, record, undoLimit));
-    _unsaved = false;
-    _problem = null;
     events.announce(WorkspaceEvent(
       WorkspaceEventKind.saved,
       next.id,
@@ -738,6 +765,7 @@ class EditorStore {
       keys: changed?.toList(),
       resources: stored != null && changedResources(stored, next).isNotEmpty,
     ));
+    if (!isOpen()) return false;
     _changed();
     return true;
   }

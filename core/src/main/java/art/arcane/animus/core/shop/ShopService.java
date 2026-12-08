@@ -1,6 +1,7 @@
 package art.arcane.animus.core.shop;
 
 import art.arcane.animus.core.AnimusRuntime;
+import art.arcane.animus.core.extension.MutationLane;
 import art.arcane.animus.core.command.CommandActor;
 import art.arcane.animus.core.text.Palette;
 import art.arcane.animus.core.config.ShopSettings;
@@ -134,30 +135,27 @@ public final class ShopService<P, S> implements Screens<P, S>, AutoCloseable {
                 + " | economy=" + money.map((String reason) -> "unavailable (" + reason + ")").orElse("ready");
     }
 
-    /** Reads the catalog on the file lane and reports problems to the log and the callback. The result completes once the new catalog is live, or at once when the queue refuses the work. */
-    public CompletableFuture<Void> reload(Consumer<ShopCatalog> done) {
-        CompletableFuture<Void> published = new CompletableFuture<>();
-        try {
-            files.execute(() -> {
-                try {
-                    ShopCatalog next;
-                    try {
-                        next = ShopCatalog.load(data, runtime.behaviorSettings().actions()::commandAllowed);
-                    } catch (IOException | RuntimeException failure) {
-                        log.accept("Shop and GUI catalog could not be read: " + failure.getMessage());
-                        next = new ShopCatalog(catalog.guis(), catalog.shops(), List.of("catalog: " + failure.getMessage()));
-                    }
-                    next = next.retaining(catalog, data, runtime.behaviorSettings().actions()::commandAllowed);
-                    catalog = next;
-                    players.index(next);
-                    notes = notes(next, settings.defaultStyle());
-                    next.problems().stream().limit(40).forEach((String problem) -> log.accept("Shop or GUI refused: " + problem));
-                    notes.stream().limit(40).forEach((String note) -> log.accept("Shop note: " + note));
-                    done.accept(next);
-                } finally { published.complete(null); }
-            });
-        } catch (RejectedExecutionException full) { log.accept("Shop catalog reload refused: the file queue is full"); published.complete(null); }
-        return published;
+    /** Publishes the catalog on the file lane and returns the diagnostics from that reload. */
+    public CompletableFuture<List<String>> reload(Consumer<ShopCatalog> done) {
+        return MutationLane.completeOnLane(files, () -> {
+            ShopCatalog next;
+            try {
+                next = ShopCatalog.load(data, runtime.behaviorSettings().actions()::commandAllowed);
+            } catch (IOException | RuntimeException failure) {
+                log.accept("Shop and GUI catalog could not be read: " + failure.getMessage());
+                next = new ShopCatalog(catalog.guis(), catalog.shops(), List.of("catalog: " + failure.getMessage()));
+            }
+            next = next.retaining(catalog, data, runtime.behaviorSettings().actions()::commandAllowed);
+            catalog = next;
+            players.index(next);
+            notes = notes(next, settings.defaultStyle());
+            next.problems().stream().limit(40).forEach((String problem) -> log.accept("Shop or GUI refused: " + problem));
+            notes.stream().limit(40).forEach((String note) -> log.accept("Shop note: " + note));
+            done.accept(next);
+            return next.problems();
+        }).whenComplete((List<String> problems, Throwable failure) -> {
+            if (failure != null) log.accept("Shop catalog reload failed: " + failure.getMessage());
+        });
     }
 
     /** Every shop's {@link ShopNotes}, in its own style or the server default, prefixed with the shop id. */

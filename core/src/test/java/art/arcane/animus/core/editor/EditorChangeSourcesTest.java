@@ -53,8 +53,8 @@ class EditorChangeSourcesTest {
         Files.writeString(root.resolve("npcs/town/guard.json"), NPC);
         runtime = new AnimusRuntime(RuntimeEnvironment.bukkit("26.3", root));
         runtime.start();
-        runtime.catalogs(new RuntimeCatalogs(new RuntimeCatalogs.Parts(runtime, () -> {}, () -> null, () -> CompletableFuture.completedFuture(null),
-                () -> CompletableFuture.completedFuture(null), () -> CompletableFuture.completedFuture(null), (String line) -> {})));
+        runtime.catalogs(new RuntimeCatalogs(new RuntimeCatalogs.Parts(runtime, () -> {}, () -> null, () -> CompletableFuture.completedFuture(List.of()),
+                () -> CompletableFuture.completedFuture(List.of()), () -> CompletableFuture.completedFuture(List.of()), (String line) -> {})));
         hotload = new HotloadService(new HotloadService.Parts(runtime, runtime.fileExecutor((Runnable task, art.arcane.animus.core.extension.MutationLane.EngineTaskEvent event, Throwable failure) -> {}),
                 Runnable::run, new FakeNpcRuntime<Object>((java.util.UUID id) -> Optional.empty()), (art.arcane.animus.core.text.ChatLine sent, boolean sound) -> {}, () -> {}, (String line) -> {}, (String line) -> {}));
         hotload.start();

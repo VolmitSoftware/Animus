@@ -3,12 +3,24 @@ package art.arcane.animus.core.hotload;
 import art.arcane.animus.core.AnimusRuntime;
 import art.arcane.animus.core.RuntimeCatalogs;
 import art.arcane.animus.core.RuntimeEnvironment;
+import art.arcane.animus.core.behavior.BehaviorFacts;
 import art.arcane.animus.core.command.BehaviorCommands;
 import art.arcane.animus.core.command.CommandActor;
 import art.arcane.animus.core.config.ModuleSettings;
+import art.arcane.animus.core.config.PluginSettings;
+import art.arcane.animus.core.editor.SharedFixtures;
 import art.arcane.animus.core.extension.ExtensionRuntime;
+import art.arcane.animus.core.extension.MutationLane;
 import art.arcane.animus.core.gui.FakeNpcRuntime;
+import art.arcane.animus.core.gui.GlossBridge;
+import art.arcane.animus.core.gui.HoloService;
+import art.arcane.animus.core.gui.MockScreenHost;
+import art.arcane.animus.core.gui.MockScreenHost.Player;
+import art.arcane.animus.core.inventory.MockInventory.Stack;
 import art.arcane.animus.core.npc.NpcRepository;
+import art.arcane.animus.core.presentation.DisplayTransport;
+import art.arcane.animus.core.quest.QuestService;
+import art.arcane.animus.core.shop.ShopService;
 import art.arcane.animus.core.storage.DocumentStore;
 import art.arcane.animus.core.storage.JsonDocuments;
 import art.arcane.animus.core.text.ChatLine;
@@ -22,7 +34,9 @@ import java.util.Queue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -307,7 +321,79 @@ class HotloadServiceTest {
         assertEquals(List.of("[Animus]: Refused recording market-loop: recording exceeds 65536 bytes; the last working version stays."), shown());
     }
 
+    @Test void catalogsShareOneFileSlotAndReportOnlyFilesThatActuallyLoaded() throws Exception {
+        hotload.close();
+        singleFileSlot();
+        Executor files = runtime.fileExecutor((Runnable task, MutationLane.EngineTaskEvent event, Throwable failure) -> {});
+        FakeNpcRuntime<Player> living = new FakeNpcRuntime<>((java.util.UUID id) -> Optional.empty());
+        DisplayTransport<Player> displays = DisplayTransport.unavailable("test without viewers");
+        try (ShopService<Player, Stack> shops = new ShopService<>(runtime, new MockScreenHost(), living, files, (String name) -> Optional.empty(), logged::add);
+             HoloService<Player, Stack> holograms = new HoloService<>(runtime, shops, displays, living, files, GlossBridge.absent("test without Gloss"), logged::add);
+             QuestService<Player, Stack> quests = new QuestService<>(runtime, shops.screens(), living, displays, (Player player) -> {}, files,
+                     () -> null, () -> BehaviorFacts.NONE, (String name) -> Optional.empty(), logged::add)) {
+            runtime.catalogs(new RuntimeCatalogs(new RuntimeCatalogs.Parts(runtime, () -> {}, () -> null,
+                    () -> shops.reload(ignored -> {}), () -> holograms.reload(ignored -> {}), () -> quests.reload(ignored -> {}), logged::add)));
+            hotload = new HotloadService(new HotloadService.Parts(runtime, files, Runnable::run, living,
+                    (ChatLine sent, boolean sound) -> lines.add(sent), () -> {}, logged::add, warned::add));
+            hotload.listen();
+            hotload.cycle();
+
+            write("shops/shop/bakery.json", Files.readString(SharedFixtures.fixture("export/shops/shop/bakery.json")));
+            write("quests/town/lever.json", """
+                    {"schemaVersion":1,"id":"town:lever","title":"Pull the lever","givers":[],
+                     "stages":[{"objectives":[{"type":"custom","id":"lever","amount":5}]}]}
+                    """);
+            String sign = """
+                    {"schemaVersion":3,"revision":1,"anchor":{"world":"world","position":[0,64,5]},"lines":["|animation.blink|"]}
+                    """;
+            write("gui/holograms/town/sign.json", sign);
+            write("gui/holograms/town/welcome.json", sign.replace("|animation.blink|", "Welcome"));
+            write("gui/text-animations/town/blink.json", "{}");
+
+            CountDownLatch occupied = new CountDownLatch(1), release = new CountDownLatch(1);
+            files.execute(() -> {
+                occupied.countDown();
+                try { assertTrue(release.await(10, TimeUnit.SECONDS)); }
+                catch (InterruptedException interrupted) { throw new AssertionError(interrupted); }
+            });
+            try {
+                assertTrue(occupied.await(3, TimeUnit.SECONDS));
+                quiet();
+                assertEquals(1, lines.size(), shown().toString());
+                assertTrue(shown().getFirst().contains("Refused text animation town:blink"), shown().toString());
+                assertTrue(shops.catalog().shop("shop:bakery").isEmpty());
+            } finally { release.countDown(); }
+
+            settle(() -> shown().size() == 5, "a notice for each stable document");
+            assertTrue(shops.catalog().shop("shop:bakery").isPresent());
+            assertTrue(quests.catalog().quest("town:lever").isPresent());
+            assertTrue(holograms.catalog().hologram("town:welcome").isPresent());
+            assertTrue(holograms.catalog().hologram("town:sign").isEmpty());
+            assertTrue(warned.stream().anyMatch((String line) -> line.startsWith("Hotload refused gui/holograms/town/sign.json:") && line.contains("which is not loaded")), warned.toString());
+            assertTrue(logged.stream().noneMatch((String line) -> line.startsWith("Hotloaded gui/holograms/town/sign.json")), logged.toString());
+
+            write("gui/text-animations/town/blink.json", """
+                    {"schemaVersion":1,"revision":1,"mode":"ascend","frameIntervalMs":60000,"frames":["blink"]}
+                    """);
+            settle(() -> holograms.catalog().hologram("town:sign").isPresent(), "the sign loading once its animation works");
+        }
+    }
+
+    private void write(String relative, String text) throws Exception {
+        Path path = root.resolve(relative);
+        Files.createDirectories(path.getParent());
+        Files.writeString(path, text);
+    }
+
+    private void singleFileSlot() throws Exception {
+        write("config.toml", "[files]\nmaximumOperations = 1\n");
+        runtime.applySettings(PluginSettings.load(runtime.documents()));
+        assertEquals(1, runtime.fileSettings().maximumOperations());
+    }
+
     @Test void aBehaviorRunRightAfterTheNoticeUsesTheHotloadedVersion() throws Exception {
+        hotload.close();
+        singleFileSlot();
         Path behavior = root.resolve("behaviors/town/greeter.json");
         Files.createDirectories(behavior.getParent());
         String source = "{\"schemaVersion\":1,\"revision\":REV,\"id\":\"town:greeter\",\"entry\":\"main\",\"routines\":{\"main\":{\"type\":\"wait\",\"ticks\":1}}}";
@@ -327,7 +413,6 @@ class HotloadServiceTest {
             @Override public boolean reply(Runnable action) { replies.add(action); return true; }
         };
         List<String> atNotice = new CopyOnWriteArrayList<>();
-        hotload.close();
         runtime.catalogs(new RuntimeCatalogs(new RuntimeCatalogs.Parts(runtime, () -> {}, () -> behaviors, Completed::now, Completed::now, Completed::now, (String line) -> {})));
         hotload = new HotloadService(new HotloadService.Parts(runtime, runtime.fileExecutor((Runnable task, art.arcane.animus.core.extension.MutationLane.EngineTaskEvent event, Throwable failure) -> {}),
                 Runnable::run, new FakeNpcRuntime<Object>((java.util.UUID id) -> Optional.empty()), (ChatLine sent, boolean sound) -> {
@@ -360,7 +445,7 @@ class HotloadServiceTest {
 
     /** A shop or hologram reload that has nothing queued. */
     private static final class Completed {
-        static CompletableFuture<Void> now() { return CompletableFuture.completedFuture(null); }
+        static CompletableFuture<List<String>> now() { return CompletableFuture.completedFuture(List.of()); }
     }
 
     private static void until(java.util.function.BooleanSupplier condition, Queue<Runnable> replies) throws InterruptedException {

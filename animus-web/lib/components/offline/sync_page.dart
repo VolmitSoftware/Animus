@@ -111,23 +111,28 @@ class _SyncPageState extends State<SyncPage> {
     return servers.firstWhere((ServerProfile profile) => profile.id == _serverId, orElse: () => servers.first);
   }
 
-  WorkspaceSync _sync(ServerProfile server) =>
-      WorkspaceSync(store: component.store, connection: component.hub.connection(server.id), serverId: server.id, records: component.hub.profiles.local);
+  WorkspaceSync _sync(ServerProfile server) => WorkspaceSync(
+        store: component.store,
+        workspaceId: component.workspace.id,
+        connection: component.hub.connection(server.id),
+        records: component.hub.profiles.local,
+        targetIsCurrent: () => mounted && _server?.id == server.id,
+      );
 
-  Future<bool> _run(String label, Future<void> Function() task) async {
+  Future<void> _run(ServerProfile server, String label, Future<void> Function(WorkspaceSync sync) task) async {
+    if (!mounted || _busy != null || _server?.id != server.id) return;
+    final WorkspaceSync sync = _sync(server);
+    if (!sync.active) return;
     setState(() {
       _busy = label;
       _failure = null;
     });
     try {
-      await task();
-      return true;
+      await task(sync);
     } on SyncFailure catch (failure) {
-      _failure = plainSyncProblem(failure.message);
-      return false;
+      if (sync.active) _failure = plainSyncProblem(failure.message);
     } on Object {
-      _failure = 'Something went wrong. Check the connection, then try again.';
-      return false;
+      if (sync.active) _failure = 'Something went wrong. Check the connection, then try again.';
     } finally {
       if (mounted) setState(() => _busy = null);
     }
@@ -144,12 +149,10 @@ class _SyncPageState extends State<SyncPage> {
       return;
     }
     if (_planFor != server.id && _failure == null) {
-      _planFor = server.id;
       _later(() => _compare(server));
       return;
     }
     if (advanced && _side == _Side.pull && _serverListFor != server.id && _failure == null) {
-      _serverListFor = server.id;
       _later(() => _loadServerList(server));
     }
   }
@@ -158,64 +161,68 @@ class _SyncPageState extends State<SyncPage> {
         if (mounted) run();
       });
 
-  Future<void> _compare(ServerProfile server) => _run('Comparing', () async {
-        final PushPlan plan = await _sync(server).comparePush();
-        _plan = plan;
-        _planFor = server.id;
-        _problems = const <String, List<Diagnostic>>{};
-      });
+  Future<void> _compare(ServerProfile server) => _run(server, 'Comparing', _refreshPlan);
 
-  List<PushEntry> get _selection => _plan == null ? const <PushEntry>[] : sendSelection(_plan!, replaceChanged: _replaceChanged, picked: _picked);
+  Future<void> _refreshPlan(WorkspaceSync sync) async {
+    final PushPlan plan = await sync.comparePush();
+    if (!sync.active) return;
+    _plan = plan;
+    _planFor = sync.serverId;
+    _problems = const <String, List<Diagnostic>>{};
+  }
+
+  PushPlan? _planForServer(ServerProfile server) => _planFor == server.id ? _plan : null;
+
+  List<PushEntry> _selection(ServerProfile server) {
+    final PushPlan? plan = _planForServer(server);
+    return plan == null ? const <PushEntry>[] : sendSelection(plan, replaceChanged: _replaceChanged, picked: _picked);
+  }
 
   /// Asks the server about every picked document; true when it accepts them.
-  Future<bool> _check(ServerProfile server, List<PushEntry> selection) async {
-    bool accepted = false;
-    final bool ran = await _run('Checking', () async {
-      final Map<String, List<Diagnostic>> found = await _sync(server).validate(selection);
-      _problems = found;
-      final int errors = errorCount(found);
-      accepted = errors == 0;
-      if (!accepted) {
-        _failure = 'The server found ${errors == 1 ? '1 problem' : '$errors problems'} in ${documentCount(found.length)}. Fix them, then apply again.';
-      }
-    });
-    return ran && accepted;
-  }
-
-  Future<void> _validateOnly(ServerProfile server) async {
-    final List<PushEntry> selection = _selection;
-    if (await _check(server, selection) && mounted) {
-      setState(() => _result = 'The server accepts ${documentCount(selection.length)}.');
+  Future<bool> _check(WorkspaceSync sync, List<PushEntry> selection) async {
+    final Map<String, List<Diagnostic>> found = await sync.validate(selection);
+    if (!sync.active) return false;
+    _problems = found;
+    final int errors = errorCount(found);
+    if (errors > 0) {
+      _failure = 'The server found ${errors == 1 ? '1 problem' : '$errors problems'} in ${documentCount(found.length)}. Fix them, then apply again.';
     }
+    return errors == 0;
   }
 
-  Future<void> _apply(ServerProfile server) async {
-    final List<PushEntry> selection = _selection;
-    if (selection.isEmpty) return;
-    setState(() => _result = null);
-    if (!await _check(server, selection)) return;
-    final List<PushEntry> replacing = <PushEntry>[for (final PushEntry entry in selection) if (entry.state == SyncState.conflict) entry];
-    if (replacing.isNotEmpty) {
-      final bool yes = await askToConfirm(
-        title: 'Replace ${documentCount(replacing.length)} on the server?',
-        message: '${replacing.take(4).map(_nameOf).join(', ')}${replacing.length > 4 ? ' and ${replacing.length - 4} more' : ''} '
-            'get your version. The server can undo it.',
-        confirmLabel: 'Replace and apply',
-        destructive: true,
-      );
-      if (!yes || !mounted) return;
-    }
-    await _run('Applying', () async {
-      await _settle(server, await _sync(server).push(selection, message: _note));
-    });
-  }
-
-  Future<void> _checkPending(ServerProfile server) => _run('Checking', () async {
-        final PushResult? result = await _sync(server).checkPending();
-        if (result != null) await _settle(server, result);
+  Future<void> _validateOnly(ServerProfile server) => _run(server, 'Checking', (WorkspaceSync sync) async {
+        final List<PushEntry> selection = _selection(server);
+        if (selection.isNotEmpty && await _check(sync, selection)) _result = 'The server accepts ${documentCount(selection.length)}.';
       });
 
-  Future<void> _settle(ServerProfile server, PushResult result) async {
+  Future<void> _apply(ServerProfile server) => _run(server, 'Checking', (WorkspaceSync sync) async {
+        final List<PushEntry> selection = _selection(server);
+        if (selection.isEmpty) return;
+        final String note = _note;
+        _result = null;
+        if (!await _check(sync, selection) || !sync.active) return;
+        final List<PushEntry> replacing = <PushEntry>[for (final PushEntry entry in selection) if (entry.state == SyncState.conflict) entry];
+        if (replacing.isNotEmpty) {
+          final bool yes = await askToConfirm(
+            title: 'Replace ${documentCount(replacing.length)} on the server?',
+            message: '${replacing.take(4).map(_nameOf).join(', ')}${replacing.length > 4 ? ' and ${replacing.length - 4} more' : ''} '
+                'get your version. The server can undo it.',
+            confirmLabel: 'Replace and apply',
+            destructive: true,
+          );
+          if (!yes || !sync.active) return;
+        }
+        setState(() => _busy = 'Applying');
+        await _settle(server, sync, await sync.push(selection, message: note));
+      });
+
+  Future<void> _checkPending(ServerProfile server) => _run(server, 'Checking', (WorkspaceSync sync) async {
+        final PushResult? result = await sync.checkPending();
+        if (result != null) await _settle(server, sync, result);
+      });
+
+  Future<void> _settle(ServerProfile server, WorkspaceSync sync, PushResult result) async {
+    if (!sync.active) return;
     switch (result) {
       case PushApplied(:final String changeId, :final int count):
         _result = 'Applied ${documentCount(count)}.';
@@ -223,39 +230,37 @@ class _SyncPageState extends State<SyncPage> {
         ArcaneSonner.success('Applied ${documentCount(count)} to ${server.name}.');
         _picked.clear();
         _note = '';
-        _plan = await _sync(server).comparePush();
-        _problems = const <String, List<Diagnostic>>{};
+        await _refreshPlan(sync);
       case PushConflicted(:final List<String> keys):
         _failure = '${documentCount(keys.length)} changed on the server meanwhile, so nothing was written. The list is up to date again.';
-        _plan = await _sync(server).comparePush();
+        await _refreshPlan(sync);
       case PushRefused(:final Map<String, List<Diagnostic>> diagnostics):
         _problems = diagnostics;
         _failure = 'The server refused ${documentCount(diagnostics.length)}. Fix the marked ones, then apply again.';
       case PushLost():
         _failure = 'The earlier apply never arrived, so nothing was written.';
-        _plan = await _sync(server).comparePush();
+        await _refreshPlan(sync);
       case PushWaiting():
         _failure = 'The server is still writing the earlier apply. Check again soon.';
     }
   }
 
-  Future<void> _loadServerList(ServerProfile server) => _run('Reading', () async {
-        _serverList = await _sync(server).catalog();
+  Future<void> _loadServerList(ServerProfile server) => _run(server, 'Reading', (WorkspaceSync sync) async {
+        final List<CatalogEntry> list = await sync.catalog();
+        if (!sync.active) return;
+        _serverList = list;
         _serverListFor = server.id;
       });
 
-  Future<void> _pull(ServerProfile server, List<LibraryRow> rows) => _run('Pulling', () async {
+  Future<void> _pull(ServerProfile server, List<LibraryRow> rows) => _run(server, 'Pulling', (WorkspaceSync sync) async {
+        if (_serverListFor != server.id) return;
         final Set<String> keys = <String>{for (final LibraryRow row in rows) row.key};
         final List<CatalogEntry> picked = <CatalogEntry>[for (final CatalogEntry entry in _serverList ?? const <CatalogEntry>[]) if (keys.contains(entry.key)) entry];
-        final WorkspaceSync sync = _sync(server);
-        final PullPlan plan = await sync.comparePull(picked);
-        final Map<String, PullChoice> choices = <String, PullChoice>{
-          for (final PullEntry entry in plan.where(SyncState.conflict)) entry.key: _takeServer ? PullChoice.take : PullChoice.keep,
-        };
-        final int written = await sync.pull(plan, choices);
-        final int kept = _takeServer ? 0 : plan.where(SyncState.conflict).length;
+        final ({int written, int kept}) result = await sync.pull(picked, takeServer: _takeServer);
+        if (!sync.active) return;
+        final (:written, :kept) = result;
         ArcaneSonner.success('Pulled ${documentCount(written)} into ${component.workspace.name}.${kept == 0 ? '' : ' Kept ${documentCount(kept)} that differ here.'}');
-        _plan = await sync.comparePush();
+        await _refreshPlan(sync);
       });
 
   String _nameOf(PushEntry entry) {
@@ -271,8 +276,8 @@ class _SyncPageState extends State<SyncPage> {
     if (server != null) _follow(server, advanced);
     final WorkspaceSnapshot workspace = component.workspace;
     final bool sending = server != null && _side == _Side.send;
-    final PushPlan? plan = _plan;
-    final List<PushEntry> selection = sending ? _selection : const <PushEntry>[];
+    final PushPlan? plan = sending ? _planForServer(server) : null;
+    final List<PushEntry> selection = sending ? _selection(server) : const <PushEntry>[];
     final String? why = sending ? _blocked(_link(server.id).online, plan, selection, _sync(server).pending != null) : null;
     return stack(spacing: 16, <Widget>[
       PageHeader(
@@ -341,6 +346,7 @@ class _SyncPageState extends State<SyncPage> {
               value: server.id,
               values: <String>[for (final ServerProfile profile in servers) profile.id],
               labels: <String, String>{for (final ServerProfile profile in servers) profile.id: profile.name},
+              disabled: _busy != null,
               onChanged: (String? value) {
                 setState(() {
                   _serverId = value;
@@ -348,6 +354,7 @@ class _SyncPageState extends State<SyncPage> {
                   _planFor = null;
                   _serverList = null;
                   _serverListFor = null;
+                  _pendingCheckedFor = null;
                   _picked.clear();
                   _failure = null;
                   _result = null;
@@ -377,7 +384,7 @@ class _SyncPageState extends State<SyncPage> {
 
   List<Widget> _sendStep(ServerProfile server, bool advanced, List<PushEntry> selection) {
     final bool online = _link(server.id).online;
-    final PushPlan? plan = _plan;
+    final PushPlan? plan = _planForServer(server);
     final bool waiting = _sync(server).pending != null;
     final int changed = plan?.where(SyncState.conflict).length ?? 0;
     final List<LibraryRow> rows = _rows(plan, selection, advanced);
@@ -547,7 +554,7 @@ class _SyncPageState extends State<SyncPage> {
 
   List<Widget> _pullStep(ServerProfile server) {
     final bool online = _link(server.id).online;
-    final List<CatalogEntry>? listed = _serverList;
+    final List<CatalogEntry>? listed = _serverListFor == server.id ? _serverList : null;
     return <Widget>[
       if (_failure != null) AppAlert(key: const ValueKey<String>('pull-failure'), tone: AlertTone.error, message: _failure!, live: true),
       Field(
@@ -585,7 +592,7 @@ class _SyncPageState extends State<SyncPage> {
               ),
           ],
           filters: const <LibraryFilter>[LibraryFilter('missing', 'Not here'), LibraryFilter('here', 'Also here')],
-          bulkActions: <LibraryBulkAction>[LibraryBulkAction('Pull', (List<LibraryRow> rows) => _pull(server, rows))],
+          bulkActions: <LibraryBulkAction>[if (online && _busy == null) LibraryBulkAction('Pull', (List<LibraryRow> rows) => _pull(server, rows))],
           onOpen: (LibraryRow _) {},
           emptyMessage: 'The server has no files yet.',
         ),

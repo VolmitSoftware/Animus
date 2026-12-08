@@ -58,7 +58,7 @@ public final class BehaviorCommands implements AutoCloseable {
     /** Behavior ids a committed change deleted on purpose; the next reload forgets their retained programs and checkpoints. */
     private final Set<String> removedSources=ConcurrentHashMap.newKeySet();
     /** Completions of {@link #reload} calls; the next catalog reload to start takes them and completes them when it ends. */
-    private final Queue<CompletableFuture<Void>> reloadWaiters=new ConcurrentLinkedQueue<>();
+    private final Queue<CompletableFuture<List<String>>> reloadWaiters=new ConcurrentLinkedQueue<>();
     private final BehaviorRuntime coordinator;
     private final TriggerDispatcher triggers;
     private final ServerTriggerDispatcher servers;
@@ -318,24 +318,25 @@ public final class BehaviorCommands implements AutoCloseable {
     /**
      * The reload after a committed change. {@code removed} names behaviors whose sources the change deleted on purpose: their
      * retained programs and last-valid checkpoints go too, so nothing reports them missing. Pending catalog work runs it again after.
-     * The reload runs as its own task on the file lane, so a caller on the lane must chain on the result and never wait for it there.
-     *
-     * @return completes once a catalog reload that started after this call has ended, published or refused; at once when none is admitted
+     * Completes with the diagnostics of a reload that started after this call. A caller on the file lane must never wait for it there.
      */
-    public CompletableFuture<Void> reload(CommandActor sender,Set<String> removed){
+    public CompletableFuture<List<String>> reload(CommandActor sender,Set<String> removed){
         removedSources.addAll(removed);
-        if(!catalogAdmission(sender,"reload"))return CompletableFuture.completedFuture(null);
-        CompletableFuture<Void> done=new CompletableFuture<>();reloadWaiters.add(done);
+        if(!catalogAdmission(sender,"reload"))return CompletableFuture.completedFuture(catalogProblem(nextStep(state)));
+        CompletableFuture<List<String>> done=new CompletableFuture<>();reloadWaiters.add(done);
         submitCatalog(sender,false,false,Optional.empty(),true);
-        if(closed.get())releaseWaiters(drainWaiters());
+        if(closed.get())releaseWaiters(drainWaiters(),catalogProblem(nextStep(State.CLOSED)));
         return done;
     }
-    private List<CompletableFuture<Void>> drainWaiters(){
-        List<CompletableFuture<Void>> drained=new ArrayList<>();
-        for(CompletableFuture<Void> waiter;(waiter=reloadWaiters.poll())!=null;)drained.add(waiter);
+    private List<CompletableFuture<List<String>>> drainWaiters(){
+        List<CompletableFuture<List<String>>> drained=new ArrayList<>();
+        for(CompletableFuture<List<String>> waiter;(waiter=reloadWaiters.poll())!=null;)drained.add(waiter);
         return drained;
     }
-    private static void releaseWaiters(List<CompletableFuture<Void>> waiters){for(CompletableFuture<Void> waiter:waiters)waiter.complete(null);}
+    private static List<String> catalogProblem(String reason){return List.of("catalog: "+reason);}
+    private static void releaseWaiters(List<CompletableFuture<List<String>>> waiters,List<String> problems){
+        for(CompletableFuture<List<String>> waiter:waiters)waiter.complete(problems);
+    }
     private void submitCatalog(CommandActor sender,boolean validate,boolean initial,Optional<String> only){submitCatalog(sender,validate,initial,only,false);}
     private void submitCatalog(CommandActor sender,boolean validate,boolean initial,Optional<String> only,boolean follow){
         BehaviorCatalog current=catalog;CatalogTask task=new CatalogTask(sender,validate,initial,current==null?0:current.snapshot().generation(),only);
@@ -343,12 +344,15 @@ public final class BehaviorCommands implements AutoCloseable {
             if(follow){reloadAgain.set(true);return;}
             if(sender!=null)reply(sender,List.of("Behaviors "+(validate?"validate":"reload")+": BUSY | catalog-work=pending"));return;
         }
-        if(closed.get()){fileTask.compareAndSet(task,null);releaseWaiters(drainWaiters());return;}
-        try{files.execute(task);}
-        catch(RejectedExecutionException rejected){fileTask.compareAndSet(task,null);task.failed("file-queue-unavailable");releaseWaiters(drainWaiters());}
+        if(closed.get()){fileTask.compareAndSet(task,null);releaseWaiters(drainWaiters(),catalogProblem(nextStep(State.CLOSED)));return;}
+        try{if(follow)MutationLane.executeOnLane(files,task);else files.execute(task);}
+        catch(RejectedExecutionException rejected){fileTask.compareAndSet(task,null);task.failed("file-queue-unavailable");releaseWaiters(drainWaiters(),catalogProblem(rejected.getMessage()));}
     }
     private void fileEvent(Runnable task,MutationLane.EngineTaskEvent event,Throwable error){
-        if(task instanceof CatalogTask owned&&fileTask.compareAndSet(owned,null)){owned.failed(event==MutationLane.EngineTaskEvent.CANCELLED?"file-task-cancelled":"file-task-failed");releaseWaiters(drainWaiters());}
+        if(task instanceof CatalogTask owned&&fileTask.compareAndSet(owned,null)){
+            String reason=event==MutationLane.EngineTaskEvent.CANCELLED?"file-task-cancelled":"file-task-failed";
+            owned.failed(reason);releaseWaiters(drainWaiters(),catalogProblem(PlainWords.reason(reason)));
+        }
         if(task instanceof SchemaTask owned&&schemaPending.compareAndSet(true,false))owned.failed(event==MutationLane.EngineTaskEvent.CANCELLED?"file-task-cancelled":"file-task-failed");
     }
     /** Removal tokens for accepted programs of {@code ids} whose source file is gone. */
@@ -362,18 +366,23 @@ public final class BehaviorCommands implements AutoCloseable {
         return removals;
     }
     /** Reads server-behaviors.json on the file lane after each published catalog. Reports listed ids that cannot run. */
-    private List<String> loadServerBehaviors(){
+    private List<String> loadServerBehaviors(List<String> problems){
         ServerBehaviorList next=ServerBehaviorList.read(dataDirectory,serverBehaviors.generation()+1);
         serverBehaviors=next;
         List<String> lines=new ArrayList<>();
-        for(Diagnostic diagnostic:next.problems())lines.add(diagnosticLine(ServerBehaviorList.PATH,diagnostic));
+        for(Diagnostic diagnostic:next.problems()){
+            String line=diagnosticLine(ServerBehaviorList.PATH,diagnostic);lines.add(line);problems.add(line);
+        }
         BehaviorCatalog.Snapshot snapshot=catalogSnapshot();int runnable=0;
         for(String id:next.ids()){
             BehaviorCatalog.Resolution resolution=snapshot.byId().get(id);
-            if(resolution==null)lines.add("Server behavior "+id+": not in the catalog; skipped");
-            else if(resolution.accepted().isEmpty()||!resolution.available())lines.add("Server behavior "+id+": unavailable; skipped");
-            else if(!resolution.accepted().orElseThrow().program().server())lines.add("Server behavior "+id+": not a server behavior (\"server\": true); skipped");
-            else runnable++;
+            String reason;
+            if(resolution==null)reason="not in the catalog";
+            else if(resolution.accepted().isEmpty()||!resolution.available())reason="unavailable";
+            else if(!resolution.accepted().orElseThrow().program().server())reason="not a server behavior (\"server\": true)";
+            else{runnable++;continue;}
+            lines.add("Server behavior "+id+": "+reason+"; skipped");
+            problems.add(ServerBehaviorList.PATH+": "+id+" is "+reason);
         }
         if(!next.ids().isEmpty()||!next.problems().isEmpty())lines.addFirst("Server behaviors: enabled="+runnable+"/"+next.ids().size()+" | file="+ServerBehaviorList.PATH);
         return lines;
@@ -386,9 +395,10 @@ public final class BehaviorCommands implements AutoCloseable {
         final CommandActor sender;final boolean validate,initial;final long generation;final Optional<String> only;
         CatalogTask(CommandActor sender,boolean validate,boolean initial,long generation,Optional<String> only){this.sender=sender;this.validate=validate;this.initial=initial;this.generation=generation;this.only=only;}
         public void run(){
-            List<CompletableFuture<Void>> served=validate?List.of():drainWaiters();
+            List<CompletableFuture<List<String>>> served=validate?List.of():drainWaiters();
+            List<String> problems=List.of();
             try{
-                if(closed.get())return;
+                if(closed.get()){problems=catalogProblem(nextStep(State.CLOSED));return;}
                 BehaviorCatalog current=catalog;
                 if(current==null){current=new BehaviorCatalog(dataDirectory,settings.catalog(),extensions.catalogResolver(),new BehaviorCheckpoints(documents));catalog=current;}
                 List<String> messages;
@@ -399,20 +409,25 @@ public final class BehaviorCommands implements AutoCloseable {
                     var changed=current.reload(generation,removals(current.snapshot(),forgotten));messages=reloadLines(changed);
                     if(!changed.published())removedSources.addAll(forgotten);
                     if(changed.published()){
-                        if(closed.get())return;
-                        messages=new ArrayList<>(messages);messages.addAll(loadServerBehaviors());
+                        if(closed.get()){problems=catalogProblem(nextStep(State.CLOSED));return;}
+                        List<String> serverProblems=new ArrayList<>();
+                        messages=new ArrayList<>(messages);messages.addAll(loadServerBehaviors(serverProblems));
+                        if(!served.isEmpty())problems=reloadProblems(changed.snapshot(),serverProblems);
                         failure="none";publishState(State.READY);
                     }else{
                         failure=changed.diagnostics().isEmpty()?"catalog-reload-rejected":changed.diagnostics().getFirst().code();
+                        problems=catalogProblem(changed.diagnostics().isEmpty()?"reload was refused":changed.diagnostics().getFirst().message());
                         failedState();
                     }
                 }
                 if(closed.get())return;
                 // Startup reports every line: a malformed source kept on its last-valid program must name its exact errors.
                 if(initial)messages.forEach(report);else reply(sender,messages);
-            }catch(IOException | RuntimeException | LinkageError | AssertionError error){failed("catalog-operation: "+CommandGroup.reason(error));}
+            }catch(IOException | RuntimeException | LinkageError | AssertionError error){
+                String reason=CommandGroup.reason(error);problems=catalogProblem(reason);failed("catalog-operation: "+reason);
+            }
             finally{
-                fileTask.compareAndSet(this,null);releaseWaiters(served);
+                fileTask.compareAndSet(this,null);releaseWaiters(served,problems);
                 if(reloadAgain.compareAndSet(true,false)&&!closed.get())submitCatalog(null,false,false,Optional.empty(),true);
             }
         }
@@ -421,6 +436,16 @@ public final class BehaviorCommands implements AutoCloseable {
             String message="Behaviors "+(validate?"validate":"reload")+" failed: "+PlainWords.reason(reason);
             if(initial)report.accept(message);else if(sender!=null)reply(sender,List.of(message));
         }
+    }
+    private static List<String> reloadProblems(BehaviorCatalog.Snapshot snapshot,List<String> serverProblems){
+        List<String> problems=new ArrayList<>();
+        for(BehaviorCatalog.Entry entry:snapshot.entries().values())
+            for(Diagnostic problem:entry.diagnostics())if(problem.severity()==Diagnostic.Severity.ERROR)
+                problems.add(entry.path()+" "+problem.field()+": "+problem.message());
+        for(Diagnostic problem:snapshot.diagnostics())if(problem.severity()==Diagnostic.Severity.ERROR)
+            problems.add(problem.field()+": "+problem.message());
+        problems.addAll(serverProblems);
+        return List.copyOf(problems);
     }
     /** Generated schema and completion files, written on the shared file lane. Bounded by the generator; nothing is written when it refuses. */
     private void schema(CommandActor sender){
@@ -636,6 +661,6 @@ public final class BehaviorCommands implements AutoCloseable {
         AutoCloseable listening=subscription;
         if(listening!=null){try{listening.close();}catch(Exception ignored){/* The runtime's listener list is in memory; removal cannot fail. */}}
         BehaviorRuntime runtime=coordinator;if(runtime!=null)runtime.close();
-        releaseWaiters(drainWaiters());
+        releaseWaiters(drainWaiters(),catalogProblem(nextStep(State.CLOSED)));
     }
 }

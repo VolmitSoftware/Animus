@@ -67,7 +67,11 @@ PushPlan planPush(List<AnimusDocument> local, Map<String, ServerBase> server) =>
       for (final AnimusDocument document in local)
         () {
           final ServerBase? copy = server[documentKey(document.kind, document.id)];
-          final SyncState state = copy == null ? SyncState.added : (jsonEquals(document.json, copy.source) ? SyncState.same : SyncState.conflict);
+          final SyncState state = copy == null
+              ? SyncState.added
+              : jsonEquals(withServerRevision(document.kind, document.json, copy.revision), withServerRevision(document.kind, copy.source, copy.revision))
+                  ? SyncState.same
+                  : SyncState.conflict;
           return PushEntry(document, state, copy, problem: document.json is Map<String, Object?> ? null : 'The file is not a JSON object.');
         }(),
     ]);

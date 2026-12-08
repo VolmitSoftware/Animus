@@ -1,6 +1,7 @@
 package art.arcane.animus.core.quest;
 
 import art.arcane.animus.core.AnimusRuntime;
+import art.arcane.animus.core.extension.MutationLane;
 import art.arcane.animus.core.behavior.BehaviorFacts;
 import art.arcane.animus.core.behavior.trigger.ServerTriggerDispatcher;
 import art.arcane.animus.core.gui.ScreenHost;
@@ -20,7 +21,6 @@ import java.util.OptionalInt;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
-import java.util.concurrent.RejectedExecutionException;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -111,26 +111,23 @@ public final class QuestService<P, S> implements QuestControl, AutoCloseable {
                 + " | players=" + store.loaded() + " | offers=" + play.offers();
     }
 
-    /** Reads the catalog on the file lane; the result completes once the new catalog is live, or at once when the queue refuses the work. */
-    public CompletableFuture<Void> reload(Consumer<QuestCatalog> done) {
-        CompletableFuture<Void> published = new CompletableFuture<>();
-        try {
-            files.execute(() -> {
-                try {
-                    QuestCatalog next;
-                    try { next = QuestCatalog.load(data, runtime.behaviorSettings().actions()::commandAllowed); }
-                    catch (IOException | RuntimeException failure) {
-                        log.accept("Quest catalog could not be read: " + failure.getMessage());
-                        next = new QuestCatalog(catalog.quests(), List.of("catalog: " + failure.getMessage()));
-                    }
-                    next = next.retaining(catalog, data, runtime.behaviorSettings().actions()::commandAllowed);
-                    catalog = next;
-                    next.problems().stream().limit(40).forEach((String problem) -> log.accept("Quest refused: " + problem));
-                    done.accept(next);
-                } finally { published.complete(null); }
-            });
-        } catch (RejectedExecutionException full) { log.accept("Quest catalog reload refused: the file queue is full"); published.complete(null); }
-        return published;
+    /** Publishes the catalog on the file lane and returns the diagnostics from that reload. */
+    public CompletableFuture<List<String>> reload(Consumer<QuestCatalog> done) {
+        return MutationLane.completeOnLane(files, () -> {
+            QuestCatalog next;
+            try { next = QuestCatalog.load(data, runtime.behaviorSettings().actions()::commandAllowed); }
+            catch (IOException | RuntimeException failure) {
+                log.accept("Quest catalog could not be read: " + failure.getMessage());
+                next = new QuestCatalog(catalog.quests(), List.of("catalog: " + failure.getMessage()));
+            }
+            next = next.retaining(catalog, data, runtime.behaviorSettings().actions()::commandAllowed);
+            catalog = next;
+            next.problems().stream().limit(40).forEach((String problem) -> log.accept("Quest refused: " + problem));
+            done.accept(next);
+            return next.problems();
+        }).whenComplete((List<String> problems, Throwable failure) -> {
+            if (failure != null) log.accept("Quest catalog reload failed: " + failure.getMessage());
+        });
     }
 
     /** A validated NPC click on the player's owner. True when a quest used it: an objective, a turn-in or an offer. */

@@ -12,18 +12,19 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
-import java.time.LocalDate;
-import java.time.LocalTime;
-import java.time.ZoneId;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
@@ -38,16 +39,23 @@ import java.util.stream.Stream;
 public final class ShopStateStore implements AutoCloseable {
     private static final long COMPACT_BYTES = 1024 * 1024;
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm:ss");
-    private final Path directory, logs;
+    private record TradeLog(Path path, String line) {}
+
+    private final Path directory, logs, journal;
     /** Guarded by this store; a hotload of {@code shops.flushMillis} replaces it for the next scheduled write. */
     private long flushMillis;
     private final Consumer<String> warn;
     private final ShopLedger ledger;
     private final List<String> pending = new ArrayList<>();
-    private final List<String[]> pendingLogs = new ArrayList<>();
+    private final ArrayDeque<TradeLog> pendingLogs = new ArrayDeque<>();
     private final Set<String> imports = new HashSet<>();
+    private final Object diskWrites = new Object();
+    private final Map<Path, Long> incompleteAppends = new HashMap<>();
     private final ScheduledExecutorService writer;
     private boolean scheduled, closed;
+    private boolean journalNeedsSeparator;
+    /** Guarded by the ledger; purchases that finish after close cannot change its last snapshot. */
+    private List<ShopLedger.Change> closingCounters;
     /** Why a damaged ledger file was set aside at load, or empty. */
     private String problem = "";
 
@@ -56,14 +64,17 @@ public final class ShopStateStore implements AutoCloseable {
         this.logs = Objects.requireNonNull(logs);
         this.flushMillis = Math.max(0, flushMillis);
         this.warn = Objects.requireNonNull(warn);
+        this.journal = directory.resolve("ledger.journal");
         this.ledger = new ShopLedger(this::journal);
         Files.createDirectories(directory);
         load();
-        writer = Executors.newSingleThreadScheduledExecutor((Runnable task) -> {
+        ScheduledThreadPoolExecutor executor = new ScheduledThreadPoolExecutor(1, (Runnable task) -> {
             Thread thread = new Thread(task, "Animus shop state");
             thread.setDaemon(true);
             return thread;
         });
+        executor.setExecuteExistingDelayedTasksAfterShutdownPolicy(false);
+        writer = executor;
     }
 
     public ShopLedger ledger() { return ledger; }
@@ -76,53 +87,93 @@ public final class ShopStateStore implements AutoCloseable {
 
     /** Appends a transaction line to the shop's daily log, after the same debounce. */
     public void log(String shop, String line) {
-        String text = "[" + LocalTime.now().format(TIME) + "] " + line;
+        LocalDateTime now = LocalDateTime.now();
+        Path path = logs.resolve(shop.replace(':', '/')).resolve(now.toLocalDate() + ".log");
         synchronized (this) {
             if (closed) return;
-            pendingLogs.add(new String[]{shop, text});
+            pendingLogs.addLast(new TradeLog(path, "[" + now.format(TIME) + "] " + line + "\n"));
             schedule();
         }
     }
 
     /** Writes everything queued now. */
     public void flush() throws IOException {
-        List<String> lines;
-        List<String[]> logLines;
-        synchronized (this) {
-            scheduled = false;
-            lines = List.copyOf(pending);
-            pending.clear();
-            logLines = List.copyOf(pendingLogs);
-            pendingLogs.clear();
+        synchronized (diskWrites) {
+            writeCounters(queuedCounters());
+            writeTradeLogs();
+            if (Files.exists(journal) && Files.size(journal) > COMPACT_BYTES) compact();
         }
-        Path journal = directory.resolve("ledger.journal");
-        if (!lines.isEmpty()) append(journal, String.join("\n", lines) + "\n");
-        LocalDate today = LocalDate.now(ZoneId.systemDefault());
-        for (String[] entry : logLines) append(logs.resolve(entry[0].replace(':', '/')).resolve(today + ".log"), entry[1] + "\n");
-        if (Files.exists(journal) && Files.size(journal) > COMPACT_BYTES) compact();
     }
 
     /** Folds the journal into the snapshot. */
-    public synchronized void compact() throws IOException {
+    public void compact() throws IOException {
+        synchronized (diskWrites) {
+            List<ShopLedger.Change> counters;
+            List<String> lines;
+            synchronized (ledger) {
+                counters = closingCounters == null ? ledger.snapshot() : closingCounters;
+                lines = queuedCounters();
+            }
+            // An interrupted compaction may replay the journal, so both files must cover the same changes.
+            writeCounters(lines);
+            writeSnapshot(counters);
+            Files.deleteIfExists(journal);
+            journalNeedsSeparator = false;
+        }
+    }
+
+    private synchronized List<String> queuedCounters() { return List.copyOf(pending); }
+
+    private void writeCounters(List<String> lines) throws IOException {
+        if (lines.isEmpty()) return;
+        // Preserve an unterminated line from an earlier process without joining it to a new counter.
+        append(journal, (journalNeedsSeparator ? "\n" : "") + String.join("\n", lines) + "\n");
+        journalNeedsSeparator = false;
+        synchronized (this) { pending.subList(0, lines.size()).clear(); }
+    }
+
+    private void writeTradeLogs() throws IOException {
+        List<TradeLog> lines;
+        synchronized (this) { lines = List.copyOf(pendingLogs); }
+        for (TradeLog entry : lines) {
+            append(entry.path(), entry.line());
+            synchronized (this) { pendingLogs.removeFirst(); }
+        }
+    }
+
+    private void writeSnapshot(List<ShopLedger.Change> counters) throws IOException {
         JsonObject snapshot = new JsonObject();
         snapshot.addProperty("schemaVersion", 1);
         JsonArray applied = new JsonArray();
         imports.stream().sorted().forEach(applied::add);
         snapshot.add("imports", applied);
-        snapshot.add("counters", com.google.gson.JsonParser.parseString(ShopLedger.Change.writeAll(ledger.snapshot())));
+        snapshot.add("counters", com.google.gson.JsonParser.parseString(ShopLedger.Change.writeAll(counters)));
         DocumentStore.atomic(directory.resolve("ledger.json"), JsonDocuments.write(snapshot));
-        Files.deleteIfExists(directory.resolve("ledger.journal"));
     }
 
     @Override public void close() {
-        synchronized (this) { if (closed) return; closed = true; }
+        synchronized (ledger) {
+            synchronized (this) {
+                if (closed) return;
+                closed = true;
+            }
+            closingCounters = ledger.snapshot();
+        }
+        writer.execute(this::saveOnClose);
         writer.shutdown();
         try {
-            if (!writer.awaitTermination(5, TimeUnit.SECONDS)) warn.accept("Shop state writer did not stop in time");
+            if (!writer.awaitTermination(5, TimeUnit.SECONDS)) warn.accept("Shop state is still saving after 5 seconds");
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            warn.accept("Stopped waiting for the shop state writer; it is still saving");
+        }
+    }
+
+    private void saveOnClose() {
+        try {
             flush();
             compact();
-        } catch (IOException | InterruptedException failure) {
-            if (failure instanceof InterruptedException) Thread.currentThread().interrupt();
+        } catch (IOException | RuntimeException failure) {
             warn.accept("Shop state could not be saved at shutdown: " + failure.getMessage());
         }
     }
@@ -157,18 +208,38 @@ public final class ShopStateStore implements AutoCloseable {
         if (scheduled || writer == null) return;
         scheduled = true;
         writer.schedule(() -> {
+            synchronized (this) {
+                scheduled = false;
+                if (closed) return;
+            }
             try { flush(); }
             catch (IOException | RuntimeException failure) { warn.accept("Shop state write failed; it is retried with the next change: " + failure.getMessage()); }
         }, flushMillis, TimeUnit.MILLISECONDS);
     }
 
-    private static void append(Path file, String text) throws IOException {
+    private void append(Path file, String text) throws IOException {
         Files.createDirectories(file.getParent());
-        try (FileChannel channel = FileChannel.open(file, StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.APPEND)) {
-            ByteBuffer buffer = ByteBuffer.wrap(text.getBytes(StandardCharsets.UTF_8));
-            while (buffer.hasRemaining()) channel.write(buffer);
-            channel.force(false);
+        try (FileChannel channel = FileChannel.open(file, StandardOpenOption.CREATE, StandardOpenOption.WRITE)) {
+            Long rollback = incompleteAppends.get(file);
+            if (rollback != null) channel.truncate(rollback);
+            long start = channel.size();
+            channel.position(start);
+            incompleteAppends.put(file, start);
+            try {
+                ByteBuffer buffer = StandardCharsets.UTF_8.encode(text);
+                while (buffer.hasRemaining()) channel.write(buffer);
+                channel.force(false);
+            } catch (IOException failure) {
+                try {
+                    channel.truncate(start);
+                    channel.force(false);
+                } catch (IOException rollbackFailure) {
+                    failure.addSuppressed(rollbackFailure);
+                }
+                throw failure;
+            }
         }
+        incompleteAppends.remove(file);
     }
 
     private void load() throws IOException {
@@ -188,9 +259,10 @@ public final class ShopStateStore implements AutoCloseable {
             imports.addAll(applied);
             for (ShopLedger.Change change : changes) ledger.apply(change);
         }
-        Path journal = directory.resolve("ledger.journal");
         if (Files.exists(journal)) {
-            List<String> lines = Files.readAllLines(journal, StandardCharsets.UTF_8);
+            String contents = Files.readString(journal, StandardCharsets.UTF_8);
+            journalNeedsSeparator = !contents.isEmpty() && !contents.endsWith("\n");
+            List<String> lines = contents.lines().toList();
             for (int index = 0; index < lines.size(); index++) {
                 String line = lines.get(index);
                 if (line.isBlank()) continue;
@@ -208,6 +280,7 @@ public final class ShopStateStore implements AutoCloseable {
             for (Path file : files.filter((Path path) -> path.getFileName().toString().endsWith(".json")).sorted().toList()) {
                 String id = file.getFileName().toString().replaceFirst("\\.json$", "");
                 if (imports.contains(id)) continue;
+                if (Files.exists(journal)) compact();
                 try {
                     JsonObject json = JsonDocuments.object(JsonDocuments.read(file));
                     for (JsonElement element : json.getAsJsonArray("counts")) {
@@ -221,8 +294,8 @@ public final class ShopStateStore implements AutoCloseable {
             }
         }
         if (merged) {
+            writeSnapshot(ledger.snapshot());
             pending.clear();
-            compact();
         }
     }
 }

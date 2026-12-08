@@ -32,6 +32,7 @@ public final class MutationLane implements AutoCloseable {
     private int maximum;
     private long deliveryBudgetNanos;
     private final ThreadPoolExecutor worker,deliveries;
+    private volatile Thread fileThread;
     private final ExecutorService drainSignal;
     private final Runnable cleanup;
     private final Consumer<Throwable> cleanupFailureObserver;
@@ -51,7 +52,9 @@ public final class MutationLane implements AutoCloseable {
         check(maximum,deliveryBudget);
         this.maximum=maximum;deliveryBudgetNanos=deliveryBudget.toNanos();
         this.cleanup=Objects.requireNonNull(cleanup);this.cleanupFailureObserver=Objects.requireNonNull(cleanupFailureObserver);
-        worker=pool(1,"Animus-api-files");
+        worker=new ThreadPoolExecutor(1,1,0,TimeUnit.MILLISECONDS,new LinkedBlockingQueue<>(),job->{
+            Thread thread=factory("Animus-api-files").newThread(job);fileThread=thread;return thread;
+        });
         deliveries=pool(2,"Animus-api-delivery");
         drainSignal=pool(1,"Animus-api-drain");
     }
@@ -81,15 +84,44 @@ public final class MutationLane implements AutoCloseable {
     }
     /** No private queue: internal commands/read tasks share the same worker and end-to-end admission limit as APIs. */
     public Executor executor(EngineTaskObserver observer){
-        Objects.requireNonNull(observer);
-        return command->{
-            EngineWork task=new EngineWork(Objects.requireNonNull(command),observer);
-            synchronized(this){
+        return new EngineExecutor(Objects.requireNonNull(observer));
+    }
+    /** Trusted follow-up of an admitted file task uses its slot. Calls from other threads still need admission. */
+    public static void executeOnLane(Executor executor,Runnable task){
+        if(executor instanceof MutationLane.EngineExecutor engine&&engine.onLane())task.run();
+        else executor.execute(task);
+    }
+    /** The same handoff with a result that also settles when queued work is cancelled at shutdown. */
+    public static <T> CompletableFuture<T> completeOnLane(Executor executor,Supplier<T> operation){
+        CompletableFuture<T> result=new CompletableFuture<>();
+        Runnable task=()->{
+            try{result.complete(operation.get());}
+            catch(RuntimeException | LinkageError | AssertionError failure){result.completeExceptionally(failure);}
+        };
+        try{
+            if(executor instanceof MutationLane.EngineExecutor engine&&!engine.onLane()){
+                engine.execute(task,(command,event,failure)->{
+                    if(event==EngineTaskEvent.CANCELLED)result.completeExceptionally(new CancellationException("File task cancelled at shutdown"));
+                    else result.completeExceptionally(failure);
+                    engine.observer.report(command,event,failure);
+                });
+            }else executeOnLane(executor,task);
+        }catch(RejectedExecutionException refused){result.completeExceptionally(refused);}
+        return result;
+    }
+    private final class EngineExecutor implements Executor {
+        private final EngineTaskObserver observer;
+        private EngineExecutor(EngineTaskObserver observer){this.observer=observer;}
+        private boolean onLane(){return Thread.currentThread()==fileThread;}
+        @Override public void execute(Runnable command){execute(command,observer);}
+        private void execute(Runnable command,EngineTaskObserver taskObserver){
+            EngineWork task=new EngineWork(Objects.requireNonNull(command),taskObserver);
+            synchronized(MutationLane.this){
                 if(closed)throw new RejectedExecutionException("Mutation lane is closed");
                 if(active.size()>=maximum)throw new RejectedExecutionException("Mutation/delivery capacity reached");
                 admitLocked(task);
             }
-        };
+        }
     }
     private void admitLocked(Work task){active.add(task);pendingMutations++;worker.execute(task);}
     private static <T> CompletionStage<Outcome<T>> rejected(Outcome.Status status,String code,String message){
