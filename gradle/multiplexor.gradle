@@ -84,8 +84,6 @@ gradle.projectsEvaluated {
         schema: 1,
         id: 'animus',
         name: animus.projectName,
-        sandbox: 'per-target',
-        parallelTargets: true,
         sourceDependencies: ['volmlib'],
         targets: targets
     ]
