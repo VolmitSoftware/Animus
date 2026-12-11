@@ -9,7 +9,7 @@ void main() {
       expect(face, isA<SkinFaceSource>());
       final SkinFaceSource skin = face as SkinFaceSource;
       expect(skin.skin, isNull);
-      expect(skin.fallback, 'assets/mc/26.3/entity/player/wide/ari.png');
+      expect(skin.fallback, 'assets/mc/26.4/entity/player/wide/ari.png');
     });
 
     test('should keep a worn skin and fall back to the same default', () {

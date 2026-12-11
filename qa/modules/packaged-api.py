@@ -50,7 +50,7 @@ def metadata(path):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--api-jar',type=Path,default=ROOT/f'animus-api/build/libs/animus-api-{API_VERSION}.jar')
-    parser.add_argument('--runtime-jar',type=Path,default=ROOT/'bukkit/build/libs/Animus v0.1.0 [CraftBukkit] 26.1.2-26.3.jar')
+    parser.add_argument('--runtime-jar',type=Path,default=ROOT/'bukkit/build/libs/Animus v0.1.0 [CraftBukkit] 26.1.2-26.4.jar')
     parser.add_argument('--volmlib',type=Path,default=ROOT/'.qa/multiplexor-sources-runtime-9/VolmLib')
     parser.add_argument('--java-home',type=Path,default=Path('/opt/homebrew/opt/openjdk@25'))
     parser.add_argument('--build-log',type=Path)

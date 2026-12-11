@@ -23,14 +23,7 @@ import org.junit.jupiter.api.Test;
 class AnimusMenuTest {
     /** Vanilla's menus need its bootstrap; NeoForge's patched classes bootstrap only inside FML, so this runs on Fabric and Forge. */
     @BeforeAll
-    static void bootstrap() {
-        try {
-            net.minecraft.SharedConstants.tryDetectVersion();
-            net.minecraft.server.Bootstrap.bootStrap();
-        } catch (LinkageError outsideLoader) {
-            org.junit.jupiter.api.Assumptions.abort("vanilla cannot bootstrap outside this loader: " + outsideLoader.getCause());
-        }
-    }
+    static void bootstrap() { VanillaBootstrap.require(); }
 
     static final int ROWS = 6, SIZE = ROWS * 9;
 

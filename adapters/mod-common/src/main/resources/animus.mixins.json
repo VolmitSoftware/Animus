@@ -9,6 +9,7 @@
     "AvatarDataAccess",
     "BlockDisplayDataAccess",
     "BlockItemHooks",
+    "CommandTreeHooks",
     "ContainerMenuAccess",
     "DisplayDataAccess",
     "EntityCounterAccessor",

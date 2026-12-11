@@ -23,7 +23,7 @@ const Set<String> livingBodies = <String>{
   'minecraft:blaze', 'minecraft:bogged', 'minecraft:breeze', 'minecraft:camel', 'minecraft:camel_husk', 'minecraft:cat', //
   'minecraft:cave_spider', 'minecraft:chicken', 'minecraft:cod', 'minecraft:copper_golem', 'minecraft:cow', 'minecraft:creaking', //
   'minecraft:creeper', 'minecraft:dolphin', 'minecraft:donkey', 'minecraft:drowned', 'minecraft:elder_guardian', 'minecraft:ender_dragon', //
-  'minecraft:enderman', 'minecraft:endermite', 'minecraft:evoker', 'minecraft:fox', 'minecraft:frog', 'minecraft:ghast', 'minecraft:giant', //
+  'minecraft:enderman', 'minecraft:endermite', 'minecraft:evoker', 'minecraft:fox', 'minecraft:frog', 'minecraft:frostbite', 'minecraft:ghast', 'minecraft:giant', //
   'minecraft:glow_squid', 'minecraft:goat', 'minecraft:guardian', 'minecraft:happy_ghast', 'minecraft:hoglin', 'minecraft:horse', //
   'minecraft:husk', 'minecraft:illusioner', 'minecraft:iron_golem', 'minecraft:llama', 'minecraft:magma_cube', 'minecraft:mannequin', //
   'minecraft:mooshroom', 'minecraft:mule', 'minecraft:nautilus', 'minecraft:ocelot', 'minecraft:panda', 'minecraft:parched', //

@@ -1151,6 +1151,18 @@ class DenizenConverterTest {
         assertEquals("particles show only at the NPC or a player in Animus", reasonAt(output, "a.dsc:8"));
     }
 
+    @Test void snowballParticlesBecomeSnowflakesWhichEverySupportedVersionRegisters() throws IOException {
+        JsonObject main = main("""
+                t:
+                  type: task
+                  script:
+                  - playeffect effect:snowball at:<player.location>
+                  - playeffect effect:snow_shovel at:<player.location>
+                """);
+        assertEquals("minecraft:snowflake", step(main, 0).getAsJsonObject("arguments").get("particle").getAsString());
+        assertEquals("minecraft:snowflake", step(main, 1).getAsJsonObject("arguments").get("particle").getAsString());
+    }
+
     @Test void inventoryChecksBecomeCanAffordConditions() throws IOException {
         JsonObject main = main("""
                 t:

@@ -316,7 +316,7 @@ class _ItemPickerState extends State<ItemPicker> {
       if (_unmatched case final String typed)
         problemLine(DiagnosticSeverity.error, 'No item is called $typed. Pick one from the list.', attributes: const <String, String>{'data-testid': 'item-unmatched'})
       else if (unknown)
-        mutedText('Not a 26.3 item.', small: true),
+        mutedText('Not a 26.4 item.', small: true),
       if (listed) _popup(rows),
     ]);
   }

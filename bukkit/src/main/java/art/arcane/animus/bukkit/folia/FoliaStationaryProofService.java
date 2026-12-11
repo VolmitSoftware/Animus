@@ -1,5 +1,6 @@
 package art.arcane.animus.bukkit.folia;
 
+import art.arcane.animus.core.BuildIdentity;
 import art.arcane.animus.bukkit.BukkitChat;
 import art.arcane.animus.core.presentation.BodyPose;
 import art.arcane.animus.core.presentation.BodySkin;
@@ -54,7 +55,7 @@ public final class FoliaStationaryProofService implements Listener, AutoCloseabl
         settingsSubscription=runtime.onSettings((art.arcane.animus.core.config.PluginSettings next)->enabled=next.packetProofEnabled());
         // Bound whether or not proof is enabled, so a hotload can turn it on; binding reads no world state.
         FoliaRegions bound=null; NativeViewerEpoch epochBinding=null; String reason=null;
-        if (!Set.of("26.1.2","26.2","26.3").contains(version)) reason="no exact adapter for "+version;
+        if (!BuildIdentity.MINECRAFT_VERSIONS.contains(version)) reason="no exact adapter for "+version;
         else try { bound=new FoliaRegions(plugin); epochBinding=NativeViewerEpoch.bind(plugin,version); }
         catch (ReflectiveOperationException | RuntimeException | LinkageError failure) { bound=null; reason="Folia ownership/epoch API unavailable: "+failure.getClass().getSimpleName(); }
         owner=bound; epochs=epochBinding; unavailable=reason; terrain=bound==null?null:new StationaryTerrain(bound);

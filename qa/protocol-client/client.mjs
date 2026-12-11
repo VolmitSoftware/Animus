@@ -33,7 +33,8 @@ export function prepareNative(args, scenarioUrl, prefix = 'packet') {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
   const version = args.get('version') ?? '26.3';
   const port = Number(args.get('port') ?? 65490);
-  assert(['26.1.2', '26.2', '26.3'].includes(version), 'Validate another exact version before adding its QA adapter');
+  const revision = { '26.1.2': 'v26_1_26_2', '26.2': 'v26_1_26_2', '26.3': 'v26_3', '26.4': 'v26_4' }[version];
+  assert(revision, 'Validate another exact version before adding its QA adapter');
   assert(Number.isInteger(port) && port > 0 && port < 65536, 'Invalid loopback port');
   const resultDir = path.join(args.get('results') ? path.resolve(args.get('results')) : path.join(root, '.qa', 'protocol-cache', 'results'), `${new Date().toISOString().replaceAll(':', '-')}-${prefix}-${process.pid}-${version}`);
   // Per-run classes prevent concurrent platform scenarios from racing javac.
@@ -54,7 +55,6 @@ export function prepareNative(args, scenarioUrl, prefix = 'packet') {
     });
   }
   const classpath = [classes, jar, ...jars(libraries).sort()].join(path.delimiter);
-  const revision = version === '26.3' ? 'v26_3' : 'v26_1_26_2';
   const nativeSource = path.join(root, 'qa', 'protocol-client', 'NativeProtocolClient.java');
   const revisionSource = path.join(root, 'qa', 'protocol-client', revision, 'ProtocolRevision.java');
   const compile = spawnSync(javac, ['-cp', classpath, '-d', classes, nativeSource, revisionSource], { encoding: 'utf8' });
@@ -115,7 +115,7 @@ export class NativeClient {
     assert.equal(toolchain.version, this.harness.version);
     const registries = await this.wait(e => e.event === 'registries');
     assert(registries.count > 0 && registries.entries > 0, 'Server registry contents must precede game packet decoding');
-    if (this.harness.version === '26.3') assert(registries.keys.includes('minecraft:cow_sound_variant'));
+    if (['26.3', '26.4'].includes(this.harness.version)) assert(registries.keys.includes('minecraft:cow_sound_variant'));
     await this.wait(e => e.event === 'position');
     const health = await this.wait(e => e.event === 'health');
     if (health.health <= 0) {

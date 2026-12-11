@@ -47,7 +47,7 @@ void main() {
     addTearDown(() => out.deleteSync(recursive: true));
     await PackWriter(
       jar: JarAssets.fromBytes(Uint8List.fromList(ZipEncoder().encodeBytes(jar))),
-      version: '26.3',
+      version: '26.4',
       jarSha256: '0',
       generatedAt: '2026-11-13T00:00:00Z',
       entityTextures: mcEntityTextureIds,
@@ -63,11 +63,11 @@ void main() {
     }
   });
 
-  final McPackManifest? local = packAt('web/assets/mc/26.3');
+  final McPackManifest? local = packAt('web/assets/mc/26.4');
   test('the pack extracted in this checkout carries every texture the editor draws', () {
     final List<String> missing = <String>[for (final String id in mcEntityTextureIds) if (!local!.entityTextures.containsKey(id)) id];
     expect(missing, isEmpty,
-        reason: 'web/assets/mc/26.3 is older than the texture list; extract it again with '
-            'dart run tool/extract_minecraft_world_assets.dart --jar=<26.3 client jar> --version=26.3');
-  }, skip: local == null ? 'no model pack extracted in web/assets/mc/26.3' : false);
+        reason: 'web/assets/mc/26.4 is older than the texture list; extract it again with '
+            'dart run tool/extract_minecraft_world_assets.dart --jar=<26.4 client jar> --version=26.4');
+  }, skip: local == null ? 'no model pack extracted in web/assets/mc/26.4' : false);
 }

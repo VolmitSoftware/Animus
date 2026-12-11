@@ -45,10 +45,15 @@ import org.bukkit.util.Vector;
  * thread that owns the projectile or the blocks.
  */
 public final class BukkitShots {
+    private static final String ICE_BALL = "minecraft:ice_ball";
+
     private BukkitShots() {}
 
     /** The kind of a projectile that can hurt an NPC, or empty for one that passes through. */
-    public static Optional<RealShot.Kind> kind(Projectile projectile) {
+    public static Optional<RealShot.Kind> kind(Projectile projectile) { return kind(projectile, projectile.getType().getKey().toString()); }
+
+    /** {@code type} is the projectile's entity type id; the 26.4 ice ball has no class in the oldest API the plugin compiles against. */
+    static Optional<RealShot.Kind> kind(Projectile projectile, String type) {
         if (projectile instanceof Trident) return Optional.of(RealShot.Kind.TRIDENT);
         if (projectile instanceof AbstractArrow) return Optional.of(RealShot.Kind.ARROW);
         if (projectile instanceof Snowball) return Optional.of(RealShot.Kind.SNOWBALL);
@@ -57,6 +62,7 @@ public final class BukkitShots {
         if (projectile instanceof WitherSkull) return Optional.of(RealShot.Kind.WITHER_SKULL);
         if (projectile instanceof LargeFireball) return Optional.of(RealShot.Kind.LARGE_FIREBALL);
         if (projectile instanceof ThrownPotion) return Optional.of(RealShot.Kind.POTION);
+        if (type.equals(ICE_BALL)) return Optional.of(RealShot.Kind.ICE_BALL);
         return Optional.empty();
     }
     /** The player or mob that fired it; null for a dispenser, an NPC helper or no shooter. */
@@ -81,15 +87,15 @@ public final class BukkitShots {
     public static RealShot shot(Projectile projectile, RealShot.Kind kind, TargetRef shooter, ProjectileFlight flight, RandomGenerator random) {
         WorldPosition at = position(projectile);
         WorldPosition from = new WorldPosition(at.world(), flight.origin().orElse(at.point()));
-        double arrowDamage = 0;
+        double speedDamage = kind == RealShot.Kind.ICE_BALL ? RealShot.iceBallDamage(projectile.getVelocity().length()) : 0;
         int punch = 0;
         if (kind == RealShot.Kind.ARROW && projectile instanceof AbstractArrow arrow) {
             ItemStack weapon = arrow.getWeapon();
             int power = weapon == null ? 0 : weapon.getEnchantmentLevel(Enchantment.POWER);
             punch = weapon == null ? 0 : weapon.getEnchantmentLevel(Enchantment.PUNCH);
-            arrowDamage = RealShot.arrowDamage(arrow.getVelocity().length(), arrow.getDamage(), power, arrow.isCritical(), random);
+            speedDamage = RealShot.arrowDamage(arrow.getVelocity().length(), arrow.getDamage(), power, arrow.isCritical(), random);
         }
-        return RealShot.of(kind, shooter, from, arrowDamage, kind == RealShot.Kind.POTION && projectile instanceof ThrownPotion potion ? instant(potion) : Optional.empty())
+        return RealShot.of(kind, shooter, from, speedDamage, kind == RealShot.Kind.POTION && projectile instanceof ThrownPotion potion ? instant(potion) : Optional.empty())
                 .enchanted(punch, kind == RealShot.Kind.ARROW && projectile.getFireTicks() > 0);
     }
     private static Optional<CombatSettings.Effect> instant(ThrownPotion potion) {

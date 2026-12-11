@@ -1,5 +1,6 @@
 package art.arcane.animus.bukkit.packet;
 
+import art.arcane.animus.core.BuildIdentity;
 import art.arcane.animus.core.presentation.PassengerGraph;
 
 import art.arcane.animus.core.npc.EquipmentSlot;
@@ -158,7 +159,7 @@ public final class NativePacketAdapter implements BodyTransport<Player, ItemStac
     }
     /** {@code owner} delivers interactions of {@link #watch(Player, Consumer)} to the viewer's owner. */
     public static NativePacketAdapter bind(Plugin plugin, String exactMinecraftVersion, Scheduler owner) throws ReflectiveOperationException {
-        if (!Set.of("26.1.2", "26.2", "26.3").contains(exactMinecraftVersion)) throw new IllegalArgumentException("No packet adapter for " + exactMinecraftVersion);
+        if (!BuildIdentity.MINECRAFT_VERSIONS.contains(exactMinecraftVersion)) throw new IllegalArgumentException("No packet adapter for " + exactMinecraftVersion);
         return new NativePacketAdapter(plugin, exactMinecraftVersion, owner);
     }
     @Override public Set<String> entityTypes() { return capabilities.entityTypes(); }
@@ -1208,7 +1209,7 @@ public final class NativePacketAdapter implements BodyTransport<Player, ItemStac
             useItemInput = type("net.minecraft.network.protocol.game.ServerboundUseItemPacket");
             Class<?> swingType; Method swingHand;
             try {
-                swingType = type("net.minecraft.network.protocol.game.ServerswingTypePacket");
+                swingType = type("net.minecraft.network.protocol.game.ServerboundSwingPacket");
                 swingHand = swingType.getMethod("getHand");
             } catch (ClassNotFoundException renamed) {
                 swingType = type("net.minecraft.network.protocol.game.ServerboundPunchPacket");
@@ -1321,10 +1322,12 @@ public final class NativePacketAdapter implements BodyTransport<Player, ItemStac
             return packets;
         }
         private Object seatMove(Body body, BodyPose pose) throws ReflectiveOperationException {
-            return shared.move(body.seatId, pose.x(), pose.y(), pose.z(), BodyRules.wireYaw(body.typeKey, pose.yaw()), 0f, pose.onGround());
+            float yaw = BodyRules.wireYaw(body.typeKey, pose.yaw());
+            return shared.move(body.seatId, pose.x(), pose.y(), pose.z(), yaw, 0f, yaw, pose.onGround());
         }
         private Object move(Body body, BodyPose pose) throws ReflectiveOperationException {
-            return shared.move(body.entityId, pose.x(), pose.y(), pose.z(), BodyRules.wireYaw(body.typeKey, pose.yaw()), pose.pitch(), pose.onGround());
+            return shared.move(body.entityId, pose.x(), pose.y(), pose.z(), BodyRules.wireYaw(body.typeKey, pose.yaw()), pose.pitch(),
+                    BodyRules.wireYaw(body.typeKey, pose.headYaw()), pose.onGround());
         }
         private Object rotateHead(int id, float yaw) throws ReflectiveOperationException {
             ByteBuf bytes = Unpooled.buffer(8);

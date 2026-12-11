@@ -78,7 +78,8 @@ final class RigPackBuilderTest {
         assertTrue(result.problems().stream().anyMatch((String problem) -> problem.contains("Molang")), result.problems().toString());
         JsonObject meta = JsonDocuments.object(new String(entry(result.zip(), "pack.mcmeta"))).getAsJsonObject("pack");
         assertEquals(84, meta.get("min_format").getAsInt());
-        assertEquals(97, meta.get("max_format").getAsInt());
+        assertEquals(104, meta.get("max_format").getAsInt());
+        assertEquals(104, RigPackBuilder.FORMATS.get("26.4"));
     }
 
     @Test

@@ -343,26 +343,26 @@ def main(argv=None):
         audit.archive_auditors(args.output, [Path(__file__), Path(base.__file__)])
         result['build'] = audit.build(args.build_status.resolve(), args.artifact_sha256)
         result['sourceSnapshot'] = audit.bind_sources(args.source_snapshot.resolve(), args.build_status.resolve())
-        for project in ['paper', 'spigot', 'folia']:
-            for version in base.VERSIONS:
-                directory = mw.evidence_root(audit.workspace) / base.target_name(project, version, args.round, "import")
-                attempts, selected = latest_attempt(directory)
-                for folder in attempts:
-                    path = folder / 'result.json'; entry = {'report': str(path), 'status': 'pending'}
-                    if path.exists():
-                        audit.file(path, kind='preserved-import-attempt'); value = read(path)
-                        entry.update({k: value.get(k) for k in ['status', 'buildRun', 'error']})
-                    result['attempts'].append(entry)
-                if selected is None or not selected.exists():
-                    result['pending'].append({'project': project, 'version': version, 'reason': 'Latest attempt missing/incomplete'}); continue
-                try: result['targets'].append(audit.target(selected, project, version))
-                except caught as error: result['errors'].append({'project': project, 'version': version, 'reason': str(error)})
+        targets = base.matrix(('paper', 'spigot', 'folia'))
+        for project, version in targets:
+            directory = mw.evidence_root(audit.workspace) / base.target_name(project, version, args.round, "import")
+            attempts, selected = latest_attempt(directory)
+            for folder in attempts:
+                path = folder / 'result.json'; entry = {'report': str(path), 'status': 'pending'}
+                if path.exists():
+                    audit.file(path, kind='preserved-import-attempt'); value = read(path)
+                    entry.update({k: value.get(k) for k in ['status', 'buildRun', 'error']})
+                result['attempts'].append(entry)
+            if selected is None or not selected.exists():
+                result['pending'].append({'project': project, 'version': version, 'reason': 'Latest attempt missing/incomplete'}); continue
+            try: result['targets'].append(audit.target(selected, project, version))
+            except caught as error: result['errors'].append({'project': project, 'version': version, 'reason': str(error)})
         for path, record in audit.files.items():
             require(digest(path) == record['sha256'], 'Evidence changed during audit: ' + path)
             if 'linkTarget' in record: require(os.readlink(path) == record['linkTarget'] and str(Path(path).resolve()) == record['resolvedPath'], 'Server link changed')
             else: require(not Path(path).is_symlink(), 'Evidence became a symlink')
         for target in result['targets']: base.closed_port(target['port'])
-        result['status'] = 'failed' if result['errors'] else 'passed' if len(result['targets']) == 9 else 'partial'
+        result['status'] = 'failed' if result['errors'] else 'passed' if len(result['targets']) == len(targets) else 'partial'
     except caught as error: result['errors'].append({'target': 'matrix', 'reason': str(error)})
     result['completedAt'] = datetime.now(timezone.utc).isoformat(); result['files'] = audit.files
     result['counts'] = {'targetsVerified': len(result['targets']), 'groupedDataChecks': sum(t['checks'] for t in result['targets']),

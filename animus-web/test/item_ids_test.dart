@@ -6,7 +6,7 @@ void main() {
   group('item registry', () {
     test('should read bare and namespaced ids from registries.json', () {
       final List<String> ids = parseItemRegistry(<String, Object?>{
-        'version': '26.3',
+        'version': '26.4',
         'registries': <String, Object?>{
           'items': <Object?>['iron_sword', 'minecraft:bread', 'mymod:ruby', 'Bad Id', 7, 'iron_sword'],
           'blocks': <Object?>['stone'],

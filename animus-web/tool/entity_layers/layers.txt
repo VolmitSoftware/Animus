@@ -42,6 +42,8 @@ ILLUSIONER=net.minecraft.client.model.monster.illager.IllagerModel;armPose=CROSS
 PILLAGER=net.minecraft.client.model.monster.illager.IllagerModel
 VINDICATOR=net.minecraft.client.model.monster.illager.IllagerModel;armPose=CROSSED
 FOX=net.minecraft.client.model.animal.fox.AdultFoxModel
+FROSTBITE=net.minecraft.client.model.monster.zombie.FrostbiteModel
+FROSTBITE_OUTER_LAYER=net.minecraft.client.model.monster.zombie.FrostbiteModel
 GHAST=net.minecraft.client.model.monster.ghast.GhastModel
 GIANT=net.minecraft.client.model.monster.zombie.GiantZombieModel
 GLOW_SQUID=net.minecraft.client.model.animal.squid.SquidModel
@@ -132,6 +134,10 @@ minecraft:husk#helmet=net.minecraft.client.model.monster.zombie.ZombieModel
 minecraft:husk#chestplate=net.minecraft.client.model.monster.zombie.ZombieModel
 minecraft:husk#leggings=net.minecraft.client.model.monster.zombie.ZombieModel
 minecraft:husk#boots=net.minecraft.client.model.monster.zombie.ZombieModel
+minecraft:frostbite#helmet=net.minecraft.client.model.monster.zombie.FrostbiteModel
+minecraft:frostbite#chestplate=net.minecraft.client.model.monster.zombie.FrostbiteModel
+minecraft:frostbite#leggings=net.minecraft.client.model.monster.zombie.FrostbiteModel
+minecraft:frostbite#boots=net.minecraft.client.model.monster.zombie.FrostbiteModel
 minecraft:drowned#helmet=net.minecraft.client.model.monster.zombie.DrownedModel
 minecraft:drowned#chestplate=net.minecraft.client.model.monster.zombie.DrownedModel
 minecraft:drowned#leggings=net.minecraft.client.model.monster.zombie.DrownedModel

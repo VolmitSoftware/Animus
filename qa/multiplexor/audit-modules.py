@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Strict immutable audit of nine explicit-build trusted-module/data workflows."""
+"""Strict immutable audit of every explicit-build trusted-module/data workflow."""
 import argparse
 from datetime import datetime, timezone
 import hashlib
@@ -230,16 +230,16 @@ def main(argv=None):
             archive=a.output/'auditor-sources'/source.name;archive.parent.mkdir(exist_ok=True);shutil.copy2(source,archive);audit.file(archive,kind='archived-auditor')
         result['build']=audit.build(a.build_status.resolve(),a.artifact_sha256);result['sourceSnapshot']=audit.bind_sources(a.source_snapshot.resolve(),a.build_status.resolve())
         result['apiArtifact']=audit.api
-        for project in ['paper','spigot','folia']:
-            for version in base.VERSIONS:
-                folder=mw.evidence_root(audit.workspace)/base.target_name(project,version,kind='modules');attempts,selected=latest_attempt(folder)
-                for attempt in attempts:
-                    f=attempt/'result.json';entry={'report':str(f),'status':'pending'}
-                    if f.exists():audit.file(f,kind='preserved-module-attempt');entry.update({k:read(f).get(k) for k in ['status','buildRun','error']})
-                    result['attempts'].append(entry)
-                if selected is None or not selected.exists():result['pending'].append({'project':project,'version':version});continue
-                try:result['targets'].append(audit.target(selected,project,version))
-                except caught as error:result['errors'].append({'project':project,'version':version,'reason':str(error)})
+        targets=base.matrix(('paper','spigot','folia'))
+        for project,version in targets:
+            folder=mw.evidence_root(audit.workspace)/base.target_name(project,version,kind='modules');attempts,selected=latest_attempt(folder)
+            for attempt in attempts:
+                f=attempt/'result.json';entry={'report':str(f),'status':'pending'}
+                if f.exists():audit.file(f,kind='preserved-module-attempt');entry.update({k:read(f).get(k) for k in ['status','buildRun','error']})
+                result['attempts'].append(entry)
+            if selected is None or not selected.exists():result['pending'].append({'project':project,'version':version});continue
+            try:result['targets'].append(audit.target(selected,project,version))
+            except caught as error:result['errors'].append({'project':project,'version':version,'reason':str(error)})
         for path,record in audit.files.items():
             require(digest(path)==record['sha256'],'Evidence changed during audit: '+path)
             if 'linkTarget' in record:require(os.readlink(path)==record['linkTarget'] and str(Path(path).resolve())==record['resolvedPath'],'Server link changed')
@@ -247,7 +247,7 @@ def main(argv=None):
         for target in result['targets']:
             base.closed_port(target['port'])
             for path in target['absentNow']:require(not base.lexists(path),'Owned source reappeared')
-        result['status']='failed' if result['errors'] else 'passed' if len(result['targets'])==9 else 'partial'
+        result['status']='failed' if result['errors'] else 'passed' if len(result['targets'])==len(targets) else 'partial'
     except caught as error:result['errors'].append({'target':'matrix','reason':str(error)})
     result['files']=audit.files;result['completedAt']=datetime.now(timezone.utc).isoformat();result['counts']={'targetsVerified':len(result['targets']),'groupedModuleDataChecks':sum(t['checks'] for t in result['targets']),'failedAttemptsPreserved':sum(t['status']=='failed' for t in result['attempts'])}
     output=a.output/'audit.json'

@@ -391,8 +391,8 @@ public final class AnimusModRuntime {
     public void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal(BuildIdentity.ID)
                 .executes((CommandContext<CommandSourceStack> context) -> run(context.getSource(), ""))
-                .then(Commands.argument("arguments", StringArgumentType.greedyString())
-                        .suggests(this::suggest)
+                .then(Commands.argument("arguments", ModCommands.greedyString())
+                        .suggests(ModCommands.suggestions(this::suggest))
                         .executes((CommandContext<CommandSourceStack> context) -> run(context.getSource(), StringArgumentType.getString(context, "arguments")))));
     }
 
@@ -405,12 +405,12 @@ public final class AnimusModRuntime {
         return 1;
     }
     /** Completes the word being typed; a suggestion replaces only that word. */
-    private CompletableFuture<Suggestions> suggest(CommandContext<CommandSourceStack> context, SuggestionsBuilder builder) {
+    private CompletableFuture<Suggestions> suggest(CommandSourceStack source, SuggestionsBuilder builder) {
         Running active = running;
         if (active == null) return builder.buildFuture();
         String remaining = builder.getRemaining();
         SuggestionsBuilder last = builder.createOffset(builder.getStart() + remaining.lastIndexOf(' ') + 1);
-        for (String option : active.commands.complete(new ModActor(context.getSource(), active.ticks), remaining.split(" ", -1))) last.suggest(option);
+        for (String option : active.commands.complete(new ModActor(source, active.ticks), remaining.split(" ", -1))) last.suggest(option);
         return last.buildFuture();
     }
     /** The words of a command, split as a Bukkit command receives them. */

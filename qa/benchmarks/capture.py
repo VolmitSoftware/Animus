@@ -22,7 +22,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--manifest', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
-    parser.add_argument('--minecraft', choices=('26.1.2', '26.2', '26.3'), required=True)
+    parser.add_argument('--minecraft', choices=('26.1.2', '26.2', '26.3', '26.4'), required=True)
     parser.add_argument('--server-build', required=True)
     parser.add_argument('--server-channel', choices=('stable', 'beta', 'alpha'), required=True)
     parser.add_argument('--java', type=Path, required=True)

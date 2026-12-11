@@ -4,7 +4,7 @@
 ///
 /// Usage:
 ///   dart run tool/extract_minecraft_world_assets.dart \
-///     --jar=/path/to/minecraft-26.3-client.jar --version=26.3 [--output=web/assets/mc]
+///     --jar=/path/to/minecraft-26.4-client.jar --version=26.4 [--output=web/assets/mc]
 ///
 /// The output is Mojang's art and is never committed: `web/assets/mc/` is
 /// gitignored and each checkout or CI run generates it before `jaspr build`.

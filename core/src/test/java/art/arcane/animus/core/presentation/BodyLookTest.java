@@ -213,7 +213,7 @@ class BodyLookTest {
     @Test void mobsRaiseTheirArmsInAFightAsVanillaMobsDo() {
         for (String type : List.of("minecraft:vindicator", "minecraft:pillager", "minecraft:piglin", "minecraft:piglin_brute", "minecraft:zombie", "minecraft:husk",
                 "minecraft:drowned", "minecraft:zombie_villager", "minecraft:zombified_piglin", "minecraft:skeleton", "minecraft:stray", "minecraft:wither_skeleton",
-                "minecraft:bogged", "minecraft:parched")) {
+                "minecraft:bogged", "minecraft:parched", "minecraft:frostbite")) {
             assertTrue(BodyRules.mobFlags(type), type);
             assertTrue(BodyRules.aggressive(type, true, false), type + " fights in melee with its arms up");
             assertFalse(BodyRules.aggressive(type, false, false), type + " is calm out of a fight");
@@ -227,6 +227,14 @@ class BodyLookTest {
             assertFalse(BodyRules.mobFlags(type), type + " sends no mob flags");
         assertTrue(BodyRules.chargingFlag("minecraft:pillager"));
         assertFalse(BodyRules.chargingFlag("minecraft:piglin"));
+        assertFalse(BodyRules.aggressive("minecraft:frostbite", false, true), "a frostbite throws with a plain arm swing, as a zombie model");
+    }
+
+    @Test void aFrostbiteIsAZombieWithABabyFormAndArmor() {
+        assertTrue(BodyRules.LIVING.contains("minecraft:frostbite"));
+        assertEquals(Optional.of(BodyRules.BabyFlag.ZOMBIE), BodyRules.babyFlag("minecraft:frostbite"));
+        assertEquals(BodyRules.equipmentSlots("minecraft:husk"), BodyRules.equipmentSlots("minecraft:frostbite"));
+        assertFalse(BodyRules.LIVING.contains("minecraft:ice_ball"), "an ice ball is a projectile, not a living body");
     }
 
     @Test void aFightingBodyKeepsItsSharedFlags() {

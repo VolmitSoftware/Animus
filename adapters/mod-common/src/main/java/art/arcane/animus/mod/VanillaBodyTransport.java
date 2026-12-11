@@ -320,9 +320,10 @@ final class VanillaBodyTransport implements BodyTransport<ServerPlayer, ItemStac
         float yaw = BodyRules.wireYaw(body.typeKey, pose.yaw());
         List<Packet<ClientGamePacketListener>> packets = new ArrayList<>(3);
         // A seated body follows its seat on the client, so the seat carries the movement.
-        if (body.seatId >= 0) packets.add(BodyMotion.move(body.seatId, pose.x(), pose.y(), pose.z(), yaw, 0f, pose.onGround()));
-        packets.add(BodyMotion.move(body.entityId, pose.x(), pose.y(), pose.z(), yaw, pose.pitch(), pose.onGround()));
-        packets.add(rotateHead(body.entityId, BodyRules.wireYaw(body.typeKey, pose.headYaw())));
+        float headYaw = BodyRules.wireYaw(body.typeKey, pose.headYaw());
+        if (body.seatId >= 0) packets.add(BodyMotion.move(body.seatId, pose.x(), pose.y(), pose.z(), yaw, 0f, yaw, pose.onGround()));
+        packets.add(BodyMotion.move(body.entityId, pose.x(), pose.y(), pose.z(), yaw, pose.pitch(), headYaw, pose.onGround()));
+        packets.add(rotateHead(body.entityId, headYaw));
         return send(session, body, PacketKind.MOVE, packets);
     }
 

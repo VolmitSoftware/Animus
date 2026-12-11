@@ -33,15 +33,18 @@ dependencies {
     testRuntimeOnly('org.junit.platform:junit-platform-launcher:1.10.2')
 }
 sourceSets.main.resources.srcDir('../mod-common/src/main/resources')
+// src/main has the newest Minecraft's shape; each overlay in the chain replaces files of the same path, the last one winning.
+List<String> overlayChain = (List<String>) targetProperties.overlays
+if (overlayChain == null || overlayChain.isEmpty() || overlayChain.last() != target || overlayChain.any { String overlay -> !minecraftTargets.containsKey(overlay) }) {
+    throw new GradleException("Minecraft ${target} must declare an overlay chain of supported targets ending with itself")
+}
 for (String kind : ['java', 'resources']) {
     org.gradle.api.file.SourceDirectorySet directories = kind == 'java' ? sourceSets.main.java : sourceSets.main.resources
     List<File> overlays = []
-    if (targetProperties.sourceFamily != null) {
-        overlays.add(file("../mod-common/src/families/${targetProperties.sourceFamily}/${kind}"))
-        overlays.add(file("src/families/${targetProperties.sourceFamily}/${kind}"))
+    for (String overlay : overlayChain) {
+        overlays.add(file("../mod-common/src/versions/${overlay}/${kind}"))
+        overlays.add(file("src/versions/${overlay}/${kind}"))
     }
-    overlays.add(file("../mod-common/src/versions/${target}/${kind}"))
-    overlays.add(file("src/versions/${target}/${kind}"))
     for (File overlay : overlays) {
         directories.srcDir(overlay)
     }

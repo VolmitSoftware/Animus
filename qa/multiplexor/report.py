@@ -96,7 +96,7 @@ def main(argv=None):
     for category in CATEGORIES:
         entries=report[category];report[category]=[e for e in entries if selected(e,run['id'],hashes,round_number,category)]
         report['historicalEvidence'][category]=[e for e in entries if not selected(e,run['id'],hashes,round_number,category)]
-    for version in ['26.1.2','26.2','26.3']:
+    for version in ['26.1.2','26.2','26.3','26.4']:
         path=a.workspace/f'doctor-{version}.json'
         if path.exists():
             d=json.loads(path.read_text());report['protocolCapability'].append({'minecraftVersion':version,'status':d['status'],'runner':'Multiplexor Mineflayer doctor','evidence':str(path),'errors':d.get('protocolCapability',{}).get('errors',[])})

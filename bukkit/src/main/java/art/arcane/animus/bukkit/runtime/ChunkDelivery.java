@@ -1,8 +1,8 @@
 package art.arcane.animus.bukkit.runtime;
 
+import art.arcane.animus.core.BuildIdentity;
 import art.arcane.animus.core.virtual.ChunkPosition;
 import java.lang.reflect.*;
-import java.util.Set;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -19,7 +19,7 @@ final class ChunkDelivery {
         this.contains = contains; this.connection = connection; this.sender = sender; this.pending = pending;
     }
     static ChunkDelivery bind(JavaPlugin plugin, String version) throws ReflectiveOperationException {
-        if (!Set.of("26.1.2", "26.2", "26.3").contains(version)) throw new IllegalArgumentException("Unvalidated chunk delivery adapter");
+        if (!BuildIdentity.MINECRAFT_VERSIONS.contains(version)) throw new IllegalArgumentException("Unvalidated chunk delivery adapter");
         try {
             return new ChunkDelivery(Player.class.getMethod("isChunkSent", long.class), Player.class.getMethod("getSendViewDistance"), null, null, null, null, null, null);
         } catch (NoSuchMethodException absent) {

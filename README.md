@@ -6,7 +6,7 @@ Every NPC is a JSON file you can edit by hand, through `/animus` commands, or in
 
 | | |
 |---|---|
-| Minecraft | 26.1.2, 26.2 and 26.3 |
+| Minecraft | 26.1.2, 26.2, 26.3 and 26.4 |
 | Java | 25 |
 | Plugin servers | Paper, Spigot and Folia, one jar for all three. Supported |
 | Mod servers | Fabric, NeoForge and Forge, as a server-side mod. Experimental |

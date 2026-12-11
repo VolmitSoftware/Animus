@@ -19,14 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class AnimusMerchantMenuTest {
     /** Vanilla's items need its bootstrap; NeoForge's patched classes bootstrap only inside FML (a second try fails to link), so this runs on Fabric and Forge. */
     @BeforeAll
-    static void bootstrap() {
-        try {
-            net.minecraft.SharedConstants.tryDetectVersion();
-            net.minecraft.server.Bootstrap.bootStrap();
-        } catch (LinkageError outsideLoader) {
-            org.junit.jupiter.api.Assumptions.abort("vanilla cannot bootstrap outside this loader: " + outsideLoader.getCause());
-        }
-    }
+    static void bootstrap() { VanillaBootstrap.require(); }
 
     @Test
     void choosingAnOfferShowsItsResultWithEmptyPaymentSlots() {

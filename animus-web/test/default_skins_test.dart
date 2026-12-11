@@ -14,7 +14,7 @@ void main() {
     final DefaultSkin ari = vanillaDefaultSkin('d10fcfc7-13ee-4ba7-9c47-35a48a8f812c');
     expect(ari.slim, isFalse);
     expect(ari.label, 'Ari');
-    expect(ari.url, 'assets/mc/26.3/entity/player/wide/ari.png');
+    expect(ari.url, 'assets/mc/26.4/entity/player/wide/ari.png');
   });
 
   test('without a UUID the default is Steve', () {

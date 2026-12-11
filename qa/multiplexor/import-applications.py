@@ -29,7 +29,7 @@ def main():
     p.add_argument('--build-run',required=True)
     p.add_argument('--artifact-sha256',required=True)
     p.add_argument('--project',choices=['paper','spigot','folia'],required=True)
-    p.add_argument('--version',choices=['26.1.2','26.2','26.3'],required=True)
+    p.add_argument('--version',choices=['26.1.2','26.2','26.3','26.4'],required=True)
     p.add_argument('--instance-name',help='Explicit fresh animus-r<N>-import-<project>-<version> isolated QA instance')
     a=p.parse_args();a.binary=a.binary.resolve();a.workspace=a.workspace.resolve();a.transcript=[]
     assert re.fullmatch(r'[a-f0-9]{64}',a.artifact_sha256)

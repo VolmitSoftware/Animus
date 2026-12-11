@@ -90,7 +90,7 @@ async function run(browser, viewport, label, dark) {
     const match = /\/assets\/skins\/placeholder\/([a-z-]+\.png)$/.exec(pathname);
     if (match) placeholders.set(match[1], response.status());
     // The default skins come from the model pack.
-    if (pathname.includes('/assets/mc/26.3/entity/player/')) placeholders.set(pathname, response.status());
+    if (pathname.includes('/assets/mc/26.4/entity/player/')) placeholders.set(pathname, response.status());
   });
   await page.goto(process.env.ANIMUS_WEB_URL || (() => { throw new Error('Set ANIMUS_WEB_URL to the served site, never the shared :8098'); })());
   await page.getByRole('heading', {level: 1, name: 'Animus web editor'}).waitFor();
@@ -150,7 +150,7 @@ async function run(browser, viewport, label, dark) {
   await showPreview(page);
   const standard = defaultSkinOf('b37e0037-8621-5239-8532-a3824fa48626');
   await waitForStageTip(page, new RegExp(`Skin: none, so players see the default skin, ${standard.label} with ${standard.slim ? 'slim' : 'classic'} arms\\.`));
-  await wearsPlaceholder(`/assets/mc/26.3/${standard.texture}.png`, `default-${standard.label.toLowerCase()}`);
+  await wearsPlaceholder(`/assets/mc/26.4/${standard.texture}.png`, `default-${standard.label.toLowerCase()}`);
   // Picking a built-in skin wears it.
   const other = 'Miner';
   let dialog = await chooseSkin(page);

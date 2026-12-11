@@ -1,5 +1,6 @@
 package art.arcane.animus.bukkit.combat;
 
+import art.arcane.animus.core.BuildIdentity;
 import art.arcane.animus.core.virtual.Vec3;
 import java.lang.reflect.*;
 import java.util.*;
@@ -27,7 +28,7 @@ public final class NativeMobController {
 
     public NativeMobController(Plugin plugin, String version, ChunkAccess chunks) throws ReflectiveOperationException {
         this.chunks = Objects.requireNonNull(chunks);
-        if (!Set.of("26.1.2", "26.2", "26.3").contains(version)) throw new IllegalArgumentException("Unsupported mob adapter version: " + version);
+        if (!BuildIdentity.MINECRAFT_VERSIONS.contains(version)) throw new IllegalArgumentException("Unsupported mob adapter version: " + version);
         Class<?> mob = type("net.minecraft.world.entity.Mob");
         Class<?> nav = type("net.minecraft.world.entity.ai.navigation.PathNavigation");
         Class<?> selector = type("net.minecraft.world.entity.ai.goal.GoalSelector");

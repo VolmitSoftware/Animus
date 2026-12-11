@@ -492,11 +492,11 @@ class FakeApi {
         'players': _players,
       });
 
-  /// Every 26.3 entity type, from the Minecraft pack the editor's preview
-  /// reads (`web/assets/mc/26.3/registries.json`); null without the pack,
+  /// Every 26.4 entity type, from the Minecraft pack the editor's preview
+  /// reads (`web/assets/mc/26.4/registries.json`); null without the pack,
   /// as a server that does not list them.
   static final List<String>? _entityTypes = () {
-    final File pack = File('web/assets/mc/26.3/registries.json');
+    final File pack = File('web/assets/mc/26.4/registries.json');
     if (!pack.existsSync()) return null;
     final Object? json = jsonDecode(pack.readAsStringSync());
     final Object? lists = json is Map<String, Object?> ? (json['registries'] ?? json) : null;

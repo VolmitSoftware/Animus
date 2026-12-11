@@ -25,9 +25,8 @@ final class NativeBindings {
     final Object entityRegistry, zeroVelocity;
     final Method identifierParse, registryContains, registryValue, dataValue;
     final Constructor<?> addEntity, removeEntities, metadataPacket;
-    private final Constructor<?> vector, movement, positionValues;
-    /** PositionPath.of on 26.3, which moves in steps; null where a position sync carries PositionMoveRotation. */
-    private final Method positionPath;
+    private final Constructor<?> vector;
+    private final PositionSync positionSync;
     final String craftPackage;
     final Method craftPlayerHandle;
     /** CraftItemStack.asNMSCopy, or null on a build without it; see {@link #nativeStack()}. */
@@ -51,8 +50,7 @@ final class NativeBindings {
         identifierParse = identifier.getMethod("parse", String.class);
         registryContains = registry.getMethod("containsKey", identifier);
         registryValue = registry.getMethod("getValue", identifier);
-        Class<?> allocatorOwner = type(version.equals("26.1.2") ? "net.minecraft.world.entity.Entity" : "net.minecraft.server.level.ServerLevel");
-        ids = new NativeEntityIds((AtomicInteger) field(allocatorOwner, "ENTITY_COUNTER").get(null));
+        ids = new NativeEntityIds((AtomicInteger) entityCounter().get(null));
         Class<?> vec3 = type("net.minecraft.world.phys.Vec3");
         vector = vec3.getConstructor(double.class, double.class, double.class);
         zeroVelocity = vec3.getField("ZERO").get(null);
@@ -61,16 +59,7 @@ final class NativeBindings {
         removeEntities = type("net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket").getConstructor(int[].class);
         metadataPacket = type("net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket").getConstructor(int.class, List.class);
         dataValue = type("net.minecraft.network.syncher.SynchedEntityData$DataValue").getMethod("create", type("net.minecraft.network.syncher.EntityDataAccessor"), Object.class);
-        Class<?> positionSync = type("net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket");
-        if (version.equals("26.3")) {
-            Class<?> path = type("net.minecraft.world.entity.PositionPath");
-            positionPath = path.getMethod("of", vec3); positionValues = null;
-            movement = positionSync.getConstructor(int.class, path, float.class, float.class, boolean.class);
-        } else {
-            Class<?> values = type("net.minecraft.world.entity.PositionMoveRotation");
-            positionValues = values.getConstructor(vec3, vec3, float.class, float.class); positionPath = null;
-            movement = positionSync.getConstructor(int.class, values, boolean.class);
-        }
+        positionSync = PositionSync.bind(type("net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket"), vec3, zeroVelocity);
         craftPackage = plugin.getServer().getClass().getPackageName();
         if (!craftPackage.startsWith("org.bukkit.craftbukkit")) throw new ClassNotFoundException("CraftBukkit implementation unavailable");
         craftPlayerHandle = type(craftPackage + ".entity.CraftPlayer").getMethod("getHandle");
@@ -93,11 +82,15 @@ final class NativeBindings {
         return registryValue.invoke(entityRegistry, id);
     }
 
-    /** A position sync for {@code id}; it carries no velocity. */
-    Object move(int id, double x, double y, double z, float yaw, float pitch, boolean onGround) throws ReflectiveOperationException {
-        Object position = vector.newInstance(x, y, z);
-        if (positionPath != null) return movement.newInstance(id, positionPath.invoke(null, position), yaw, pitch, onGround);
-        return movement.newInstance(id, positionValues.newInstance(position, zeroVelocity, yaw, pitch), onGround);
+    /** A position sync for {@code id}; it carries no velocity, and head yaw only where the packet has it (26.4). */
+    Object move(int id, double x, double y, double z, float yaw, float pitch, float headYaw, boolean onGround) throws ReflectiveOperationException {
+        return positionSync.packet(id, vector.newInstance(x, y, z), yaw, pitch, headYaw, onGround);
+    }
+
+    /** The server-wide entity id counter: on ServerLevel from 26.2, on Entity before. */
+    private static Field entityCounter() throws ReflectiveOperationException {
+        try { return field(type("net.minecraft.server.level.ServerLevel"), "ENTITY_COUNTER"); }
+        catch (NoSuchFieldException onEntity) { return field(type("net.minecraft.world.entity.Entity"), "ENTITY_COUNTER"); }
     }
 
     Channel channel(Player viewer) throws ReflectiveOperationException {

@@ -1,12 +1,17 @@
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.function.Consumer;
 import net.minecraft.core.Registry;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.TagNetworkSerialization;
 import net.minecraft.network.protocol.common.ClientboundUpdateTagsPacket;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.*;
+import net.minecraft.network.protocol.login.*;
 import net.minecraft.world.entity.PositionMoveRotation;
 import net.minecraft.world.phys.Vec3;
 
@@ -33,4 +38,15 @@ final class ProtocolRevision {
     static Map<ResourceKey<? extends Registry<?>>, TagNetworkSerialization.NetworkPayload> tags(ClientboundUpdateTagsPacket packet) { return packet.getTags(); }
     static ParticleOptions particle(ClientboundLevelParticlesPacket packet) { return packet.getParticle(); }
     static int particleCount(ClientboundLevelParticlesPacket packet) { return packet.getCount(); }
+    /** Before 26.4 the compression packet switches compression on in both directions at once; -1 for any other packet. */
+    static final boolean COMPRESSION_AT_ANNOUNCEMENT = true;
+    static int announcedCompression(Packet<?> packet) { return packet instanceof ClientboundLoginCompressionPacket p ? p.getCompressionThreshold() : -1; }
+    static boolean compressionAfterAcknowledgment(ClientboundLoginFinishedPacket packet) { return false; }
+    static boolean encryptionRequest(Packet<?> packet) { return packet instanceof ClientboundHelloPacket; }
+    /** Every styled run of a component with its inherited style. */
+    static void styles(Component root, Consumer<Style> each) {
+        root.visit((style, text) -> { each.accept(style); return Optional.empty(); }, Style.EMPTY);
+    }
+    /** Before 26.4 the position sync carries no head yaw. */
+    static Float headYaw(ClientboundEntityPositionSyncPacket packet) { return null; }
 }

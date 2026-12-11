@@ -56,7 +56,7 @@ final class ModLookups {
     private List<String> commands() {
         List<String> out = new ArrayList<>();
         try {
-            for (CommandNode<CommandSourceStack> node : List.copyOf(server.getCommands().getDispatcher().getRoot().getChildren())) out.add(node.getName());
+            for (CommandNode<CommandSourceStack> node : List.copyOf(ModCommands.tree(server).getRoot().getChildren())) out.add(node.getName());
         } catch (RuntimeException unreadable) {
             return List.of();
         }

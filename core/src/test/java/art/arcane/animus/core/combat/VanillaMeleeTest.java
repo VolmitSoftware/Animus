@@ -72,6 +72,7 @@ class VanillaMeleeTest {
         assertEquals(Set.of(VanillaMelee.Group.ARTHROPOD), VanillaMelee.groups("minecraft:cave_spider"));
         assertEquals(UNDEAD, VanillaMelee.groups("minecraft:drowned"), "A drowned is undead, not aquatic");
         assertEquals(Set.of(VanillaMelee.Group.UNDEAD, VanillaMelee.Group.AQUATIC), VanillaMelee.groups("minecraft:zombie_nautilus"));
+        assertEquals(UNDEAD, VanillaMelee.groups("minecraft:frostbite"), "A frostbite is in the zombies tag");
         assertEquals(OTHER, VanillaMelee.groups("minecraft:player"));
     }
     @Test void knockbackFireAndLootingComeFromTheWeapon() {

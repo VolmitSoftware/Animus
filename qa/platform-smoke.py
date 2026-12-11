@@ -184,7 +184,7 @@ def main():
     parser.add_argument('--accepted-eula', type=Path, required=True)
     parser.add_argument('--java', required=True)
     args = parser.parse_args()
-    if any(version not in ('26.1.2', '26.2', '26.3') for version in args.versions):
+    if any(version not in ('26.1.2', '26.2', '26.3', '26.4') for version in args.versions):
         parser.error('Only exact approved 26.x target versions are allowed')
     if len(set(args.versions)) != len(args.versions):
         parser.error('Each exact version can appear only once')

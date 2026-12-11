@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Independently audit the latest exact-build manual behavior attempt on all nine targets."""
+"""Independently audit the latest exact-build manual behavior attempt on every target."""
 import argparse
 from datetime import datetime, timezone
 import importlib.util
@@ -539,17 +539,17 @@ def main(argv=None):
         audit.archive_auditors(args.output, [Path(__file__), Path(imports.__file__), Path(base.__file__)])
         result['build'] = audit.build(args.build_status.resolve(), args.artifact_sha256)
         result['sourceSnapshot'] = audit.bind_sources(args.source_snapshot.resolve(), args.build_status.resolve()); result['apiArtifact'] = audit.api
-        for project in ('paper', 'spigot', 'folia'):
-            for version in base.VERSIONS:
-                directory = mw.evidence_root(audit.workspace) / target_name(project, version)
-                attempts, selected = latest_attempt(directory)
-                for attempt in attempts:
-                    path = attempt / 'result.json'; item = {'report': str(path), 'status': 'pending'}
-                    if path.exists(): audit.file(path, kind='preserved-behavior-attempt'); item.update({k: read(path).get(k) for k in ('status', 'buildRun', 'error')})
-                    result['attempts'].append(item)
-                if selected is None or not selected.exists(): result['pending'].append({'project': project, 'version': version}); continue
-                try: result['targets'].append(audit.target(selected, project, version))
-                except caught as error: result['errors'].append({'project': project, 'version': version, 'reason': str(error)})
+        targets = base.matrix(('paper', 'spigot', 'folia'))
+        for project, version in targets:
+            directory = mw.evidence_root(audit.workspace) / target_name(project, version)
+            attempts, selected = latest_attempt(directory)
+            for attempt in attempts:
+                path = attempt / 'result.json'; item = {'report': str(path), 'status': 'pending'}
+                if path.exists(): audit.file(path, kind='preserved-behavior-attempt'); item.update({k: read(path).get(k) for k in ('status', 'buildRun', 'error')})
+                result['attempts'].append(item)
+            if selected is None or not selected.exists(): result['pending'].append({'project': project, 'version': version}); continue
+            try: result['targets'].append(audit.target(selected, project, version))
+            except caught as error: result['errors'].append({'project': project, 'version': version, 'reason': str(error)})
         for path, item in audit.files.items():
             require(digest(path) == item['sha256'], 'Evidence changed during audit: ' + path)
             if 'linkTarget' in item: require(os.readlink(path) == item['linkTarget'] and str(Path(path).resolve()) == item['resolvedPath'], 'Server link changed')
@@ -557,7 +557,7 @@ def main(argv=None):
         for target in result['targets']:
             base.closed_port(target['port'])
             for path in target['absentNow']: require(not base.lexists(path), 'Owned source reappeared')
-        result['status'] = 'failed' if result['errors'] else 'passed' if len(result['targets']) == 9 else 'partial'
+        result['status'] = 'failed' if result['errors'] else 'passed' if len(result['targets']) == len(targets) else 'partial'
     except caught as error: result['errors'].append({'target': 'matrix', 'reason': str(error)})
     result['files'] = audit.files; result['completedAt'] = datetime.now(timezone.utc).isoformat()
     result['counts'] = {'targetsVerified': len(result['targets']), 'groupedBehaviorChecks': sum(t['checks'] for t in result['targets']),

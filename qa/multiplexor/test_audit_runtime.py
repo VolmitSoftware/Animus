@@ -37,7 +37,7 @@ class RuntimeAuditTest(unittest.TestCase):
             {'status': 'succeeded', 'exitCode': 0, 'project': 'animus', 'target': 'bukkit', 'artifacts': [
                 {'role': 'runtime', 'file': str(self.binary), 'sha256': self.sha, 'minecraftVersions': list(audit.VERSIONS)}]}]}]})
         for source in ['qa/multiplexor/runtime-npcs.py', 'qa/multiplexor/managed-runtime.py', 'qa/protocol-client/client.mjs',
-                       'qa/protocol-client/NativeProtocolClient.java', 'qa/protocol-client/v26_3/ProtocolRevision.java',
+                       'qa/protocol-client/NativeProtocolClient.java', 'qa/protocol-client/v26_3/ProtocolRevision.java', 'qa/protocol-client/v26_4/ProtocolRevision.java',
                        'qa/protocol-client/v26_1_26_2/ProtocolRevision.java', 'qa/fixture/test.java',
                        *{'qa/' + name for name in audit.SCENARIOS.values()}]:
             write(self.repo / source, 'synthetic source ' + source)
@@ -89,7 +89,7 @@ class RuntimeAuditTest(unittest.TestCase):
             report['recoveryWarnings'] = [f'runtime-test {report[label]["field"]} retained last valid revision; original file unchanged' for label in ['offlineRecovery', 'inlineRecovery']]
             ids = ['runtime-test' + suffix for suffix in ['', '-world', '-type', '-name']] + ['combat-test', 'movement-test', 'movement-test-unloaded']
             report['ownedDefinitionCleanup'] = [{'id': npc_id, 'sourceAbsent': True, 'checkpointAbsent': True} for npc_id in ids]
-            revision = 'v26_3' if version == '26.3' else 'v26_1_26_2'
+            revision = {'26.3': 'v26_3', '26.4': 'v26_4'}.get(version, 'v26_1_26_2')
             for index, label in enumerate(audit.PHASES):
                 result_dir = folder / ('native-' + label)
                 codec = {'adapter': revision,
@@ -116,6 +116,15 @@ class RuntimeAuditTest(unittest.TestCase):
             for name in ['prepare-server.log', 'recover-position-server.log', 'final-server.log']: write(folder / name, 'clean log')
             path = write(folder / 'result.json', report)
         self.paths[project, version] = path
+
+    def test_targets_include_26_4_with_its_own_adapter_and_no_folia(self):
+        self.assertEqual(('26.1.2', '26.2', '26.3', '26.4'), audit.VERSIONS)
+        self.assertEqual(['v26_1_26_2', 'v26_1_26_2', 'v26_3', 'v26_4'], [audit.adapter(v) for v in audit.VERSIONS])
+        targets = audit.matrix(('paper', 'spigot', 'folia'))
+        self.assertIn(('paper', '26.4'), targets)
+        self.assertIn(('spigot', '26.4'), targets)
+        self.assertNotIn(('folia', '26.4'), targets)
+        self.assertEqual(11, len(targets))
 
     def test_explicit_round_never_uses_existing_legacy_instances(self):
         selected = audit.Auditor(self.workspace, self.repo, self.native, 10)
@@ -153,7 +162,7 @@ class RuntimeAuditTest(unittest.TestCase):
 
     def test_complete_synthetic_matrix_passes_and_output_is_not_reused(self):
         report, command = self.invoke()
-        self.assertEqual(6, report['counts']['productionTargets'])
+        self.assertEqual(8, report['counts']['productionTargets'])
         self.assertEqual(3, report['counts']['foliaTargets'])
         before = Path(command[-1]) / 'audit.json'; checksum = audit.digest(before)
         retry = subprocess.run(command, capture_output=True, text=True)
@@ -271,7 +280,7 @@ class RuntimeAuditTest(unittest.TestCase):
         reviewed = self.reviewed_wrapper()
         self.invoke(1, 'explicit reviewed harness manifest required')
         report, _ = self.invoke(reviewed=reviewed)
-        self.assertEqual(6, len(report['acceptedHarnessVersions']))
+        self.assertEqual(8, len(report['acceptedHarnessVersions']))
         self.assertTrue(all(item['mode'] == 'reviewed-receipt-only' for item in report['acceptedHarnessVersions']))
         self.assertEqual(audit.digest(reviewed), report['files'][str(reviewed.resolve())]['sha256'])
 

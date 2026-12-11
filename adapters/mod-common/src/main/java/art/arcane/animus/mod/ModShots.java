@@ -28,6 +28,7 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
@@ -51,9 +52,13 @@ import net.minecraft.world.level.block.state.BlockState;
  * what happens to the projectile after a hit. Also reads what an NPC body touches for fire and lava. Server thread.
  */
 final class ModShots {
+    /** 26.4's ice ball, matched by entity type id so targets without the type build from this file. */
+    private static final Identifier ICE_BALL = Identifier.withDefaultNamespace("ice_ball");
+
     private ModShots() {}
 
     static Optional<RealShot.Kind> kind(Projectile projectile) {
+        if (iceBall(projectile.getType())) return Optional.of(RealShot.Kind.ICE_BALL);
         if (projectile instanceof ThrownTrident) return Optional.of(RealShot.Kind.TRIDENT);
         if (projectile instanceof AbstractArrow) return Optional.of(RealShot.Kind.ARROW);
         if (projectile instanceof Snowball) return Optional.of(RealShot.Kind.SNOWBALL);
@@ -64,6 +69,7 @@ final class ModShots {
         if (projectile instanceof AbstractThrownPotion) return Optional.of(RealShot.Kind.POTION);
         return Optional.empty();
     }
+    static boolean iceBall(EntityType<?> type) { return ICE_BALL.equals(BuiltInRegistries.ENTITY_TYPE.getKey(type)); }
     /** The player or mob that fired it; null for a dispenser or no owner. */
     static TargetRef shooter(Projectile projectile) {
         Entity owner = projectile.getOwner();
@@ -83,15 +89,15 @@ final class ModShots {
     static RealShot shot(Projectile projectile, RealShot.Kind kind, TargetRef shooter, ProjectileFlight flight, RandomGenerator random) {
         WorldPosition at = position(projectile);
         WorldPosition from = new WorldPosition(at.world(), flight.origin().orElse(at.point()));
-        double arrowDamage = 0;
+        double speedDamage = kind == RealShot.Kind.ICE_BALL ? RealShot.iceBallDamage(projectile.getDeltaMovement().length()) : 0;
         int punch = 0;
         if (kind == RealShot.Kind.ARROW && projectile instanceof AbstractArrow arrow) {
             ItemStack weapon = arrow.getWeaponItem();
             int power = level(projectile, weapon, Enchantments.POWER);
             punch = level(projectile, weapon, Enchantments.PUNCH);
-            arrowDamage = RealShot.arrowDamage(arrow.getDeltaMovement().length(), ((ArrowDataAccess) arrow).animus$baseDamage(), power, arrow.isCritArrow(), random);
+            speedDamage = RealShot.arrowDamage(arrow.getDeltaMovement().length(), ((ArrowDataAccess) arrow).animus$baseDamage(), power, arrow.isCritArrow(), random);
         }
-        return RealShot.of(kind, shooter, from, arrowDamage, projectile instanceof AbstractThrownPotion potion ? instant(potion) : Optional.empty())
+        return RealShot.of(kind, shooter, from, speedDamage, projectile instanceof AbstractThrownPotion potion ? instant(potion) : Optional.empty())
                 .enchanted(punch, kind == RealShot.Kind.ARROW && projectile.isOnFire());
     }
     private static int level(Entity holder, ItemStack item, net.minecraft.resources.ResourceKey<net.minecraft.world.item.enchantment.Enchantment> enchantment) {

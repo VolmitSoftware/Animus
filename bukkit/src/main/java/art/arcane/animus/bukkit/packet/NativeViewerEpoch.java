@@ -1,9 +1,9 @@
 package art.arcane.animus.bukkit.packet;
 
+import art.arcane.animus.core.BuildIdentity;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.Objects;
-import java.util.Set;
 import org.bukkit.Server;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
@@ -17,7 +17,6 @@ import org.bukkit.plugin.java.JavaPlugin;
  * This adapter reads authority; it never changes a player or sends a packet.
  */
 public final class NativeViewerEpoch {
-    private static final Set<String> VERSIONS = Set.of("26.1.2", "26.2", "26.3");
     private final Server server;
     private final Method owned, handle;
     private final Field connection, counter;
@@ -38,7 +37,7 @@ public final class NativeViewerEpoch {
     }
 
     public static NativeViewerEpoch bind(JavaPlugin plugin, String exactMinecraftVersion) throws ReflectiveOperationException {
-        if (!VERSIONS.contains(exactMinecraftVersion)) throw new IllegalArgumentException("No viewer epoch adapter for " + exactMinecraftVersion);
+        if (!BuildIdentity.MINECRAFT_VERSIONS.contains(exactMinecraftVersion)) throw new IllegalArgumentException("No viewer epoch adapter for " + exactMinecraftVersion);
         return new NativeViewerEpoch(plugin, exactMinecraftVersion);
     }
 

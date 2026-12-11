@@ -1,7 +1,7 @@
 /// The skin a player body shows when it wears none. Minecraft draws one of
 /// its nine default characters, in slim or wide arms, picked from the
 /// profile's UUID, which is the NPC's `uuid` (`DefaultPlayerSkin.get` in the
-/// 26.3 client). The preview and the NPC lists draw the same one.
+/// 26.4 client). The preview and the NPC lists draw the same one.
 library;
 
 import '../../mc/assets/mc_pack_manifest.dart';

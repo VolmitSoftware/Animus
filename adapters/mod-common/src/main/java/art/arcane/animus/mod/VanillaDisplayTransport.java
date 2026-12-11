@@ -114,7 +114,7 @@ final class VanillaDisplayTransport implements DisplayTransport<ServerPlayer> {
             try {
                 List<SynchedEntityData.DataValue<?>> values = values(entity);
                 if (!values.isEmpty()) packets.add(new ClientboundSetEntityDataPacket(entity.id(), values));
-                packets.add(BodyMotion.move(entity.id(), entity.x(), entity.y(), entity.z(), entity.yaw(), entity.pitch(), false));
+                packets.add(BodyMotion.move(entity.id(), entity.x(), entity.y(), entity.z(), entity.yaw(), entity.pitch(), entity.yaw(), false));
             } catch (RuntimeException failure) { report(failure); }
         }
         send(session, packets);

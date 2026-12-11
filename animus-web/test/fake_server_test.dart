@@ -301,7 +301,7 @@ void main() {
     expect(lookups.papi, contains('player'));
     expect(lookups.players, <String, String>{fixtureSettings.viewer: 'Alex', fakeShopOwner: 'Steve'}, reason: 'the players the server has seen');
     // With the Minecraft pack extracted, it lists every vanilla entity type, so a body or mob type the server lacks reads as an error.
-    if (File('web/assets/mc/26.3/registries.json').existsSync()) {
+    if (File('web/assets/mc/26.4/registries.json').existsSync()) {
       expect(lookups.registries[RegistryKind.entity], containsAll(<String>['llama', 'player', 'zombie', 'mannequin']));
       expect(lookups.registries[RegistryKind.entity], isNot(contains('lama')));
     }

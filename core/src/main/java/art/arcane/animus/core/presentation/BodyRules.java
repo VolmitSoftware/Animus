@@ -19,7 +19,7 @@ public final class BodyRules {
             "minecraft:blaze", "minecraft:bogged", "minecraft:breeze", "minecraft:camel", "minecraft:camel_husk", "minecraft:cat",
             "minecraft:cave_spider", "minecraft:chicken", "minecraft:cod", "minecraft:copper_golem", "minecraft:cow", "minecraft:creaking",
             "minecraft:creeper", "minecraft:dolphin", "minecraft:donkey", "minecraft:drowned", "minecraft:elder_guardian", "minecraft:ender_dragon",
-            "minecraft:enderman", "minecraft:endermite", "minecraft:evoker", "minecraft:fox", "minecraft:frog", "minecraft:ghast", "minecraft:giant",
+            "minecraft:enderman", "minecraft:endermite", "minecraft:evoker", "minecraft:fox", "minecraft:frog", "minecraft:frostbite", "minecraft:ghast", "minecraft:giant",
             "minecraft:glow_squid", "minecraft:goat", "minecraft:guardian", "minecraft:happy_ghast", "minecraft:hoglin", "minecraft:horse",
             "minecraft:husk", "minecraft:illusioner", "minecraft:iron_golem", "minecraft:llama", "minecraft:magma_cube", "minecraft:mannequin",
             "minecraft:mooshroom", "minecraft:mule", "minecraft:nautilus", "minecraft:ocelot", "minecraft:panda", "minecraft:parched",
@@ -101,7 +101,7 @@ public final class BodyRules {
             "minecraft:skeleton_horse", "minecraft:sniffer", "minecraft:squid", "minecraft:strider", "minecraft:trader_llama", "minecraft:turtle",
             "minecraft:villager", "minecraft:wandering_trader", "minecraft:wolf", "minecraft:zombie_horse", "minecraft:camel_husk", "minecraft:nautilus",
             "minecraft:zombie_nautilus");
-    private static final Set<String> ZOMBIES = Set.of("minecraft:zombie", "minecraft:husk", "minecraft:drowned", "minecraft:zombie_villager");
+    private static final Set<String> ZOMBIES = Set.of("minecraft:zombie", "minecraft:husk", "minecraft:drowned", "minecraft:zombie_villager", "minecraft:frostbite");
 
     /** The class whose baby flag a body type uses; empty for bodies with no baby form. */
     public static java.util.Optional<BabyFlag> babyFlag(String type) {
@@ -119,7 +119,7 @@ public final class BodyRules {
      * zombies raise their arms, and a skeleton holds out a sword.
      */
     private static final Set<String> MELEE_AGGRESSIVE = Set.of("minecraft:vindicator", "minecraft:pillager", "minecraft:piglin", "minecraft:piglin_brute",
-            "minecraft:zombie", "minecraft:husk", "minecraft:drowned", "minecraft:zombie_villager", "minecraft:zombified_piglin", "minecraft:skeleton",
+            "minecraft:zombie", "minecraft:husk", "minecraft:drowned", "minecraft:zombie_villager", "minecraft:zombified_piglin", "minecraft:frostbite", "minecraft:skeleton",
             "minecraft:stray", "minecraft:wither_skeleton", "minecraft:bogged", "minecraft:parched");
     /** Mobs that aim only as aggressive mobs: a skeleton or illusioner draws its bow, a drowned raises its trident. */
     private static final Set<String> DRAW_AGGRESSIVE = Set.of("minecraft:skeleton", "minecraft:stray", "minecraft:wither_skeleton", "minecraft:bogged",
@@ -137,7 +137,7 @@ public final class BodyRules {
     private static final Set<EquipmentSlot> WORN = Collections.unmodifiableSet(EnumSet.of(EquipmentSlot.MAIN_HAND, EquipmentSlot.OFF_HAND,
             EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET));
     /** Mobs the client draws in armor and with both hands, as a player. */
-    private static final List<String> HUMANOIDS = List.of("minecraft:zombie", "minecraft:husk", "minecraft:drowned", "minecraft:giant", "minecraft:zombified_piglin",
+    private static final List<String> HUMANOIDS = List.of("minecraft:zombie", "minecraft:husk", "minecraft:drowned", "minecraft:frostbite", "minecraft:giant", "minecraft:zombified_piglin",
             "minecraft:skeleton", "minecraft:stray", "minecraft:bogged", "minecraft:wither_skeleton", "minecraft:parched", "minecraft:piglin_brute", "minecraft:mannequin");
     private static final Set<EquipmentSlot> EVERY_SLOT = Collections.unmodifiableSet(EnumSet.allOf(EquipmentSlot.class));
     /** The equipment slots the client draws on each presented body; the web editor's {@code mcDrawnSlots} is the same map. */

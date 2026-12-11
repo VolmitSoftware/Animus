@@ -45,7 +45,7 @@ tool/link_arcane_jaspr.sh --check    # is the linked checkout at ARCANE_JASPR_RE
 dart pub get
 dart run tool/embed_schemas.dart     # after any change under ../schema
 dart run tool/embed_starter_packs.dart  # after any change under ../examples/packs
-dart run tool/extract_minecraft_world_assets.dart --jar=<26.3 client jar> --version=26.3
+dart run tool/extract_minecraft_world_assets.dart --jar=<26.4 client jar> --version=26.4
 dart run tool/format_css.dart       # after editing web/styles; test/css_scan_test.dart checks the format and counts rules and declarations
 dart analyze
 dart test
@@ -56,12 +56,12 @@ python3 tool/serve_site.py --port 8098
 
 CI clones arcane_jaspr into `.deps/arcane_jaspr` at `ARCANE_JASPR_REF` (in `.github/workflows/animus-web-firebase-hosting.yml`) instead of the symlink. The editor builds against that commit only: the link script checks the linked checkout's commit and clean state after linking, and with `--check` alone, and exits 1 with the commands to clone the pinned commit when they differ.
 
-The 3D preview draws with textures and models from the Minecraft client, which are Mojang's and never committed: `web/assets/mc/` is gitignored, and the extraction tool writes `web/assets/mc/26.3/` (block and item atlases, `models.json`, `blockstates.json` for terrain and block states, the entity and painting textures in `mcEntityTextureIds`, about 4 MB) from a client jar before `jaspr build`. It reads only `assets/minecraft/` from the jar and makes no network request. Any 26.3 client jar works, for example the one Loom or NeoForm keeps in `~/.gradle/caches`. Without the pack the editor works and the stage says the pack is missing. Extract it again whenever `mcEntityTextureIds` grows: a pack from before draws the new bodies white, and `test/model_pack_test.dart` fails on it.
+The 3D preview draws with textures and models from the Minecraft client, which are Mojang's and never committed: `web/assets/mc/` is gitignored, and the extraction tool writes `web/assets/mc/26.4/` (block and item atlases, `models.json`, `blockstates.json` for terrain and block states, the entity and painting textures in `mcEntityTextureIds`, about 5 MB) from a client jar before `jaspr build`. It reads only `assets/minecraft/` from the jar and makes no network request. Any 26.4 client jar works, for example the one Loom or NeoForm keeps in `~/.gradle/caches`. Without the pack the editor works and the stage says the pack is missing. Extract it again whenever `mcEntityTextureIds` grows: a pack from before draws the new bodies white, and `test/model_pack_test.dart` fails on it.
 
-Vanilla entity models are code in the client, not assets. The player, armor stand, horse, turtle, frog, llama, armadillo and dragon rigs are written by hand (`lib/mc/rigs/`); every other mob comes from `lib/mc/rigs/mc_vanilla_layers.g.dart`, which `tool/generate_entity_layers.dart` writes by running `tool/entity_layers/DumpEntityLayers.java` against a 26.3 client: it builds the client's own layer definitions and poses each model with its `setupAnim` for an idle entity, and once more per line of `tool/entity_layers/layers.txt` that names a second pose (`CAT@sitting=...;isSitting=true`). `lib/mc/rigs/mc_mob_bodies.dart` says which layers, textures, tints and poses each body type and its settings stack; `lib/mc/npc/npc_objects.dart` draws the painting, item frames, falling block, end crystal, displays and dropped item. Regenerate after a Minecraft update:
+Vanilla entity models are code in the client, not assets. The player, armor stand, horse, turtle, frog, llama, armadillo and dragon rigs are written by hand (`lib/mc/rigs/`); every other mob comes from `lib/mc/rigs/mc_vanilla_layers.g.dart`, which `tool/generate_entity_layers.dart` writes by running `tool/entity_layers/DumpEntityLayers.java` against a 26.4 client: it builds the client's own layer definitions and poses each model with its `setupAnim` for an idle entity, and once more per line of `tool/entity_layers/layers.txt` that names a second pose (`CAT@sitting=...;isSitting=true`). `lib/mc/rigs/mc_mob_bodies.dart` says which layers, textures, tints and poses each body type and its settings stack; `lib/mc/npc/npc_objects.dart` draws the painting, item frames, falling block, end crystal, displays and dropped item. Regenerate after a Minecraft update:
 
 ```sh
-dart run tool/generate_entity_layers.dart --jar=<26.3 client jar> --classpath=<its libraries, joined by :>
+dart run tool/generate_entity_layers.dart --jar=<26.4 client jar> --classpath=<its libraries, joined by :>
 ```
 
 The browser checks run against a built site you serve yourself. `test/support/shell.cjs` holds the frame helpers (open the nav or its drawer, open a document through Search, switch the Mode, read the save bar, list every document of a workspace). Every script refuses to start without `ANIMUS_WEB_URL` (the served site), and the ones that talk to a server without `ANIMUS_FAKE_URL` (your own fake server); never point them at a shared port. `ANIMUS_SCREENSHOTS` is optional and should point outside the repository. 
@@ -295,7 +295,7 @@ Browser checks beyond the schemas are in `lib/logic/gui/gui_validation.dart`. Th
 The editor is live at https://animus.volmitsoftware.com. Pushes to master that change `animus-web/`, `schema/` or `examples/` deploy it through `.github/workflows/animus-web-firebase-hosting.yml` once its analysis, tests and build pass. To deploy by hand from this folder:
 
 ```sh
-dart run tool/extract_minecraft_world_assets.dart --jar=<26.3 client jar> --version=26.3
+dart run tool/extract_minecraft_world_assets.dart --jar=<26.4 client jar> --version=26.4
 dart run jaspr_cli:jaspr build
 GOOGLE_APPLICATION_CREDENTIALS=<service account path> npx -y firebase-tools deploy --only hosting --project animus-editor --non-interactive
 ```

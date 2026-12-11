@@ -1,10 +1,12 @@
 package art.arcane.animus.bukkit;
 
+import art.arcane.animus.bukkit.packet.SerializableArguments;
 import art.arcane.animus.core.command.AnimusDirector;
 import art.arcane.animus.core.command.CommandActor;
 import art.arcane.volmlib.util.director.runtime.DirectorParameterDescriptor;
 import art.arcane.volmlib.util.director.runtime.DirectorRuntimeNode;
 import com.mojang.brigadier.Command;
+import com.mojang.brigadier.arguments.ArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -66,13 +68,20 @@ final class CommandTreeHints {
             firedAsync = type.getMethod("hasFiredAsync");
         } catch (ClassNotFoundException | ClassCastException | NoSuchMethodException absent) { return; }
         Logger log = plugin.getLogger();
+        ArgumentTypes types;
+        try { types = ArgumentTypes.probe(plugin.getServer().getClass().getClassLoader()); }
+        catch (ReflectiveOperationException | RuntimeException | LinkageError unknown) {
+            // A tree with argument types the server cannot send would cost every player their whole command tree.
+            log.warning("Command hints unavailable: " + unknown);
+            return;
+        }
         plugin.getServer().getPluginManager().registerEvent(type, new Listener() {}, EventPriority.NORMAL, (Listener listener, Event event) -> {
             AnimusDirector active = director.get();
             if (active == null || !type.isInstance(event) || !(event instanceof PlayerEvent playerEvent)) return;
             try {
                 if (!event.isAsynchronous() && (boolean) firedAsync.invoke(event)) return;
                 Player player = playerEvent.getPlayer();
-                rewrite((CommandNode<?>) tree.invoke(event), labels, active, actor.apply(player), buttons.include(player.getUniqueId()));
+                rewrite((CommandNode<?>) tree.invoke(event), labels, active, actor.apply(player), buttons.include(player.getUniqueId()), types);
             } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
                 log.fine("Command hints skipped for " + playerEvent.getPlayer().getName() + ": " + failure);
             }
@@ -106,30 +115,31 @@ final class CommandTreeHints {
 
     /** Replaces each label's free-text node under {@code root} with the actor's own tree; {@code buttons} adds the hidden button commands. */
     @SuppressWarnings({"unchecked", "rawtypes"})
-    static void rewrite(CommandNode<?> root, List<String> labels, AnimusDirector director, CommandActor actor, boolean buttons) throws ReflectiveOperationException {
+    static void rewrite(CommandNode<?> root, List<String> labels, AnimusDirector director, CommandActor actor, boolean buttons, ArgumentTypes types) throws ReflectiveOperationException {
         for (String label : labels) {
             if (root.getChild(label) == null) continue;
             remove(root, label);
-            ((CommandNode) root).addChild(tree(label, director.engine().getRoot(), director, actor, buttons));
+            ((CommandNode) root).addChild(tree(label, director.engine().getRoot(), director, actor, buttons, types));
         }
     }
 
     /** The literal tree of {@code node} as {@code name}, listing only what the actor may run, each child under its first name. */
-    static LiteralCommandNode<Object> tree(String name, DirectorRuntimeNode node, AnimusDirector director, CommandActor actor, boolean buttons) {
+    @SuppressWarnings("unchecked")
+    static LiteralCommandNode<Object> tree(String name, DirectorRuntimeNode node, AnimusDirector director, CommandActor actor, boolean buttons, ArgumentTypes types) {
         LiteralArgumentBuilder<Object> literal = LiteralArgumentBuilder.literal(name);
         if (!node.isInvocable()) {
             literal.executes(RUNS);
             LiteralArgumentBuilder<Object> help = LiteralArgumentBuilder.<Object>literal(HELP).executes(RUNS)
-                    .then(RequiredArgumentBuilder.argument(PAGE, IntegerArgumentType.integer(0)).executes(RUNS));
-            if (node.getParent() == null) help.then(RequiredArgumentBuilder.argument(TOPIC, StringArgumentType.greedyString()).suggests(ASK_SERVER).executes(RUNS));
+                    .then(RequiredArgumentBuilder.argument(PAGE, (ArgumentType<Object>) types.page()).executes(RUNS));
+            if (node.getParent() == null) help.then(RequiredArgumentBuilder.argument(TOPIC, (ArgumentType<Object>) types.text()).suggests(ASK_SERVER).executes(RUNS));
             literal.then(help);
             for (DirectorRuntimeNode child : node.getChildren())
-                if (runnable(director, actor, child, buttons)) literal.then(tree(child.getDescriptor().getName(), child, director, actor, buttons));
+                if (runnable(director, actor, child, buttons)) literal.then(tree(child.getDescriptor().getName(), child, director, actor, buttons, types));
             return literal.build();
         }
         List<DirectorParameterDescriptor> parameters = node.getDescriptor().getParameters().stream().filter((DirectorParameterDescriptor parameter) -> !parameter.isContextual()).toList();
         if (parameters.stream().noneMatch(DirectorParameterDescriptor::isRequired)) literal.executes(RUNS);
-        if (!parameters.isEmpty()) literal.then(RequiredArgumentBuilder.argument(ARGUMENTS, StringArgumentType.greedyString()).suggests(ASK_SERVER).executes(RUNS));
+        if (!parameters.isEmpty()) literal.then(RequiredArgumentBuilder.argument(ARGUMENTS, (ArgumentType<Object>) types.text()).suggests(ASK_SERVER).executes(RUNS));
         return literal.build();
     }
 
@@ -139,6 +149,23 @@ final class CommandTreeHints {
         if (!AnimusDirector.allowed(actor, node) || director.needs(node).isPresent()) return false;
         if (node.getDescriptor().isHidden()) return buttons || !AnimusDirector.answers(node);
         return buttons && !node.isInvocable() && node.getChildren().stream().anyMatch((DirectorRuntimeNode child) -> runnable(director, actor, child, true));
+    }
+
+    /**
+     * The help page and free-text argument types a client's tree carries. From 26.4 the commands packet takes only the
+     * server's serializable wrappers, which Paper does not apply to a tree its send event hands out; before that, plain
+     * Brigadier types.
+     */
+    record ArgumentTypes(ArgumentType<?> page, ArgumentType<?> text) {
+        static final ArgumentTypes PLAIN = new ArgumentTypes(IntegerArgumentType.integer(0), StringArgumentType.greedyString());
+
+        /** The server's wrappers where {@code loader} has them; {@link #PLAIN} where it has no wrapper classes. */
+        static ArgumentTypes probe(ClassLoader loader) throws ReflectiveOperationException {
+            ArgumentType<?> page = SerializableArguments.integer(loader, 0), text = SerializableArguments.greedyString(loader);
+            if (page == null && text == null) return PLAIN;
+            if (page == null || text == null) throw new ClassNotFoundException("Only some serializable argument types are present");
+            return new ArgumentTypes(page, text);
+        }
     }
 
     /** Which players' trees carry the hidden button commands; a tree carries them while a button waits for its player. */

@@ -42,7 +42,7 @@ class BuildEvidenceTest(unittest.TestCase):
             log = self.root / (module + '.log')
             text = '> Task :' + module + ':test' + (' NO-SOURCE' if module == 'converter' else '') + '\n'
             if module == 'bukkit':
-                text += '> Task :bukkit:compileSpigot26_1_2\n> Task :bukkit:compileSpigot26_2 FROM-CACHE\n> Task :bukkit:compileSpigot26_3 UP-TO-DATE\n'
+                text += '> Task :bukkit:compileSpigot26_1_2\n> Task :bukkit:compileSpigot26_2 FROM-CACHE\n> Task :bukkit:compileSpigot26_3 UP-TO-DATE\n> Task :bukkit:compileSpigot26_4\n'
             log.write_text(text + 'BUILD SUCCESSFUL\n')
             self.logs[module] = log
             artifacts = [] if module != 'bukkit' else [{'file': str(jar), 'sha256': hashlib.sha256(jar.read_bytes()).hexdigest(), 'role': 'runtime'}]
@@ -82,7 +82,7 @@ class BuildEvidenceTest(unittest.TestCase):
         self.assertEqual(0, result.returncode, result.stderr)
         summary = json.loads((self.output / 'summary.json').read_text())
         self.assertEqual({'core', 'bukkit'}, set(summary['tests']))
-        self.assertEqual({'26.1.2': 'EXECUTED', '26.2': 'FROM-CACHE', '26.3': 'UP-TO-DATE'}, summary['apiCompileOutcomes'])
+        self.assertEqual({'26.1.2': 'EXECUTED', '26.2': 'FROM-CACHE', '26.3': 'UP-TO-DATE', '26.4': 'EXECUTED'}, summary['apiCompileOutcomes'])
 
     def test_core_no_source_is_not_a_test_pass(self):
         self.logs['core'].write_text('> Task :core:test NO-SOURCE\nBUILD SUCCESSFUL\n')

@@ -384,7 +384,7 @@ List<CompletionItem> valueItems(FieldProfile profile, CompletionSources sources)
     switch (ref.source) {
       case ValueSource.registry:
         for (final String id in sources.registry(ref.registry!)) {
-          add(CompletionItem(label: id, insert: id, kind: CompletionKind.registry, type: ref.type, detail: sources.paired ? 'On the server' : 'Minecraft 26.3'));
+          add(CompletionItem(label: id, insert: id, kind: CompletionKind.registry, type: ref.type, detail: sources.paired ? 'On the server' : 'Minecraft 26.4'));
         }
       case ValueSource.document:
         for (final String id in sources.ids(ref.document!)) {

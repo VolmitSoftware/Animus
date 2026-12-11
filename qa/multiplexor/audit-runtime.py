@@ -23,7 +23,9 @@ import sys
 import zipfile
 import multiplexor_workspace as mw
 
-VERSIONS = ('26.1.2', '26.2', '26.3')
+VERSIONS = ('26.1.2', '26.2', '26.3', '26.4')
+# No Folia 26.4 build has been published and verified yet.
+FOLIA_VERSIONS = ('26.1.2', '26.2', '26.3')
 PHASES = ('prepare', 'recover-position', 'verify', 'combat', 'control', 'movement')
 DESCRIPTION = 'A Manager for all things NPC.'
 BAD_LOG = re.compile(r'\bERROR\b|\b\w*Exception\b|moved\s+(?:too\s+quickly|wrongly)|invalid\s+(?:player|vehicle)\s+movement|flying is not enabled', re.I)
@@ -38,6 +40,16 @@ SCENARIOS = {'prepare': 'runtime-client.mjs', 'recover-position': 'runtime-clien
 
 class AuditError(Exception):
     pass
+
+
+def adapter(version):
+    """The exact-version protocol-client adapter directory for a target."""
+    return {'26.3': 'v26_3', '26.4': 'v26_4'}.get(version, 'v26_1_26_2')
+
+
+def matrix(projects):
+    return [(project, version) for project in projects for version in VERSIONS
+            if project != 'folia' or version in FOLIA_VERSIONS]
 
 
 def require(condition, message):
@@ -170,7 +182,7 @@ def verify_receipt_only_change(before, after, relative_path, alternative):
 
 
 def target_name(project, version, round_number=None, kind=None):
-    require(project in ('paper', 'spigot', 'folia') and version in VERSIONS, 'Unsupported exact target')
+    require((project, version) in matrix(('paper', 'spigot', 'folia')), 'Unsupported exact target')
     require(round_number is None or type(round_number) is int and 1 <= round_number <= 1000000, 'Invalid evidence round')
     require(kind in (None, 'import', 'modules'), 'Invalid evidence category')
     if round_number is None and kind is None:
@@ -270,7 +282,7 @@ class Auditor:
         require(len(artifacts) == 1, 'Explicit SHA-256 must select exactly one Animus Bukkit runtime artifact')
         artifact = artifacts[0]
         self.file(artifact['file'], expected_hash, 'runtime-artifact')
-        require(set(artifact.get('minecraftVersions', [])) == set(VERSIONS), 'Artifact does not declare all three exact targets')
+        require(set(artifact.get('minecraftVersions', [])) == set(VERSIONS), 'Artifact does not declare every exact target')
         self.run_id, self.artifact_hash, self.artifact_name = run['id'], expected_hash, Path(artifact['file']).name
         return {'id': self.run_id, 'record': str(status_path), 'artifact': artifact, 'description': packaged_description(artifact['file'])}
 
@@ -374,7 +386,7 @@ class Auditor:
             comparable = {**client, 'state': {k: v for k, v in client['state'].items() if k != 'recovery'}}
             annotations['state.recovery'] = offline_recovery
         require(original_client == comparable, f'{label}: transcript final result does not match report')
-        revision = 'v26_3' if version == '26.3' else 'v26_1_26_2'
+        revision = adapter(version)
         codec = client.get('nativeCodec', {})
         require(codec.get('adapter') == revision, f'{label}: incorrect native adapter')
         sources = {
@@ -493,7 +505,7 @@ def main(argv=None):
     audit = Auditor(args.workspace.resolve(), args.repo.resolve(), args.native_root.resolve(), args.round)
     result = {'schemaVersion': 1, 'startedAt': datetime.now(timezone.utc).isoformat(), 'status': 'failed',
               'round': args.round, 'productionOnly': args.production_only, 'build': None, 'production': [], 'folia': [], 'attempts': [], 'errors': [],
-              'scope': 'Six complete native-codec production suites and three dormant Folia lifecycle suites; no graphical, riding, Folia rendering or performance claim.'}
+              'scope': 'Complete native-codec production suites on every Paper and Spigot target and dormant Folia lifecycle suites; no graphical, riding, Folia rendering or performance claim.'}
     if args.production_only:
         result['scope'] = 'Six complete native-codec production suites; Folia stationary proof is a separate scope. No graphical, riding or performance claim.'
     try:
@@ -503,23 +515,23 @@ def main(argv=None):
         audit.file(audit.repo / 'qa/multiplexor/managed-runtime.py', kind='current-lifecycle-harness')
         if args.reviewed_harness:
             result['reviewedHarness'] = audit.configure_reviewed_harness(args.reviewed_harness.resolve())
-        for project in (('paper', 'spigot') if args.production_only else ('paper', 'spigot', 'folia')):
-            for version in VERSIONS:
-                target = mw.evidence_root(audit.workspace) / target_name(project, version, args.round)
-                attempts = audit.inventory(target)
-                result['attempts'].extend(attempts)
-                try:
-                    if project == 'folia':
-                        result['folia'].append(audit.folia(target / 'runtime.json', version))
-                    else:
-                        current = [p for p in target.glob('production-*') if p.is_dir() and p.name.removeprefix('production-').isdigit()]
-                        require(current, f'No production report for selected build on {project} {version}')
-                        selected = max(current, key=lambda p: int(p.name.removeprefix('production-')))
-                        # No fallback if the newest attempt is partial, failed, from another build, or still running.
-                        result['production'].append(audit.production(selected / 'result.json', project, version))
-                except (AuditError, OSError, ValueError, KeyError, TypeError, zipfile.BadZipFile) as error:
-                    result['errors'].append({'target': f'{project} {version}', 'reason': str(error)})
-        require(len(result['production']) == 6 and len(result['folia']) == (0 if args.production_only else 3), 'Complete explicitly selected production/lifecycle matrix not yet verified')
+        targets = matrix(('paper', 'spigot') if args.production_only else ('paper', 'spigot', 'folia'))
+        for project, version in targets:
+            target = mw.evidence_root(audit.workspace) / target_name(project, version, args.round)
+            attempts = audit.inventory(target)
+            result['attempts'].extend(attempts)
+            try:
+                if project == 'folia':
+                    result['folia'].append(audit.folia(target / 'runtime.json', version))
+                else:
+                    current = [p for p in target.glob('production-*') if p.is_dir() and p.name.removeprefix('production-').isdigit()]
+                    require(current, f'No production report for selected build on {project} {version}')
+                    selected = max(current, key=lambda p: int(p.name.removeprefix('production-')))
+                    # No fallback if the newest attempt is partial, failed, from another build, or still running.
+                    result['production'].append(audit.production(selected / 'result.json', project, version))
+            except (AuditError, OSError, ValueError, KeyError, TypeError, zipfile.BadZipFile) as error:
+                result['errors'].append({'target': f'{project} {version}', 'reason': str(error)})
+        require(len(result['production']) == sum(p != 'folia' for p, _ in targets) and len(result['folia']) == sum(p == 'folia' for p, _ in targets), 'Complete explicitly selected production/lifecycle matrix not yet verified')
         require(not result['errors'], 'One or more targets failed audit')
         # Detect changed report/harness/deployed bytes before issuing final evidence.
         for path, recorded in audit.files.items():

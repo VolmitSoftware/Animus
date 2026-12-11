@@ -14,14 +14,7 @@ import org.junit.jupiter.api.Test;
 class NpcHitTest {
     /** Damage types need vanilla's bootstrap; NeoForge's patched classes bootstrap only inside FML, so this runs on Fabric and Forge. */
     @BeforeAll
-    static void bootstrap() {
-        try {
-            net.minecraft.SharedConstants.tryDetectVersion();
-            net.minecraft.server.Bootstrap.bootStrap();
-        } catch (LinkageError outsideLoader) {
-            org.junit.jupiter.api.Assumptions.abort("vanilla cannot bootstrap outside this loader: " + outsideLoader.getCause());
-        }
-    }
+    static void bootstrap() { VanillaBootstrap.require(); }
 
     @Test void aPlayerAnNpcKillsIsSlainOrShotByThatNpc() {
         VanillaCombatWorld.NpcHit melee = new VanillaCombatWorld.NpcHit(Holder.direct(new DamageType("mob", 0.1f)), Vec3.ZERO, ModText.component("&cGuard"));

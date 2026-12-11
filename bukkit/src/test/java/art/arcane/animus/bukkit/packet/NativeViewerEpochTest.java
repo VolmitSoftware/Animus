@@ -32,7 +32,7 @@ class NativeViewerEpochTest {
     @Test void unvalidatedVersionRefusesBindingBeforeNativeAccess() throws ReflectiveOperationException {
         // Bukkit is runtime-only for these pure tests; reflection avoids expanding the test compile API.
         var bind = NativeViewerEpoch.class.getMethod("bind", Class.forName("org.bukkit.plugin.java.JavaPlugin"), String.class);
-        var failure = assertThrows(InvocationTargetException.class, () -> bind.invoke(null, null, "26.4"));
+        var failure = assertThrows(InvocationTargetException.class, () -> bind.invoke(null, null, "1.21.1"));
         assertInstanceOf(IllegalArgumentException.class, failure.getCause());
     }
 }

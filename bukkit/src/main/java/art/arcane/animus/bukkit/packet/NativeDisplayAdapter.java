@@ -1,5 +1,6 @@
 package art.arcane.animus.bukkit.packet;
 
+import art.arcane.animus.core.BuildIdentity;
 import art.arcane.animus.core.platform.MinecraftIds;
 import art.arcane.animus.core.AnimusLog;
 import art.arcane.animus.core.metrics.AnimusMetrics;
@@ -61,7 +62,7 @@ public final class NativeDisplayAdapter implements DisplayTransport<Player> {
      * @return an unavailable transport, with one warning, when this server build cannot be bound
      */
     public static DisplayTransport<Player> create(Plugin plugin, String exactMinecraftVersion, BiPredicate<Player, Runnable> owner) {
-        if (!Set.of("26.1.2", "26.2", "26.3").contains(exactMinecraftVersion))
+        if (!BuildIdentity.MINECRAFT_VERSIONS.contains(exactMinecraftVersion))
             return DisplayTransport.unavailable("no display packet adapter for Minecraft " + exactMinecraftVersion);
         try { return new NativeDisplayAdapter(plugin, exactMinecraftVersion, owner); }
         catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
@@ -118,7 +119,7 @@ public final class NativeDisplayAdapter implements DisplayTransport<Player> {
             try {
                 List<Object> values = api.values(viewer, entity);
                 if (!values.isEmpty()) packets.add(shared.metadataPacket.newInstance(entity.id(), values));
-                packets.add(shared.move(entity.id(), entity.x(), entity.y(), entity.z(), entity.yaw(), entity.pitch(), false));
+                packets.add(shared.move(entity.id(), entity.x(), entity.y(), entity.z(), entity.yaw(), entity.pitch(), entity.yaw(), false));
             } catch (ReflectiveOperationException | RuntimeException failure) { report(failure); }
         }
         write(session, packets, false);

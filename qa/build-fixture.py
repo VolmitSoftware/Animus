@@ -25,7 +25,7 @@ if previous.exists():
     if (output / 'build.json').exists(): shutil.copy2(output / 'build.json', history / 'build.json')
 shutil.rmtree(classes, ignore_errors=True)
 classes.mkdir(parents=True, exist_ok=True)
-plugin = (args.plugin or root / 'bukkit/build/libs/Animus v0.1.0 [CraftBukkit] 26.1.2-26.3.jar').resolve()
+plugin = (args.plugin or root / 'bukkit/build/libs/Animus v0.1.0 [CraftBukkit] 26.1.2-26.4.jar').resolve()
 sources = sorted((root / 'qa/fixture/src').rglob('*.java'))
 # The packed plugin jar keeps its classes in a compressed runtime, so javac reads the unpacked jar of the same build.
 unpacked = root / 'bukkit/build/tmp/packaging/distribution' / plugin.name

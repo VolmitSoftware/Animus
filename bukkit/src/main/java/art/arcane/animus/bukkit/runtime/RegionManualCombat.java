@@ -1,5 +1,6 @@
 package art.arcane.animus.bukkit.runtime;
 
+import art.arcane.animus.core.BuildIdentity;
 import art.arcane.animus.core.AnimusLog;
 import art.arcane.animus.core.command.CombatControl;
 import art.arcane.animus.core.text.Palette;
@@ -60,7 +61,6 @@ public final class RegionManualCombat implements AutoCloseable {
     /** How far an NPC may have moved between its strike and the hit landing, or a mob's hit and its arrival. */
     private static final double HIT_SLACK = 2;
     private static final long TICK_NANOS = TimeUnit.MILLISECONDS.toNanos(50);
-    private static final Set<String> VALIDATED = Set.of("26.1.2", "26.2", "26.3");
     private final RegionNpcRuntime host;
     private final ProtectionAdapter protection;
     private final NativeMobController mobs;
@@ -75,7 +75,7 @@ public final class RegionManualCombat implements AutoCloseable {
 
     public RegionManualCombat(RegionNpcRuntime host, String version, ProtectionAdapter protection) {
         this.host = Objects.requireNonNull(host); this.protection = Objects.requireNonNull(protection);
-        String reason = !host.available() ? "the NPC runtime is " + host.status() : !VALIDATED.contains(version) ? "not validated for " + version : null;
+        String reason = !host.available() ? "the NPC runtime is " + host.status() : !BuildIdentity.MINECRAFT_VERSIONS.contains(version) ? "not validated for " + version : null;
         NativeMobController controller = null;
         String mobReason = reason;
         if (reason == null) {

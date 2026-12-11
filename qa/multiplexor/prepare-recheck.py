@@ -9,7 +9,7 @@ p.add_argument('--binary',type=Path,default=mw.default_binary());p.add_argument(
 p.add_argument('--build-home',type=Path,help='Only when the build used a MULTIPLEXOR_BUILD_HOME override')
 p.add_argument('--round',required=True,help='Positive round number, or gate for the milestone gate')
 p.add_argument('--project',choices=['paper','spigot','folia'],required=True)
-p.add_argument('--version',choices=['26.1.2','26.2','26.3'],required=True)
+p.add_argument('--version',choices=['26.1.2','26.2','26.3','26.4'],required=True)
 a=p.parse_args();assert re.fullmatch(r'[1-9][0-9]*|gate',a.round);a.binary=a.binary.resolve();a.workspace=a.workspace.resolve();a.transcript=[]
 helpers=runpy.run_path(str(Path(__file__).with_name('managed-runtime.py')));run=helpers['run'];sha=lambda f:hashlib.sha256(f.read_bytes()).hexdigest()
 version=a.version.replace('.','-');source_name=mw.baseline_name(a.project,a.version);name=f'animus-{"gate" if a.round=="gate" else "r"+a.round}-{a.project}-{version}'

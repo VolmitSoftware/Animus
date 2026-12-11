@@ -101,7 +101,7 @@ final class ModServerBehaviors {
      * The sync's own collision lines are dropped: every refusal is logged here once per change.
      */
     private void syncCommands() {
-        CommandDispatcher<CommandSourceStack> current = server.getCommands().getDispatcher();
+        CommandDispatcher<CommandSourceStack> current = ModCommands.tree(server);
         if (current != dispatcher) { dispatcher = current; sync = new ServerCommandSync(new Host(current), (String ignored) -> {}); }
         sync.sync(servers.commands());
         List<Diagnostic> refusals = sync.refusals();
@@ -347,7 +347,7 @@ final class ModServerBehaviors {
                 labels.put(label, command);
                 target.register(Commands.literal(label)
                         .executes((CommandContext<CommandSourceStack> context) -> run(context.getSource(), label, ""))
-                        .then(Commands.argument("args", StringArgumentType.greedyString())
+                        .then(Commands.argument("args", ModCommands.greedyString())
                                 .executes((CommandContext<CommandSourceStack> context) -> run(context.getSource(), label, StringArgumentType.getString(context, "args")))));
                 nodes.put(label, target.getRoot().getChild(label));
             }
@@ -359,7 +359,8 @@ final class ModServerBehaviors {
             }
         }
         @Override public void changed() {
-            if (server.getCommands().getDispatcher() != target) return;
+            if (ModCommands.tree(server) != target) return;
+            ModCommands.rebuild(server);
             for (ServerPlayer player : List.copyOf(server.getPlayerList().getPlayers())) server.getCommands().sendCommands(player);
         }
 

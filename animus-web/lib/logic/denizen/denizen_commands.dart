@@ -246,8 +246,8 @@ const Map<String, String> _particleNames = <String, String>{
   'water_bubble': 'bubble', 'water_wake': 'fishing', 'suspended': 'underwater',
   'suspended_depth': 'underwater', 'crit_magic': 'enchanted_hit', 'spell': 'effect',
   'spell_instant': 'instant_effect', 'drip_water': 'dripping_water', 'drip_lava': 'dripping_lava',
-  'enchantment_table': 'enchant', 'town_aura': 'mycelium', 'snowball': 'item_snowball',
-  'snow_shovel': 'item_snowball', 'slime': 'item_slime', 'fireworks_spark': 'firework',
+  'enchantment_table': 'enchant', 'town_aura': 'mycelium', 'snowball': 'snowflake',
+  'snow_shovel': 'snowflake', 'slime': 'item_slime', 'fireworks_spark': 'firework',
   'totem': 'totem_of_undying', 'mob_appearance': 'elder_guardian', 'water_drop': 'rain',
 };
 const Set<String> _dataParticles = <String>{

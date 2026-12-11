@@ -1,5 +1,6 @@
 package art.arcane.animus.bukkit.combat;
 
+import art.arcane.animus.core.BuildIdentity;
 import art.arcane.animus.bukkit.folia.FoliaRegions;
 import art.arcane.animus.core.AnimusLog;
 import art.arcane.animus.bukkit.event.VirtualNpcDamageEvent;
@@ -74,7 +75,7 @@ public final class BukkitCombatBridge implements Listener, AutoCloseable {
         this.plugin = Objects.requireNonNull(plugin); this.limits = Objects.requireNonNull(limits); this.protection = Objects.requireNonNull(protection);
         this.defense = Objects.requireNonNull(defense);
         String unavailable = folia || FoliaRegions.present() ? "Combat " + FOLIA_UNAVAILABLE :
-                !Set.of("26.1.2", "26.2", "26.3").contains(exactVersion) ? "Combat is not validated for " + exactVersion : null;
+                !BuildIdentity.MINECRAFT_VERSIONS.contains(exactVersion) ? "Combat is not validated for " + exactVersion : null;
         NativeMobController adapter = null;
         String mobUnavailable = unavailable;
         if (unavailable == null) {

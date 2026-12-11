@@ -176,7 +176,7 @@ String mcTextureNote(String id, {required bool runtime, required bool inPack}) =
     ? 'An image failed to load and is drawn white. Load the PNG again.'
     : inPack
         ? 'Texture $id failed to load and is drawn white. Reload to retry.'
-        : 'Texture $id is not in the asset pack and is drawn white. Extract the pack again from a 26.3 client jar.';
+        : 'Texture $id is not in the asset pack and is drawn white. Extract the pack again from a 26.4 client jar.';
 
 /// A line for an item the stage has no model for, from the resolver's reason.
 String mcItemNote(String item, String reason) {
@@ -184,7 +184,7 @@ String mcItemNote(String item, String reason) {
   if (reason.startsWith('special renderer')) {
     return '$name is not drawn: the game draws it with its own renderer (shields, tridents, skulls, banners, chests and beds work this way), which the preview does not have.';
   }
-  if (reason.startsWith('no item definition')) return '$name is not drawn: Minecraft 26.3 has no such item.';
+  if (reason.startsWith('no item definition')) return '$name is not drawn: Minecraft 26.4 has no such item.';
   return '$name is not drawn: it has no model the preview can draw.';
 }
 

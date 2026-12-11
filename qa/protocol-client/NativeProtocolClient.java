@@ -61,6 +61,7 @@ public final class NativeProtocolClient {
     private volatile ProtocolInfo<?> incoming;
     private volatile ProtocolInfo<?> outgoing;
     private volatile int compression = -1;
+    private int pendingCompression = -1;
     private volatile boolean closed;
     private volatile boolean loaded;
     private volatile boolean tickHeartbeat = true;
@@ -234,10 +235,19 @@ public final class NativeProtocolClient {
     }
 
     private void handle(Packet<?> packet) throws Exception {
-        if (packet instanceof ClientboundLoginCompressionPacket p) compression = p.getCompressionThreshold();
-        else if (packet instanceof ClientboundHelloPacket) throw new IOException("QA client only connects to offline loopback servers");
-        else if (packet instanceof ClientboundLoginFinishedPacket) {
+        int announcedCompression = ProtocolRevision.announcedCompression(packet);
+        if (announcedCompression >= 0) {
+            if (ProtocolRevision.COMPRESSION_AT_ANNOUNCEMENT) compression = announcedCompression;
+            else pendingCompression = announcedCompression;
+        }
+        else if (ProtocolRevision.encryptionRequest(packet)) throw new IOException("QA client only connects to offline loopback servers");
+        else if (packet instanceof ClientboundLoginFinishedPacket p) {
+            // The acknowledgment itself goes out uncompressed when compression starts with it.
             send(ServerboundLoginAcknowledgedPacket.INSTANCE);
+            if (ProtocolRevision.compressionAfterAcknowledgment(p)) {
+                if (pendingCompression < 0) throw new IOException("Login finished with compression but no threshold was announced");
+                compression = pendingCompression;
+            }
             incoming = ConfigurationProtocols.CLIENTBOUND;
             outgoing = ConfigurationProtocols.SERVERBOUND;
             send(new ServerboundClientInformationPacket(ClientInformation.createDefault()));
@@ -291,7 +301,11 @@ public final class NativeProtocolClient {
             }
         } else if (packet instanceof ClientboundPlayerInfoRemovePacket p) event("player_info_remove", "uuids", p.profileIds().stream().map(UUID::toString).toList());
         else if (packet instanceof ClientboundRemoveEntitiesPacket p) event("remove", "ids", ProtocolRevision.removed(p));
-        else if (packet instanceof ClientboundEntityPositionSyncPacket p) emitMove(p.id(), ProtocolRevision.position(p), ProtocolRevision.yaw(p));
+        else if (packet instanceof ClientboundEntityPositionSyncPacket p) {
+            emitMove(p.id(), ProtocolRevision.position(p), ProtocolRevision.yaw(p));
+            // From 26.4 the sync carries the head yaw, and the server sends no separate head rotation for it.
+            if (ProtocolRevision.headYaw(p) instanceof Float head) event("head", "id", p.id(), "yaw", head);
+        }
         else if (packet instanceof ClientboundTeleportEntityPacket p) emitMove(p.id(), p.change().position(), p.change().yRot());
         else if (packet instanceof ClientboundSetPassengersPacket p) {
             synchronized (this) {
@@ -404,17 +418,16 @@ public final class NativeProtocolClient {
 
     private static List<String> clicks(net.minecraft.network.chat.Component root) {
         List<String> found = new ArrayList<>();
-        root.visit((style, text) -> {
+        ProtocolRevision.styles(root, style -> {
             if (style.getClickEvent() instanceof net.minecraft.network.chat.ClickEvent.RunCommand run) found.add(run.command());
-            return Optional.empty();
-        }, net.minecraft.network.chat.Style.EMPTY);
+        });
         return found;
     }
 
     /** Every click on the line as {@code kind value}: run, suggest, copy or open, with the hover text after a tab when there is one. */
     private static List<String> actions(net.minecraft.network.chat.Component root) {
         List<String> found = new ArrayList<>();
-        root.visit((style, text) -> {
+        ProtocolRevision.styles(root, style -> {
             String hover = style.getHoverEvent() instanceof net.minecraft.network.chat.HoverEvent.ShowText shown ? "\t" + shown.value().getString() : "";
             switch (style.getClickEvent()) {
                 case net.minecraft.network.chat.ClickEvent.RunCommand run -> found.add("run " + run.command() + hover);
@@ -423,8 +436,7 @@ public final class NativeProtocolClient {
                 case net.minecraft.network.chat.ClickEvent.OpenUrl open -> found.add("open " + open.uri() + hover);
                 case null, default -> { }
             }
-            return Optional.empty();
-        }, net.minecraft.network.chat.Style.EMPTY);
+        });
         return found;
     }
 

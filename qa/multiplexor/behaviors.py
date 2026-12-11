@@ -723,7 +723,7 @@ def main():
     parser.add_argument('--build-run', required=True)
     parser.add_argument('--artifact-sha256', required=True)
     parser.add_argument('--project', choices=('paper', 'spigot', 'folia'), required=True)
-    parser.add_argument('--version', choices=('26.1.2', '26.2', '26.3'), required=True)
+    parser.add_argument('--version', choices=('26.1.2', '26.2', '26.3', '26.4'), required=True)
     parser.add_argument('--instance-name', help='Explicit animus-gate-behaviors-<project>-<version> isolated QA instance')
     Scenario(parser.parse_args()).execute()
 

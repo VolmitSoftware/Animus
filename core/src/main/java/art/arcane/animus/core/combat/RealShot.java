@@ -22,7 +22,7 @@ public record RealShot(Kind kind, TargetRef shooter, WorldPosition from, double 
     public enum Landing { REMOVE, BOUNCE, DROP, EXPLODE }
     public enum Kind {
         ARROW(Landing.REMOVE), TRIDENT(Landing.BOUNCE), SNOWBALL(Landing.REMOVE), EGG(Landing.REMOVE), SMALL_FIREBALL(Landing.REMOVE),
-        LARGE_FIREBALL(Landing.EXPLODE), WITHER_SKULL(Landing.EXPLODE), POTION(Landing.DROP);
+        LARGE_FIREBALL(Landing.EXPLODE), WITHER_SKULL(Landing.EXPLODE), POTION(Landing.DROP), ICE_BALL(Landing.REMOVE);
         private final Landing landing;
         Kind(Landing landing) { this.landing = landing; }
         public Landing landing() { return landing; }
@@ -33,10 +33,13 @@ public record RealShot(Kind kind, TargetRef shooter, WorldPosition from, double 
         if (shooter.kind() == TargetKind.NPC) throw new IllegalArgumentException("NPC projectiles are helpers, not shots");
     }
 
-    /** {@code arrowDamage} is used by arrows only; the rest carry their fixed vanilla damage. */
-    public static RealShot of(Kind kind, TargetRef shooter, WorldPosition from, double arrowDamage, Optional<CombatSettings.Effect> potion) {
+    /**
+     * {@code speedDamage} is used by arrows and ice balls, whose damage follows their speed ({@link #arrowDamage},
+     * {@link #iceBallDamage}); the rest carry their fixed vanilla damage.
+     */
+    public static RealShot of(Kind kind, TargetRef shooter, WorldPosition from, double speedDamage, Optional<CombatSettings.Effect> potion) {
         return switch (kind) {
-            case ARROW -> new RealShot(kind, shooter, from, arrowDamage, KNOCKBACK, 0, Optional.empty());
+            case ARROW, ICE_BALL -> new RealShot(kind, shooter, from, speedDamage, KNOCKBACK, 0, Optional.empty());
             case TRIDENT, WITHER_SKULL -> new RealShot(kind, shooter, from, 8, KNOCKBACK, 0, Optional.empty());
             case SNOWBALL, EGG -> new RealShot(kind, shooter, from, 0, KNOCKBACK, 0, Optional.empty());
             case SMALL_FIREBALL -> new RealShot(kind, shooter, from, 5, KNOCKBACK, 100, Optional.empty());
@@ -52,6 +55,12 @@ public record RealShot(Kind kind, TargetRef shooter, WorldPosition from, double 
     public RealShot enchanted(int punch, boolean burning) {
         return new RealShot(kind, shooter, from, damage, knockback + .6 * Math.max(0, punch), burning ? Math.max(igniteTicks, 100) : igniteTicks, potion);
     }
+
+    /**
+     * Vanilla ice ball damage (Minecraft 26.4): its speed in blocks per tick times 1.3, rounded up. A frostbite throws at
+     * 1.6 and a player at 1.5.
+     */
+    public static int iceBallDamage(double speed) { return (int) Math.ceil(Math.max(0, Math.min(Integer.MAX_VALUE, speed * 1.3))); }
 
     /**
      * Vanilla arrow damage: the arrow's speed in blocks per tick times its base damage, with Power adding half a point per

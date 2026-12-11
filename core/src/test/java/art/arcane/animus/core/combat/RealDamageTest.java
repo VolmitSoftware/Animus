@@ -67,6 +67,17 @@ class RealDamageTest {
         assertEquals(RealShot.Landing.EXPLODE, RealShot.Kind.LARGE_FIREBALL.landing());
     }
 
+    @Test void anIceBallHitsHarderTheFasterItFlies() {
+        assertEquals(3, RealShot.iceBallDamage(1.6), "A frostbite throws at 1.6 blocks a tick");
+        assertEquals(2, RealShot.iceBallDamage(1.5));
+        assertEquals(0, RealShot.iceBallDamage(0));
+        UUID alice = UUID.randomUUID();
+        RealShot ice = RealShot.of(RealShot.Kind.ICE_BALL, player(alice), MockCombatWorld.at(0, 64, 0), RealShot.iceBallDamage(1.6), Optional.empty());
+        assertEquals(3, ice.damage());
+        assertEquals(0, ice.igniteTicks());
+        assertEquals(RealShot.Landing.REMOVE, RealShot.Kind.ICE_BALL.landing());
+    }
+
     @Test void aFlightSegmentStrikesTheNearestShootableBodyOnce() {
         UUID near = killable("{\"killable\":true}", 20);
         UUID far = world.npc(4, 0, 20);

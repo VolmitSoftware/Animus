@@ -176,7 +176,7 @@ class FoliaAuditor(runtime.Auditor):
         require(results == [client], label + ': exactly one matching immutable native result required')
         emitted = [{k: v for k, v in e.items() if k != 'event'} for e in entries if e.get('event') == 'check']
         require(emitted == client['checks'], label + ': native check stream differs from final check list')
-        revision = 'v26_3' if version == '26.3' else 'v26_1_26_2'
+        revision = runtime.adapter(version)
         codec = client.get('nativeCodec', {})
         require(codec.get('adapter') == revision, label + ': wrong exact native adapter')
         expected = {
@@ -248,7 +248,7 @@ class FoliaAuditor(runtime.Auditor):
         require(isinstance(fixture.get('sources'), dict) and fixture['sources'], 'Fixture source hashes missing')
         sources = report.get('sources')
         require(isinstance(sources, dict), 'Archived harness source map missing')
-        revision = 'v26_3' if version == '26.3' else 'v26_1_26_2'
+        revision = runtime.adapter(version)
         required = set(fixture['sources']) | {'qa/folia-proof/client.mjs', 'qa/protocol-client/client.mjs',
             'qa/protocol-client/NativeProtocolClient.java', 'qa/protocol-client/' + revision + '/ProtocolRevision.java'}
         require(set(sources) == required, 'Archived source inventory does not exactly match fixture/native harness')

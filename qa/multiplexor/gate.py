@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Milestone gate: run every applicable scenario set on the nine exact Paper/Spigot/Folia targets.
+"""Milestone gate: run every applicable scenario set on every exact Paper, Spigot and Folia target.
 
 Fabric, NeoForge and Forge targets (for example --targets fabric-26.3) run only the live set, with the
 mod jar given by --mod-jars and no Bukkit fixture; their instances are named animus-mod-<loader>-<version>.
@@ -17,7 +17,9 @@ import multiplexor_workspace as mw
 ROOT = Path(__file__).resolve().parents[2]
 PROJECTS = ['paper', 'spigot', 'folia']
 MOD_PROJECTS = ['fabric', 'neoforge', 'forge']
-VERSIONS = ['26.1.2', '26.2', '26.3']
+VERSIONS = ['26.1.2', '26.2', '26.3', '26.4']
+# No Folia 26.4 build has been published and verified yet.
+FOLIA_VERSIONS = ['26.1.2', '26.2', '26.3']
 SETS = ['live', 'native', 'modules', 'imports', 'behaviors']
 
 p = argparse.ArgumentParser(description=__doc__)
@@ -27,7 +29,7 @@ p.add_argument('--build-home', type=Path, help='Only when the build used a MULTI
 p.add_argument('--skin-file', type=Path, required=True, help='Complete signed skin JSON used by the live and native sets')
 p.add_argument('--build-run', required=True)
 p.add_argument('--output', type=Path, required=True, help='New directory for logs and state')
-p.add_argument('--targets', help='Comma list like paper-26.3,folia-26.2,fabric-26.3; default the nine Bukkit targets')
+p.add_argument('--targets', help='Comma list like paper-26.3,folia-26.2,fabric-26.3; default every Bukkit target')
 p.add_argument('--mod-jars', type=Path, default=ROOT / 'build/distributions', help='Directory holding the Fabric, NeoForge and Forge jars')
 p.add_argument('--sets', default=','.join(SETS))
 p.add_argument('--workers', type=int, default=3)
@@ -155,7 +157,7 @@ def commands(project: str, version: str) -> list[tuple[str, list[str]]]:
     return jobs
 
 
-targets = [(project, version) for project in PROJECTS for version in VERSIONS]
+targets = [(project, version) for project in PROJECTS for version in VERSIONS if project != 'folia' or version in FOLIA_VERSIONS]
 if a.targets:
     wanted = set(a.targets.split(','))
     targets = [(project, version) for project, version in targets + [(m, v) for m in MOD_PROJECTS for v in VERSIONS] if f'{project}-{version}' in wanted]

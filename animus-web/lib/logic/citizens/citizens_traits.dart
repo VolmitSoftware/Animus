@@ -40,7 +40,7 @@ const Set<String> _babyTypes = <String>{
   'minecraft:parrot', 'minecraft:pig', 'minecraft:polar_bear', 'minecraft:rabbit', 'minecraft:sheep', 'minecraft:skeleton_horse', //
   'minecraft:sniffer', 'minecraft:squid', 'minecraft:strider', 'minecraft:trader_llama', 'minecraft:turtle', 'minecraft:villager', //
   'minecraft:wandering_trader', 'minecraft:wolf', 'minecraft:zombie_horse', 'minecraft:camel_husk', 'minecraft:nautilus', 'minecraft:zombie_nautilus', //
-  'minecraft:zombie', 'minecraft:husk', 'minecraft:drowned', 'minecraft:zombie_villager', 'minecraft:piglin', 'minecraft:zoglin',
+  'minecraft:zombie', 'minecraft:husk', 'minecraft:drowned', 'minecraft:zombie_villager', 'minecraft:frostbite', 'minecraft:piglin', 'minecraft:zoglin',
 };
 const Map<String, String> _rotationDefaults = <String, String>{
   'headOnly': 'false', 'immediate': 'false', 'linkedBody': 'false', 'lockPitch': 'false', 'maxPitchPerTick': '10.0', 'maxYawPerTick': '40.0',

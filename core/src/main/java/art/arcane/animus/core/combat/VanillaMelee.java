@@ -21,8 +21,8 @@ public final class VanillaMelee {
 
     private static final Set<String> UNDEAD = Set.of("minecraft:skeleton", "minecraft:stray", "minecraft:wither_skeleton", "minecraft:skeleton_horse",
             "minecraft:bogged", "minecraft:parched", "minecraft:zombie_horse", "minecraft:camel_husk", "minecraft:zombie", "minecraft:zombie_villager",
-            "minecraft:zombified_piglin", "minecraft:zoglin", "minecraft:drowned", "minecraft:husk", "minecraft:zombie_nautilus", "minecraft:wither",
-            "minecraft:phantom");
+            "minecraft:zombified_piglin", "minecraft:zoglin", "minecraft:drowned", "minecraft:husk", "minecraft:zombie_nautilus", "minecraft:frostbite",
+            "minecraft:wither", "minecraft:phantom");
     private static final Set<String> ARTHROPODS = Set.of("minecraft:bee", "minecraft:endermite", "minecraft:silverfish", "minecraft:spider", "minecraft:cave_spider");
     private static final Set<String> AQUATIC = Set.of("minecraft:turtle", "minecraft:axolotl", "minecraft:guardian", "minecraft:elder_guardian", "minecraft:cod",
             "minecraft:pufferfish", "minecraft:salmon", "minecraft:tropical_fish", "minecraft:dolphin", "minecraft:squid", "minecraft:glow_squid",

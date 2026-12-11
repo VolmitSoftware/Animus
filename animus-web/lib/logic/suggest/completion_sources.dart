@@ -1,5 +1,5 @@
 /// Everything completion can offer outside one field: registry ids (the
-/// bundled 26.3 lists, or the paired server's), workspace document ids,
+/// bundled 26.4 lists, or the paired server's), workspace document ids,
 /// flag and quest names already used, server commands, PlaceholderAPI
 /// expansions, and the capability catalog.
 library;

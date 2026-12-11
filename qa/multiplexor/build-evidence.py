@@ -196,7 +196,7 @@ def main():
         bukkit = Path(next(job['logPath'] for job in run['jobs'] if job['key'] == 'animus:bukkit')).read_text()
         summary['exactSpigotApiCompiles'] = []
         summary['apiCompileOutcomes'] = {}
-        for version in ['26.1.2', '26.2', '26.3']:
+        for version in ['26.1.2', '26.2', '26.3', '26.4']:
             task = 'compileSpigot' + version.replace('.', '_')
             match = re.search(r'^> Task :bukkit:' + task + r'(?: ([A-Z-]+))?$', bukkit, re.M)
             if not match:

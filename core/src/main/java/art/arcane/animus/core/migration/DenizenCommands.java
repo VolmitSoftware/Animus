@@ -1919,6 +1919,8 @@ final class DenizenCommands {
         return number < minimum || number > maximum ? null : number;
     }
 
+    // Minecraft 26.4 removed item_snowball: a snowball now breaks into item particles, which need item data. snowflake is
+    // registered on every supported version.
     private static final Map<String, String> PARTICLE_NAMES = Map.ofEntries(
             Map.entry("villager_happy", "happy_villager"), Map.entry("villager_angry", "angry_villager"), Map.entry("spell_witch", "witch"),
             Map.entry("smoke_normal", "smoke"), Map.entry("smoke_large", "large_smoke"), Map.entry("explosion_normal", "poof"),
@@ -1926,8 +1928,8 @@ final class DenizenCommands {
             Map.entry("water_bubble", "bubble"), Map.entry("water_wake", "fishing"), Map.entry("suspended", "underwater"),
             Map.entry("suspended_depth", "underwater"), Map.entry("crit_magic", "enchanted_hit"), Map.entry("spell", "effect"),
             Map.entry("spell_instant", "instant_effect"), Map.entry("drip_water", "dripping_water"), Map.entry("drip_lava", "dripping_lava"),
-            Map.entry("enchantment_table", "enchant"), Map.entry("town_aura", "mycelium"), Map.entry("snowball", "item_snowball"),
-            Map.entry("snow_shovel", "item_snowball"), Map.entry("slime", "item_slime"), Map.entry("fireworks_spark", "firework"),
+            Map.entry("enchantment_table", "enchant"), Map.entry("town_aura", "mycelium"), Map.entry("snowball", "snowflake"),
+            Map.entry("snow_shovel", "snowflake"), Map.entry("slime", "item_slime"), Map.entry("fireworks_spark", "firework"),
             Map.entry("totem", "totem_of_undying"), Map.entry("mob_appearance", "elder_guardian"), Map.entry("water_drop", "rain"));
     private static final Set<String> DATA_PARTICLES = Set.of("dust", "redstone", "block", "block_crack", "block_dust", "item", "item_crack", "falling_dust", "dust_color_transition",
             "vibration", "entity_effect", "spell_mob", "spell_mob_ambient", "block_marker", "sculk_charge", "shriek", "dust_pillar", "trail", "legacy_block_marker");

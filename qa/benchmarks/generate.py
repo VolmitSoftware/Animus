@@ -7,7 +7,7 @@ import math
 from pathlib import Path
 import uuid
 
-VERSIONS = ('26.1.2', '26.2', '26.3')
+VERSIONS = ('26.1.2', '26.2', '26.3', '26.4')
 VARIANTS = ('no-plugin', 'animus')
 CASES = ('reference-495', 'dormant-5000', 'dense-32', 'dense-64', 'dense-128')
 NAMESPACE = uuid.UUID('962e3b79-f48d-5a84-825d-2026613e9822')

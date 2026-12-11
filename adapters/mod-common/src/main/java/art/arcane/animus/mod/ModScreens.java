@@ -18,7 +18,6 @@ import art.arcane.animus.core.toolkit.SkinLookup;
 import art.arcane.animus.core.toolkit.Toolkit;
 import art.arcane.animus.mod.toolkit.ModWand;
 import com.mojang.authlib.GameProfile;
-import com.mojang.brigadier.ParseResults;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Set;
@@ -31,7 +30,6 @@ import java.util.OptionalInt;
 import java.util.UUID;
 import java.util.function.Function;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.Commands;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -266,9 +264,7 @@ final class ModScreens implements ScreenHost<ServerPlayer, ItemStack> {
     }
     @Override public void command(Optional<ServerPlayer> player, String command) {
         CommandSourceStack source = player.map(ServerPlayer::createCommandSourceStack).orElseGet(server::createCommandSourceStack);
-        Commands commands = server.getCommands();
-        ParseResults<CommandSourceStack> parsed = commands.getDispatcher().parse(command, source);
-        commands.performCommand(parsed, command);
+        ModCommands.perform(server, source, command, false);
     }
     @Override public void broadcast(String text) { server.getPlayerList().broadcastSystemMessage(ModText.component(text), false); }
 

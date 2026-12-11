@@ -21,7 +21,6 @@ import art.arcane.animus.core.virtual.WorldPosition;
 import art.arcane.animus.api.Outcome;
 import art.arcane.animus.core.extension.CapabilityRefusal;
 import art.arcane.animus.core.text.RichText;
-import com.mojang.brigadier.ParseResults;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -30,7 +29,6 @@ import java.util.UUID;
 import java.util.concurrent.CompletionStage;
 import java.util.function.Consumer;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.Commands;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleType;
@@ -133,11 +131,8 @@ final class VanillaBehaviorPlatform implements BehaviorPlatform {
             // The operator level lives only in this command's source; the operator list is never touched, so nothing can be left behind.
             if (run.operator()) stack = stack.withPermission(stack.permissions().union(server.operatorUserPermissions()));
         }
-        Commands commands = server.getCommands();
         String text = run.command().startsWith("/") ? run.command().substring(1) : run.command();
-        ParseResults<CommandSourceStack> parsed = commands.getDispatcher().parse(text, stack);
-        if (Commands.getParseException(parsed) != null || parsed.getContext().getCommand() == null) throw PlatformRefusals.rejectedCommand();
-        commands.performCommand(parsed, text);
+        if (!ModCommands.perform(server, stack, text, true)) throw PlatformRefusals.rejectedCommand();
     }
     @Override public String navigate(NpcHandle npc, Vec3 destination, MovementProfile.Mode mode, double speed) {
         NpcRuntime.ActiveNpc active = require(npc);

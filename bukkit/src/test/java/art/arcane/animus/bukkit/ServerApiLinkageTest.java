@@ -32,7 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The plugin compiles against one Spigot API, but runs on Spigot and Paper from 26.1.2 to 26.3, whose APIs differ:
+ * The plugin compiles against one Spigot API, but runs on Spigot and Paper for every build target, whose APIs differ:
  * Paper has no {@code Material.getKeyOrThrow()}, for one. Every server class, method and field the compiled plugin
  * names is resolved here against each target's API jar, the way the JVM links it, so a call missing on any target
  * fails the build instead of throwing {@code NoSuchMethodError} on a live server. Gson and SnakeYAML count as server

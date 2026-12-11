@@ -28,7 +28,7 @@ import org.junit.jupiter.api.Test;
 
 /** What a mod window item carries: an owner's head, upright text, and menu sounds this version knows. */
 class ModScreensTest {
-    @BeforeAll static void bootstrap() { AnimusMenuTest.bootstrap(); }
+    @BeforeAll static void bootstrap() { VanillaBootstrap.require(); }
 
     final GameProfile alex = new GameProfile(UUID.nameUUIDFromBytes("Alex".getBytes(StandardCharsets.UTF_8)), "Alex");
 

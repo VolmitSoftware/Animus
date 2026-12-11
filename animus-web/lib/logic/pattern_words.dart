@@ -74,7 +74,7 @@ const Map<String, String> _words = <String, String>{
   r'^[0-9]{1,2}$': 'expected a number of one or two digits',
   r'^(0|[1-9][0-9]?)$': 'expected a whole number from 0 to 99',
   r'^[0-9]+$': 'expected digits only',
-  r'^\d+\.\d+(\.\d+)?$': 'expected a version such as 26.3',
+  r'^\d+\.\d+(\.\d+)?$': 'expected a version such as 26.4',
   r'^\d{4}-\d{2}-\d{2}T': 'expected a date and time such as 2026-11-17T09:00',
   r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$': 'expected a time such as 2026-11-17T09:00:00Z',
   r'^bezier\(\s*(0(\.\d+)?|1(\.0+)?)\s*,\s*-?\d+(\.\d+)?\s*,\s*(0(\.\d+)?|1(\.0+)?)\s*,\s*-?\d+(\.\d+)?\s*\)$':

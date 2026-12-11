@@ -8,7 +8,7 @@ import java.util.*;
 import java.util.zip.ZipFile;
 
 /**
- * Java 25 source launcher: java NativeSignatureProbe.java <26.1.2|26.2|26.3> <extracted-server.jar> <library.jar>...
+ * Java 25 source launcher: java NativeSignatureProbe.java <exact-version> <extracted-server.jar> <library.jar>...
  * The libraries are the server's own datafixerupper, authlib, guava and joml jars. Reads bytecode without loading or
  * bootstrapping Minecraft. Covers the Minecraft and library signatures this package binds, not CraftBukkit's or the
  * per-type body settings, which report their own gaps at startup. Structural evidence only, never gameplay certification.
@@ -19,7 +19,7 @@ public final class NativeSignatureProbe {
     private int checks;
     private NativeSignatureProbe(List<ZipFile> archives) { this.archives = archives; }
     public static void main(String[] args) throws IOException {
-        if (args.length < 2 || !Set.of("26.1.2", "26.2", "26.3").contains(args[0]))
+        if (args.length < 2 || !args[0].matches("26\\.\\d+(\\.\\d+)?"))
             throw new IllegalArgumentException("Usage: NativeSignatureProbe <exact-version> <extracted-server.jar> <library.jar>...");
         List<ZipFile> jars = new ArrayList<>();
         try {
@@ -36,7 +36,7 @@ public final class NativeSignatureProbe {
         String entity = "net/minecraft/world/entity/";
         String vec3 = "Lnet/minecraft/world/phys/Vec3;";
         String friendly = "Lnet/minecraft/network/FriendlyByteBuf;";
-        field(version.equals("26.1.2") ? entity + "Entity" : "net/minecraft/server/level/ServerLevel", "ENTITY_COUNTER", "Ljava/util/concurrent/atomic/AtomicInteger;");
+        field(atLeast(version, "26.2") ? "net/minecraft/server/level/ServerLevel" : entity + "Entity", "ENTITY_COUNTER", "Ljava/util/concurrent/atomic/AtomicInteger;");
         method(packets + "ClientboundAddEntityPacket", "<init>", "(ILjava/util/UUID;DDDFFLnet/minecraft/world/entity/EntityType;I" + vec3 + "D)V");
         method(packets + "ClientboundRemoveEntitiesPacket", "<init>", "([I)V");
         method("net/minecraft/world/phys/Vec3", "<init>", "(DDD)V");
@@ -61,8 +61,10 @@ public final class NativeSignatureProbe {
         method(packets + "ClientboundSetEntityDataPacket", "<init>", "(ILjava/util/List;)V");
         method("net/minecraft/network/syncher/SynchedEntityData$DataValue", "create", "(Lnet/minecraft/network/syncher/EntityDataAccessor;Ljava/lang/Object;)Lnet/minecraft/network/syncher/SynchedEntityData$DataValue;");
         field(entity + "Avatar", "DATA_PLAYER_MODE_CUSTOMISATION", "Lnet/minecraft/network/syncher/EntityDataAccessor;");
-        if (version.equals("26.3")) {
-            method(packets + "ClientboundEntityPositionSyncPacket", "<init>", "(ILnet/minecraft/world/entity/PositionPath;FFZ)V");
+        if (atLeast(version, "26.3")) {
+            // 26.4 adds the head yaw after the pitch.
+            String rotations = atLeast(version, "26.4") ? "FFF" : "FF";
+            method(packets + "ClientboundEntityPositionSyncPacket", "<init>", "(ILnet/minecraft/world/entity/PositionPath;" + rotations + "Z)V");
             method(entity + "PositionPath", "of", "(" + vec3 + ")Lnet/minecraft/world/entity/PositionPath;");
         } else {
             method(packets + "ClientboundEntityPositionSyncPacket", "<init>", "(ILnet/minecraft/world/entity/PositionMoveRotation;Z)V");
@@ -77,7 +79,7 @@ public final class NativeSignatureProbe {
         field("net/minecraft/world/damagesource/DamageTypes", "GENERIC", "Lnet/minecraft/resources/ResourceKey;");
         method("net/minecraft/server/MinecraftServer", "registryAccess", "()Lnet/minecraft/core/RegistryAccess$Frozen;");
         for (String action : List.of("WAKE_UP", "CRITICAL_HIT", "MAGIC_CRITICAL_HIT")) field(packets + "ClientboundAnimatePacket", action, "I");
-        if (version.equals("26.3")) {
+        if (atLeast(version, "26.3")) {
             String swing = "Lnet/minecraft/world/item/component/SwingAnimation;";
             method(packets + "ClientboundSwingAnimationPacket", "<init>", "(ILnet/minecraft/world/InteractionHand;" + swing + ")V");
             field("net/minecraft/world/item/component/SwingAnimation", "DEFAULT", swing);
@@ -107,6 +109,11 @@ public final class NativeSignatureProbe {
         for (String flag : List.of("forward", "backward", "left", "right", "jump", "shift", "sprint")) method(entity + "player/Input", flag, "()Z");
         load(packets + "ServerboundClientTickEndPacket");
         checks++;
+        load(packets + "ServerboundUseItemPacket");
+        checks++;
+        // The arm swing after a click: its own packet with the hand before 26.3, a punch with no hand from 26.3.
+        if (atLeast(version, "26.3")) { load(packets + "ServerboundPunchPacket"); checks++; }
+        else method(packets + "ServerboundSwingPacket", "getHand", "()Lnet/minecraft/world/InteractionHand;");
         field("net/minecraft/server/level/ServerPlayer", "connection", "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;");
         field("net/minecraft/server/network/ServerCommonPacketListenerImpl", "connection", "Lnet/minecraft/network/Connection;");
         field("net/minecraft/network/Connection", "channel", "Lio/netty/channel/Channel;");
@@ -196,7 +203,7 @@ public final class NativeSignatureProbe {
         method(scores + "Scoreboard", "addPlayerToTeam", "(Ljava/lang/String;L" + scores + "PlayerTeam;)Z");
         field(scores + "Team$Visibility", "NEVER", "L" + scores + "Team$Visibility;");
         field(scores + "Team$Visibility", "ALWAYS", "L" + scores + "Team$Visibility;");
-        if (version.equals("26.1.2")) method(scores + "PlayerTeam", "setColor", "(Lnet/minecraft/ChatFormatting;)V");
+        if (!atLeast(version, "26.2")) method(scores + "PlayerTeam", "setColor", "(Lnet/minecraft/ChatFormatting;)V");
         else { method(scores + "PlayerTeam", "setColor", "(Ljava/util/Optional;)V"); load(scores + "TeamColor"); }
         field(scores + "Team$CollisionRule", "NEVER", "L" + scores + "Team$CollisionRule;");
         method(packets + "ClientboundSetPlayerTeamPacket", "createAddOrModifyPacket", "(L" + scores + "PlayerTeam;Z)L" + packets + "ClientboundSetPlayerTeamPacket;");
@@ -210,6 +217,55 @@ public final class NativeSignatureProbe {
         method("net/minecraft/SharedConstants", "getCurrentVersion", "()Lnet/minecraft/WorldVersion;");
         method("net/minecraft/WorldVersion", "id", "()Ljava/lang/String;");
         field("net/minecraft/server/network/ServerGamePacketListenerImpl", "awaitingTeleport", "I");
+        // Command tree hints: from 26.4 the commands packet sends only the server's serializable argument wrappers.
+        if (atLeast(version, "26.4")) {
+            String arguments = "net/minecraft/commands/arguments/", brigadier = "Lcom/mojang/brigadier/arguments/ArgumentType;";
+            method(arguments + "StringArgument", "greedyString", "()" + brigadier);
+            method(arguments + "IntegerArgument", "integer", "(I)" + brigadier);
+        }
+        // Spigot's chunk delivery state.
+        method("net/minecraft/server/level/ServerPlayer", "getChunkTrackingView", "()Lnet/minecraft/server/level/ChunkTrackingView;");
+        method("net/minecraft/server/level/ChunkTrackingView", "contains", "(II)Z");
+        field("net/minecraft/server/network/ServerGamePacketListenerImpl", "chunkSender", "Lnet/minecraft/server/network/PlayerChunkSender;");
+        method("net/minecraft/server/network/PlayerChunkSender", "isPending", "(J)Z");
+        // Control of an existing melee mob: its goal selectors and navigation.
+        String goals = entity + "ai/goal/", navigation = entity + "ai/navigation/PathNavigation", pathfinder = "net/minecraft/world/level/pathfinder/";
+        String blockPos = "Lnet/minecraft/core/BlockPos;", path = "L" + pathfinder + "Path;";
+        method(entity + "Mob", "getNavigation", "()L" + navigation + ";");
+        for (String selector : List.of("goalSelector", "targetSelector")) field(entity + "Mob", selector, "L" + goals + "GoalSelector;");
+        method(goals + "GoalSelector", "getAvailableGoals", "()Ljava/util/Set;");
+        method(goals + "GoalSelector", "addGoal", "(IL" + goals + "Goal;)V");
+        method(goals + "GoalSelector", "removeGoal", "(L" + goals + "Goal;)V");
+        method(goals + "WrappedGoal", "getGoal", "()L" + goals + "Goal;");
+        method(goals + "WrappedGoal", "getPriority", "()I");
+        method(navigation, "getPath", "()" + path);
+        method(navigation, "stop", "()V");
+        method(navigation, "createPath", "(" + blockPos + "II)" + path);
+        method(navigation, "moveTo", "(" + path + "D)Z");
+        field(navigation, "speedModifier", "D");
+        field(navigation, "pathFinder", "L" + pathfinder + "PathFinder;");
+        field(navigation, "maxVisitedNodesMultiplier", "F");
+        field(navigation, "targetPos", blockPos);
+        field(navigation, "hasDelayedRecomputation", "Z");
+        field(navigation, "reachRange", "I");
+        field(navigation, "timeLastRecompute", "J");
+        method(pathfinder + "Path", "copy", "()" + path);
+        method(pathfinder + "Path", "getNodeCount", "()I");
+        method(pathfinder + "Path", "getNodePos", "(I)" + blockPos);
+        field(pathfinder + "PathFinder", "maxVisitedNodes", "I");
+        method(pathfinder + "PathFinder", "setMaxVisitedNodes", "(I)V");
+        method("net/minecraft/core/BlockPos", "<init>", "(III)V");
+        method("net/minecraft/core/Vec3i", "getX", "()I");
+        method("net/minecraft/core/Vec3i", "getZ", "()I");
+    }
+    /** Whether {@code version} is {@code first} or later, comparing each dotted number. */
+    private static boolean atLeast(String version, String first) {
+        String[] have = version.split("\\."), want = first.split("\\.");
+        for (int i = 0; i < Math.max(have.length, want.length); i++) {
+            int a = i < have.length ? Integer.parseInt(have[i]) : 0, b = i < want.length ? Integer.parseInt(want[i]) : 0;
+            if (a != b) return a > b;
+        }
+        return true;
     }
     private void method(String owner, String name, String descriptor) throws IOException {
         if (load(owner).methods().stream().noneMatch(method -> method.methodName().stringValue().equals(name) && method.methodType().stringValue().equals(descriptor)))

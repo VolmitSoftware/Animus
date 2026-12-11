@@ -1,7 +1,7 @@
 /// The living bodies drawn from the generated layers
 /// (`mc_vanilla_layers.g.dart`): which layers each type stacks, with which
 /// texture, tint and pose for its body settings, as each type's renderer and
-/// render layers draw it in the 26.3 client. Texture ids are jar paths under
+/// render layers draw it in the 26.4 client. Texture ids are jar paths under
 /// `textures/` without `.png`, all listed in [mcMobTextureIds].
 library;
 
@@ -334,6 +334,12 @@ McMobBody? mcMobBody(String type, Map<String, Object?> settings) {
       return McMobBody(
         layers: <McMobLayer>[one('fox#main', 'entity/fox/fox${snow ? '_snow' : ''}${sleeping ? '_sleep' : ''}', poses: foxPoses)],
         heightBlocks: 0.7,
+      );
+    case 'minecraft:frostbite':
+      return McMobBody(
+        layers: <McMobLayer>[one('frostbite#main', 'entity/zombie/frostbite'), one('frostbite#outer', 'entity/zombie/frostbite_outer_layer')],
+        heightBlocks: 1.95,
+        armor: 'frostbite',
       );
     case 'minecraft:ghast':
       return simple('ghast#main', 'entity/ghast/ghast', 4);
@@ -718,7 +724,7 @@ const List<String> mcMobBodyTypes = <String>[
   'minecraft:camel', 'minecraft:camel_husk', 'minecraft:cat', 'minecraft:cave_spider', 'minecraft:chicken', 'minecraft:cod', //
   'minecraft:copper_golem', 'minecraft:cow', 'minecraft:creaking', 'minecraft:creeper', 'minecraft:dolphin', 'minecraft:donkey', //
   'minecraft:drowned', 'minecraft:elder_guardian', 'minecraft:enderman', 'minecraft:endermite', 'minecraft:evoker', 'minecraft:fox', //
-  'minecraft:ghast', 'minecraft:giant', 'minecraft:glow_squid', 'minecraft:goat', 'minecraft:guardian', 'minecraft:happy_ghast', //
+  'minecraft:frostbite', 'minecraft:ghast', 'minecraft:giant', 'minecraft:glow_squid', 'minecraft:goat', 'minecraft:guardian', 'minecraft:happy_ghast', //
   'minecraft:hoglin', 'minecraft:husk', 'minecraft:illusioner', 'minecraft:iron_golem', 'minecraft:magma_cube', 'minecraft:mooshroom', //
   'minecraft:mule', 'minecraft:nautilus', 'minecraft:ocelot', 'minecraft:panda', 'minecraft:parched', 'minecraft:parrot', //
   'minecraft:phantom', 'minecraft:pig', 'minecraft:piglin', 'minecraft:piglin_brute', 'minecraft:pillager', 'minecraft:polar_bear', //

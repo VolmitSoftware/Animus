@@ -11,19 +11,21 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
+import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.sounds.BlockSoundSet;
 
 /**
  * Block work for builds on a mod server's thread. Mod servers have no standard protection API, so the service runs
@@ -74,8 +76,8 @@ final class VanillaBuildPlatform implements BuildService.Platform<ServerPlayer, 
         ServerLevel level = loaded(world, at);
         net.minecraft.world.level.block.state.BlockState parsed = parse(state);
         if (!sound || level == null || parsed == null) return;
-        SoundType type = parsed.getSoundType();
-        level.playSound(null, position(at), type.getPlaceSound(), SoundSource.BLOCKS, (type.getVolume() + 1) / 2, type.getPitch() * .8f);
+        BlockSoundSet sounds = parsed.getSounds(level);
+        sounds.placeSound().ifPresent((Holder<SoundEvent> event) -> level.playSound(null, position(at), event.value(), SoundSource.BLOCKS, (sounds.volume() + 1) / 2, sounds.pitch() * .8f));
     }
 
     @Override public long containerCount(String world, BlockPos at, String item) {

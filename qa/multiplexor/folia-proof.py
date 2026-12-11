@@ -57,7 +57,7 @@ assert sha(instance/'server.jar')==source['serverSha256']
 evidence=mw.evidence_root(a.workspace)/name/f'folia-proof-{time.time_ns()}';evidence.mkdir(parents=True)
 shutil.copy2(a.fixture.parent/'build.json',evidence/'fixture-build.json')
 shutil.copy2(Path(__file__),evidence/'wrapper-source.py')
-owned_sources=[root/'qa/folia-proof/client.mjs',root/'qa/protocol-client/client.mjs',root/'qa/protocol-client/NativeProtocolClient.java',root/'qa/protocol-client'/('v26_3' if a.version=='26.3' else 'v26_1_26_2')/'ProtocolRevision.java']
+owned_sources=[root/'qa/folia-proof/client.mjs',root/'qa/protocol-client/client.mjs',root/'qa/protocol-client/NativeProtocolClient.java',root/'qa/protocol-client'/{'26.3':'v26_3','26.4':'v26_4'}.get(a.version,'v26_1_26_2')/'ProtocolRevision.java']
 for relative in fixture['sources']:owned_sources.append(root/relative)
 for file in owned_sources:
     target=evidence/'sources'/file.relative_to(root);target.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(file,target)

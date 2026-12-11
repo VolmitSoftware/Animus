@@ -226,7 +226,7 @@ def main():
     parser.add_argument('--accepted-eula',type=Path,required=True)
     parser.add_argument('--source-evidence',type=Path,help='Optional index of official server download evidence')
     parser.add_argument('--server-root',type=Path,default=Path('.qa/platform-tests'),help='Find platform-smoke.py evidence.json files here')
-    parser.add_argument('--versions',nargs='+',default=['26.1.2','26.2','26.3'])
+    parser.add_argument('--versions',nargs='+',default=['26.1.2','26.2','26.3','26.4'])
     parser.add_argument('--projects',nargs='+',default=['paper','folia'])
     parser.add_argument('--recovery',action='store_true',help='Verify durable last-valid recovery after an invalid offline definition edit')
     parser.add_argument('--inline-recovery',action='store_true',help='Reject invalid inline navigation data live, then verify durable recovery after restart')

@@ -1,6 +1,7 @@
 package art.arcane.animus.bukkit;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -10,13 +11,17 @@ import art.arcane.animus.core.command.AnimusDirector;
 import art.arcane.animus.core.command.CommandActor;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.ParseResults;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
+import com.mojang.brigadier.tree.ArgumentCommandNode;
+import com.mojang.brigadier.tree.CommandNode;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import net.minecraft.commands.arguments.Wrapper;
 import org.junit.jupiter.api.Test;
 
 class CommandTreeHintsTest {
@@ -35,10 +40,15 @@ class CommandTreeHintsTest {
     }
 
     private static CommandDispatcher<Object> client(CommandActor actor, java.util.function.Predicate<String> plugins, boolean buttons) throws ReflectiveOperationException {
+        return client(actor, plugins, buttons, CommandTreeHints.ArgumentTypes.PLAIN);
+    }
+
+    private static CommandDispatcher<Object> client(CommandActor actor, java.util.function.Predicate<String> plugins, boolean buttons,
+                                                    CommandTreeHints.ArgumentTypes types) throws ReflectiveOperationException {
         CommandDispatcher<Object> dispatcher = new CommandDispatcher<>();
         dispatcher.register(LiteralArgumentBuilder.literal("animus").then(RequiredArgumentBuilder.argument("args", StringArgumentType.greedyString())));
         AnimusDirector director = new AnimusDirector(new AnimusCommandTree(null), (String parameter, CommandActor who) -> List.of(), plugins);
-        CommandTreeHints.rewrite(dispatcher.getRoot(), List.of("animus", "animus:animus"), director, actor, buttons);
+        CommandTreeHints.rewrite(dispatcher.getRoot(), List.of("animus", "animus:animus"), director, actor, buttons, types);
         return dispatcher;
     }
 
@@ -93,6 +103,30 @@ class CommandTreeHintsTest {
             assertNull(admin.getRoot().getChild("animus").getChild(plural), plural + " would be offered beside its first form");
         for (String name : List.of("shop", "build", "quest", "gui", "record", "import", "rigs", "modules", "groups", "behaviors"))
             assertNotNull(admin.getRoot().getChild("animus").getChild(name), name);
+    }
+
+    /** Every argument type in the tree under {@code node}. */
+    private static List<Object> argumentTypes(CommandNode<Object> node) {
+        List<Object> found = new java.util.ArrayList<>();
+        if (node instanceof ArgumentCommandNode<Object, ?> argument) found.add(argument.getType());
+        for (CommandNode<Object> child : node.getChildren()) found.addAll(argumentTypes(child));
+        return found;
+    }
+
+    @Test void theServersSerializableArgumentsAreUsedWhereItHasThem() throws ReflectiveOperationException {
+        CommandTreeHints.ArgumentTypes types = CommandTreeHints.ArgumentTypes.probe(CommandTreeHintsTest.class.getClassLoader());
+        CommandDispatcher<Object> admin = client(new Actor(Set.of(AnimusDirector.ADMIN)), (String plugin) -> true, true, types);
+        List<Object> found = argumentTypes(admin.getRoot().getChild("animus"));
+        assertFalse(found.isEmpty());
+        for (Object type : found) assertInstanceOf(Wrapper.class, type, "a 26.4 commands packet refuses " + type);
+        assertTrue(parses(admin, "animus help 2"));
+        assertTrue(parses(admin, "animus edit guard {\"name\": \"A B\"}"));
+    }
+
+    @Test void plainBrigadierArgumentsAreUsedBefore264() throws ReflectiveOperationException {
+        CommandTreeHints.ArgumentTypes types = CommandTreeHints.ArgumentTypes.probe(ClassLoader.getPlatformClassLoader());
+        for (Object type : argumentTypes(client(new Actor(Set.of(AnimusDirector.ADMIN)), (String plugin) -> true, true, types).getRoot().getChild("animus")))
+            assertTrue(type instanceof StringArgumentType || type instanceof IntegerArgumentType, String.valueOf(type));
     }
 
     @Test void aPlayersTreeIsSentAgainWhenAButtonStartsOrStopsWaiting() {

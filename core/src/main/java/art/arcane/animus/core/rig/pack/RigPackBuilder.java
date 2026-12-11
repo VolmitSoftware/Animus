@@ -36,7 +36,7 @@ import java.util.zip.ZipOutputStream;
  */
 public final class RigPackBuilder {
     /** Resource pack format per supported Minecraft version, from each client's {@code version.json}. */
-    public static final Map<String, Integer> FORMATS = Map.of("26.1.2", 84, "26.2", 88, "26.3", 97);
+    public static final Map<String, Integer> FORMATS = Map.of("26.1.2", 84, "26.2", 88, "26.3", 97, "26.4", 104);
     public static final String ZIP = "animus-rigs.zip", FOLDER = "pack", DOCUMENTS = "documents", SOURCES = BlockbenchImport.SOURCE_ROOT, MODELS = "models";
     private static final LocalDateTime EPOCH = LocalDateTime.of(1980, 1, 1, 0, 0);
     private static final String ASSET = "[a-z0-9_.-]+/(?:[a-z0-9_.-]+/)*[a-z0-9_.-]+\\.(?:json|png|mcmeta)";

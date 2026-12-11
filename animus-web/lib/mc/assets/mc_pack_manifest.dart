@@ -8,7 +8,7 @@ library;
 import '../mesh/mc_mesh.dart';
 
 /// The Minecraft version whose pack the editor draws with.
-const String mcPackVersion = '26.3';
+const String mcPackVersion = '26.4';
 
 /// Relative: works from the hosted root.
 String mcPackBaseUrl(String version) => 'assets/mc/$version';

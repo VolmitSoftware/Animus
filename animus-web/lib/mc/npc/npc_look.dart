@@ -58,7 +58,7 @@ enum NpcSlot {
 /// present) keep every slot.
 List<NpcSlot> mcDrawnSlots(String type) => switch (type) {
       'minecraft:player' || 'minecraft:armor_stand' || 'minecraft:zombie_villager' || 'minecraft:piglin' || 'minecraft:zombie' || 'minecraft:husk' ||
-      'minecraft:drowned' || 'minecraft:giant' || 'minecraft:zombified_piglin' || 'minecraft:skeleton' || 'minecraft:stray' || 'minecraft:bogged' ||
+      'minecraft:drowned' || 'minecraft:frostbite' || 'minecraft:giant' || 'minecraft:zombified_piglin' || 'minecraft:skeleton' || 'minecraft:stray' || 'minecraft:bogged' ||
       'minecraft:wither_skeleton' || 'minecraft:parched' || 'minecraft:piglin_brute' || 'minecraft:mannequin' => const <NpcSlot>[
           NpcSlot.mainHand, NpcSlot.offHand, NpcSlot.head, NpcSlot.chest, NpcSlot.legs, NpcSlot.feet, //
         ],
