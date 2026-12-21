@@ -17,8 +17,8 @@ import multiplexor_workspace as mw
 ROOT = Path(__file__).resolve().parents[2]
 PROJECTS = ['paper', 'spigot', 'folia']
 MOD_PROJECTS = ['fabric', 'neoforge', 'forge']
-VERSIONS = ['26.1.2', '26.2', '26.3', '26.4']
-# No Folia 26.4 build has been published and verified yet.
+VERSIONS = ['26.1.2', '26.2', '26.3', '26.4.1']
+# No Folia 26.4.1 build has been published and verified yet.
 FOLIA_VERSIONS = ['26.1.2', '26.2', '26.3']
 SETS = ['live', 'native', 'modules', 'imports', 'behaviors']
 

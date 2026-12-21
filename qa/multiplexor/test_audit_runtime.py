@@ -89,7 +89,7 @@ class RuntimeAuditTest(unittest.TestCase):
             report['recoveryWarnings'] = [f'runtime-test {report[label]["field"]} retained last valid revision; original file unchanged' for label in ['offlineRecovery', 'inlineRecovery']]
             ids = ['runtime-test' + suffix for suffix in ['', '-world', '-type', '-name']] + ['combat-test', 'movement-test', 'movement-test-unloaded']
             report['ownedDefinitionCleanup'] = [{'id': npc_id, 'sourceAbsent': True, 'checkpointAbsent': True} for npc_id in ids]
-            revision = {'26.3': 'v26_3', '26.4': 'v26_4'}.get(version, 'v26_1_26_2')
+            revision = {'26.3': 'v26_3', '26.4.1': 'v26_4'}.get(version, 'v26_1_26_2')
             for index, label in enumerate(audit.PHASES):
                 result_dir = folder / ('native-' + label)
                 codec = {'adapter': revision,
@@ -118,12 +118,12 @@ class RuntimeAuditTest(unittest.TestCase):
         self.paths[project, version] = path
 
     def test_targets_include_26_4_with_its_own_adapter_and_no_folia(self):
-        self.assertEqual(('26.1.2', '26.2', '26.3', '26.4'), audit.VERSIONS)
+        self.assertEqual(('26.1.2', '26.2', '26.3', '26.4.1'), audit.VERSIONS)
         self.assertEqual(['v26_1_26_2', 'v26_1_26_2', 'v26_3', 'v26_4'], [audit.adapter(v) for v in audit.VERSIONS])
         targets = audit.matrix(('paper', 'spigot', 'folia'))
-        self.assertIn(('paper', '26.4'), targets)
-        self.assertIn(('spigot', '26.4'), targets)
-        self.assertNotIn(('folia', '26.4'), targets)
+        self.assertIn(('paper', '26.4.1'), targets)
+        self.assertIn(('spigot', '26.4.1'), targets)
+        self.assertNotIn(('folia', '26.4.1'), targets)
         self.assertEqual(11, len(targets))
 
     def test_explicit_round_never_uses_existing_legacy_instances(self):

@@ -44,7 +44,7 @@
     "animus:bukkit-api-26.1.2",
     "animus:bukkit-api-26.2",
     "animus:bukkit-api-26.3",
-    "animus:bukkit-api-26.4"
+    "animus:bukkit-api-26.4.1"
   ],
   "serverTargets": [
     {

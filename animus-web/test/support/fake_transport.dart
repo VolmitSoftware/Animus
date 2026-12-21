@@ -187,7 +187,7 @@ FakeHandler serverHandler({
           'fingerprint': fingerprint,
           'animus': '1.0.0',
           'platform': 'paper',
-          'minecraft': '26.4',
+          'minecraft': '26.4.1',
         },
         headers: prove && challenge != null ? await proofHeaders(seed ?? fakeSeed, challenge, prefix: prefix) : const <String, String>{},
       );

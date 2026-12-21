@@ -21,7 +21,7 @@ import zipfile
 import multiplexor_workspace as mw
 
 
-VERSIONS = ('26.1.2', '26.2', '26.3', '26.4')
+VERSIONS = ('26.1.2', '26.2', '26.3', '26.4.1')
 JENKINS = 'https://hub.spigotmc.org/jenkins/job/BuildTools/'
 
 

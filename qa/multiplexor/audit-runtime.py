@@ -23,8 +23,8 @@ import sys
 import zipfile
 import multiplexor_workspace as mw
 
-VERSIONS = ('26.1.2', '26.2', '26.3', '26.4')
-# No Folia 26.4 build has been published and verified yet.
+VERSIONS = ('26.1.2', '26.2', '26.3', '26.4.1')
+# No Folia 26.4.1 build has been published and verified yet.
 FOLIA_VERSIONS = ('26.1.2', '26.2', '26.3')
 PHASES = ('prepare', 'recover-position', 'verify', 'combat', 'control', 'movement')
 DESCRIPTION = 'A Manager for all things NPC.'
@@ -44,7 +44,7 @@ class AuditError(Exception):
 
 def adapter(version):
     """The exact-version protocol-client adapter directory for a target."""
-    return {'26.3': 'v26_3', '26.4': 'v26_4'}.get(version, 'v26_1_26_2')
+    return {'26.3': 'v26_3', '26.4.1': 'v26_4'}.get(version, 'v26_1_26_2')
 
 
 def matrix(projects):
