@@ -143,7 +143,7 @@ def main():
             receipt.setdefault('variants',{})[label]={'runtime':str(jar),'runtimeSha256':sha(jar),'namespace':namespace,'metadata':fields,
                 'probeSha256':sha(probe),'runtimeClasspath':[str(compiled),str(jar)],'checks':records}
         variant('canonical',runtime,'art.arcane.animus')
-        run('custom-group-shadow-build',[source/'gradlew','--console=plain','--no-daemon','--max-workers=2',
+        run('custom-group-shadow-build',[source/'gradlew','--console=plain','--no-daemon',
             '--project-cache-dir',output/'gradle-project-cache',f'-PlocalVolmLibDirectory={volmlib}',f'-PprojectGroup={CUSTOM}',
             ':animus-api:jar',':bukkit:verifyArtifact'],cwd=source,timeout=600)
         built=list((source/'bukkit/build/libs').glob('*.jar'));require(len(built)==1,'Expected exactly one custom Shadow artifact')

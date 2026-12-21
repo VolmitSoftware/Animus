@@ -91,7 +91,6 @@ def provision(args, version, tools):
     environment = os.environ.copy()
     environment['JAVA_HOME'] = str(args.java_home)
     environment['PATH'] = str(args.java_home / 'bin') + os.pathsep + environment.get('PATH', '')
-    environment['JDK_JAVA_OPTIONS'] = '-Xmx4G -XX:ActiveProcessorCount=4'
     environment['MAVEN_OPTS'] = '-Dmaven.repo.local=' + str(version_root / 'maven-cache')
     environment['SPIGOT_BUILDTOOLS_URL'] = tools['artifactUrl']
     environment['GIT_TERMINAL_PROMPT'] = '0'

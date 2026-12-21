@@ -121,8 +121,11 @@ class EditorHotloadTest {
     private int listenerPort() { return service.listener().map(EditorListener::port).orElse(-1); }
 
     private String token() throws Exception {
+        return exchange(service.api().orElseThrow().parts().tokens().pair(EditorHarness.grant(EditorScope.DEFAULT_PAIRING)));
+    }
+
+    private String exchange(EditorTokens.Pairing<EditorScope> pairing) throws Exception {
         EditorApi api = service.api().orElseThrow();
-        EditorTokens.Pairing<EditorScope> pairing = api.parts().tokens().pair(EditorHarness.grant(EditorScope.DEFAULT_PAIRING));
         JsonObject body = new JsonObject();
         body.addProperty("tokenId", pairing.tokenId());
         body.addProperty("secret", pairing.secret());
@@ -253,13 +256,16 @@ class EditorHotloadTest {
             assertTrue(service.status().getFirst().contains(" | relay waits for the first pairing | "), service.status().getFirst());
             assertTrue(service.reach().endsWith("relay after pairing"), service.reach());
             assertEquals(0, agent.accepted(), "a server nobody paired opens no connection");
-            service.pair(EditorHarness.grant(EditorScope.DEFAULT_PAIRING));
-            await(() -> agent.accepted() == 1, "the relay connecting for the pairing");
-            assertFalse(token().isEmpty());
+            EditorService.PairingLink link = service.pair(EditorHarness.grant(EditorScope.DEFAULT_PAIRING));
+            await(() -> agent.accepted() > 0, "the relay connecting for the pairing");
+            assertFalse(exchange(link.pairing()).isEmpty());
             service.close();
+            // The silent agent never completes the handshake, so the client can retry before shutdown.
+            int beforeRestart = agent.accepted();
             service = new EditorService(runtime, harness.host, log::add, log::add);
             service.start();
-            await(() -> agent.accepted() == 2, "a paired server connecting at start");
+            assertEquals(link.pairing().tokenId(), service.api().orElseThrow().parts().tokens().list().getFirst().id());
+            await(() -> agent.accepted() > beforeRestart, "a paired server connecting at start");
         }
     }
 
