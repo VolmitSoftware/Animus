@@ -27,8 +27,8 @@ class ApiContractTest {
         assertThrows(IllegalArgumentException.class,()->new Capabilities.Invocation(handle,Optional.empty(),"é".repeat(32769),false,()->false,Optional.empty()));
         assertThrows(IllegalArgumentException.class,()->new RevisionToken(0,"0".repeat(64)));
     }
-    @Test void versionThreeIsTheContractVersionAndKeepsMajorOneModulesLoading(){
-        assertEquals(new Version(1,3,0),AnimusApi.API_VERSION);
+    @Test void apiVersionMatchesTheJarAndKeepsMajorOneModulesLoading(){
+        assertEquals(new Version(1,4,0),AnimusApi.API_VERSION);
         assertEquals("animus-api-"+AnimusApi.API_VERSION+"-SNAPSHOT.jar",java.nio.file.Path.of(System.getProperty("apiJar")).getFileName().toString(),"Published artifact version follows the contract version");
         assertTrue(new ApiRange(1,1).accepts(AnimusApi.API_VERSION));
     }

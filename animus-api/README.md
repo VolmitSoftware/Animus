@@ -1,6 +1,6 @@
 # animus-api
 
-The platform-neutral API of Animus, package `art.arcane.animus.api`: the NPC service (`NpcService`) that creates, edits, removes and drives NPCs, definition modules (`NpcModules`), definitions, and the contracts trusted Java modules implement (`TrustedModule`, capabilities, import converters, integration hooks). Java 25, no other dependencies. API version 1.3.0.
+The platform-neutral API of Animus, package `art.arcane.animus.api`: the NPC service (`NpcService`) that creates, edits, removes and drives NPCs, definition modules (`NpcModules`), definitions, and the contracts trusted Java modules implement (`TrustedModule`, capabilities, import converters, integration hooks). Java 25, no other dependencies. API version 1.4.0.
 
 ## Depending on it
 
@@ -15,7 +15,7 @@ dependencies {
 }
 ```
 
-Or build it locally with `./gradlew :animus-api:publishToMavenLocal`, which writes `art.arcane.animus:animus-api:1.3.0-SNAPSHOT` to `~/.m2/repository`.
+Or build it locally with `./gradlew :animus-api:publishToMavenLocal`, which writes `art.arcane.animus:animus-api:1.4.0-SNAPSHOT` to `~/.m2/repository`.
 
 The classes ship inside the Animus plugin and mod jars, so keep them out of your own jar. A Java module gets its service with `context.npcs()`; a Bukkit plugin also needs `animus-bukkit-api` and gets it through `AnimusNpcs`.
 

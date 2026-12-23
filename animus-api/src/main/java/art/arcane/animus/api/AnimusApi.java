@@ -23,6 +23,6 @@ package art.arcane.animus.api;
  */
 public final class AnimusApi {
     /** The contract version of this engine. */
-    public static final Version API_VERSION = new Version(1, 3, 0);
+    public static final Version API_VERSION = new Version(1, 4, 0);
     private AnimusApi() {}
 }

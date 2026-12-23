@@ -11,7 +11,7 @@ assert manifest['status']=='built'
 output=ROOT/'.qa/module-fixture-validation'/f'{time.time_ns()}-{os.getpid()}';libs=output/'lib';libs.mkdir(parents=True)
 sha=lambda path:hashlib.sha256(path.read_bytes()).hexdigest()
 api=Path(manifest['apiJar']);assert sha(api)==manifest['apiSha256']
-core=ROOT/'core/build/libs/core-0.1.0.jar';assert core.is_file()
+core=ROOT/'core/build/libs/core-0.1.1.jar';assert core.is_file()
 sources=[Path(__file__).resolve(),ROOT/'qa/modules/FixtureSmoke.java',ROOT/'qa/modules/build-fixtures.py',ROOT/'qa/modules/fixtures/src/example/animus/qa/ApiModule.java']
 inputs=[*sorted((ROOT/'.qa/next-modules/dependencies/lib').glob('*.jar')),core,api]
 # Explicit active core/API override pinned third-party dependencies of the earlier isolated draft.

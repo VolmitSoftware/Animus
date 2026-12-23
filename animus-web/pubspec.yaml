@@ -1,6 +1,6 @@
 name: animus_editor
 description: "Browser editor for Animus NPCs, behaviors, shops, GUIs, rigs and animations."
-version: 0.1.0
+version: 0.1.1
 publish_to: 'none'
 
 environment:

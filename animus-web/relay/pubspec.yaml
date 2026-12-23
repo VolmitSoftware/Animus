@@ -1,6 +1,6 @@
 name: animus_relay
 description: "In-memory WebSocket relay between Animus servers and the Animus web editor."
-version: 0.1.0
+version: 0.1.1
 publish_to: none
 
 environment:

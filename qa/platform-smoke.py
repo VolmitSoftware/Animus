@@ -20,7 +20,7 @@ import threading
 import time
 import urllib.request
 
-USER_AGENT = 'Animus/0.1.0 (https://github.com/VolmitSoftware/Animus)'
+USER_AGENT = 'Animus/0.1.1 (https://github.com/VolmitSoftware/Animus)'
 
 
 def fetch(url):

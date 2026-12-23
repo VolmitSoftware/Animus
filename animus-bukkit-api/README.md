@@ -1,6 +1,6 @@
 # animus-bukkit-api
 
-The Bukkit side of the Animus API: the `AnimusNpcs` service Bukkit's services manager holds while Animus runs (`art.arcane.animus.bukkit.api`), conversions between Bukkit types and the API's own (`BukkitNpcs`), and the NPC events (`art.arcane.animus.bukkit.event`). It builds on `animus-api` and shares its version, 1.3.0.
+The Bukkit side of the Animus API: the `AnimusNpcs` service Bukkit's services manager holds while Animus runs (`art.arcane.animus.bukkit.api`), conversions between Bukkit types and the API's own (`BukkitNpcs`), and the NPC events (`art.arcane.animus.bukkit.event`). It builds on `animus-api` and shares its version, 1.4.0.
 
 ## Depending on it
 
@@ -16,7 +16,7 @@ dependencies {
 }
 ```
 
-Or build both locally with `./gradlew :animus-api:publishToMavenLocal :animus-bukkit-api:publishToMavenLocal`, which writes `art.arcane.animus:animus-api:1.3.0-SNAPSHOT` and `art.arcane.animus:animus-bukkit-api:1.3.0-SNAPSHOT`.
+Or build both locally with `./gradlew :animus-api:publishToMavenLocal :animus-bukkit-api:publishToMavenLocal`, which writes `art.arcane.animus:animus-api:1.4.0-SNAPSHOT` and `art.arcane.animus:animus-bukkit-api:1.4.0-SNAPSHOT`.
 
 Declare Animus in `plugin.yml` with `depend: [Animus]` (or `softdepend` and check that the service is there), and leave the API classes out of your jar: the Animus plugin ships them.
 
