@@ -97,7 +97,7 @@ class ChaseRuntimeTest {
         until(harness, 600, (ViewerWatchRaceTest.Harness h) -> at(h).z() > 20, "the guard chases the newest goal once that plan is done");
     }
 
-    @Test void aMovingGoalIsPlannedAgainWhileTheGuardKeepsWalking() throws IOException {
+    @Test void aMovingGoalIsPlannedAgainWhileTheGuardKeepsWalking() throws Exception {
         ViewerWatchRaceTest.Harness harness = harness((int x, int y, int z) -> y < 64 ? Cell.SOLID : Cell.AIR);
         UUID first = harness.service.chase(NPC, goal(20.5, 64, 2.5), 4);
         until(harness, 400, (ViewerWatchRaceTest.Harness h) -> at(h).x() > 4, "the first walk starts");
@@ -108,6 +108,8 @@ class ChaseRuntimeTest {
             goalX += 2;
             harness.service.chase(NPC, goal(goalX, 64, 2.5), 4);
             for (int tick = 0; tick < 10; tick++) {
+                // A server gives the planner threads 50 ms per tick.
+                Thread.sleep(5);
                 harness.tick(1);
                 double now = at(harness).x();
                 if (now - last < 1e-6) stillTicks++;

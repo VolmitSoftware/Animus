@@ -101,6 +101,7 @@ class RuntimeFilesTest {
             CompletableFuture.runAsync(release::countDown, CompletableFuture.delayedExecutor(100, TimeUnit.MILLISECONDS));
             assertTrue(runtime.closeAndWait(java.time.Duration.ofSeconds(5)));
             try (DocumentStore reopened = new DocumentStore(root)) { assertNotNull(reopened.read("npcs/default/guard.json")); }
+            assertTrue(runtime.awaitFileQuiescence(java.time.Duration.ofSeconds(5)));
             runtime.start();
             assertEquals("Guard", runtime.npcs().find("guard").orElseThrow().name());
         } finally { release.countDown(); runtime.close(); }
