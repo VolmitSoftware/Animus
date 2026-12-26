@@ -9,5 +9,4 @@ rootProject.name = 'Animus'
 include(':animus-api', ':animus-bukkit-api', ':core', ':bukkit', ':converter')
 include(':npc-demo')
 project(':npc-demo').projectDir = file('examples/plugins/npc-demo')
-ext.animusRoot = settingsDir
-apply from: 'gradle/volmlib.settings.gradle'
+apply from: new File(settingsDir, 'gradle/volmlib.settings.gradle')

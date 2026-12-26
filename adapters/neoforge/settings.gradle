@@ -9,5 +9,4 @@ rootProject.name = 'animus-neoforge'
 include(':animus-api', ':core')
 project(':animus-api').projectDir = file('../../animus-api')
 project(':core').projectDir = file('../../core')
-ext.animusRoot = file('../..')
-apply from: '../../gradle/volmlib.settings.gradle'
+apply from: new File(settingsDir, '../../gradle/volmlib.settings.gradle').canonicalFile

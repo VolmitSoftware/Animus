@@ -3,7 +3,7 @@ import groovy.json.JsonSlurper
 Properties identity = new Properties()
 new File(project.ext.animusRoot, 'gradle.properties').withInputStream { InputStream stream -> identity.load(stream) }
 Map<String, String> values = [:]
-for (String key : ['projectId', 'projectName', 'projectGroup', 'projectVersion', 'minecraftVersion', 'volmLibVersion']) {
+for (String key : ['projectId', 'projectName', 'projectGroup', 'projectVersion', 'minecraftVersion']) {
     values[key] = providers.gradleProperty(key).getOrElse(identity.getProperty(key))
     if (values[key] == null || values[key].isBlank()) {
         throw new GradleException("${key} must not be blank")
