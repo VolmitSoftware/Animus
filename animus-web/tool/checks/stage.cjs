@@ -468,9 +468,13 @@ async function phone() {
       return null;
     });
     assert.strictEqual(await scroller(), 0, 'nothing to scroll');
+    await page.evaluate(() => document.addEventListener('scroll', event => { window.scrolled = event.target.scrollTop; }, {capture: true, passive: true}));
     const touch = await context.newCDPSession(page), [x, y] = centre(now.area);
-    await touch.send('Input.synthesizeScrollGesture', {x, y, yDistance: -80, gestureSourceType: 'touch'});
-    assert(await scroller() > 20, 'a swipe over the stage did not scroll the page');
+    const send = (type, ...points) => touch.send('Input.dispatchTouchEvent', {type, touchPoints: points.map(([left, top]) => ({x: left, y: top}))});
+    await send('touchStart', [x, y]);
+    for (let up = 8; up <= 80; up += 8) await send('touchMove', [x, y - up]);
+    await send('touchEnd');
+    await page.waitForFunction(() => window.scrolled > 20, null, {timeout: 3000}).catch(() => assert.fail('a swipe over the stage did not scroll the page'));
     assert.deepStrictEqual(problems, []);
     console.log('phone: a swipe over the stage scrolls the page');
   } finally {

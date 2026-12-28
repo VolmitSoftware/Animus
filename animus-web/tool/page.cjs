@@ -28,7 +28,9 @@ const headersFor = name => Object.fromEntries((hosting.headers || [])
   .flatMap(rule => rule.headers.map(({key, value}) => [key.toLowerCase(), value])));
 
 async function open({hosted = false, at = '/', width = 1440, height = 900, dark = true, coarse = false, density = coarse ? 3 : 1, locale, storage = {}, api, reducedMotion} = {}) {
-  const browser = await chromium.launch({headless: true, executablePath: process.env.BROWSER || undefined, args: ['--mute-audio', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']});
+  // Without the hinting flag a headless shell on Linux rounds each digit to
+  // whole pixels, so equal digits are not equally wide as they are in Chrome.
+  const browser = await chromium.launch({headless: true, executablePath: process.env.BROWSER || undefined, args: ['--mute-audio', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--font-render-hinting=none']});
   const context = await browser.newContext({
     viewport: {width, height}, deviceScaleFactor: density, colorScheme: dark ? 'dark' : 'light', hasTouch: coarse, isMobile: coarse, locale, reducedMotion,
   });
