@@ -19,7 +19,6 @@ import '../../parts/form/setting_row.dart';
 import '../../parts/form/time_row.dart';
 import '../../parts/game_colors.dart';
 import '../../parts/items/item_picker.dart';
-import '../../parts/pick/file_picker.dart';
 import '../../parts/pick/name_picker.dart';
 import '../../parts/pick/pick_field.dart';
 import '../../parts/text/expression_field.dart';
@@ -92,22 +91,20 @@ List<Widget> _lineSettings(ScriptScope scope, StepAt at, ConversationLine line) 
       scope.linePath(at, 'animation'),
       label: 'Animation',
       tip: 'A clip of the rig of the NPC, played while the line is said.',
-      control: (String id) => file.advanced
-          ? GuideField(
-              id: id,
-              label: 'Animation',
-              value: line.animation ?? '',
-              code: true,
-              profile: idProfile(const ValueRef.document(DocumentKind.animation)),
-              onChanged: (String next) => put('animation', (ConversationLine line) => line.animation = next.trim().isEmpty ? null : next.trim(), typing: true),
-            )
-          : FilePicker(id: id, kind: DocumentKind.animation, label: 'Animation', value: line.animation, placeholder: 'None', makes: false, opens: false, onChanged: (String? next) => put('animation', (ConversationLine line) => line.animation = next)),
+      control: (String id) => GuideField(
+        id: id,
+        label: 'Animation',
+        value: line.animation ?? '',
+        code: true,
+        profile: idProfile(const ValueRef.document(DocumentKind.animation)),
+        onChanged: (String next) => put('animation', (ConversationLine line) => line.animation = next.trim().isEmpty ? null : next.trim(), typing: true),
+      ),
     ),
   ];
 }
 
 /// The setting [key] of a check or an action at [path], a text.
-Widget _name(ScriptScope scope, String path, String key, String label, {FieldProfile? profile, bool code = false}) {
+Widget _name(ScriptScope scope, String path, String key, String label, {FieldProfile? profile}) {
   final FileContext file = scope.file;
   final String place = childPath('$path.arguments', key);
   return SettingRow(
@@ -118,7 +115,7 @@ Widget _name(ScriptScope scope, String path, String key, String label, {FieldPro
       id: id,
       label: label,
       value: asString(file.at(place)) ?? '',
-      code: code,
+      code: true,
       profile: profile ?? FieldProfile.none,
       onChanged: (String next) => file.edit(place, next, step: changeStep(label), coalesce: place),
     ),
@@ -166,7 +163,7 @@ List<Widget> _checkSettings(ScriptScope scope, StepAt at, ConversationBranch bra
         value: kind,
         options: <Pick<CheckKind>>[
           for (final CheckKind each in CheckKind.values)
-            if (each == kind || each != CheckKind.other && (file.advanced || each != CheckKind.expression)) Pick<CheckKind>(each, each == CheckKind.other ? actionLabel(branch.capability ?? '', const <String, Object?>{}) : each.label),
+            if (each == kind || each != CheckKind.other) Pick<CheckKind>(each, each == CheckKind.other ? actionLabel(branch.capability ?? '', const <String, Object?>{}) : each.label),
         ],
         onChanged: (CheckKind next) {
           if (next == kind) return;
@@ -177,14 +174,14 @@ List<Widget> _checkSettings(ScriptScope scope, StepAt at, ConversationBranch bra
       ),
     ),
     ...switch (kind) {
-      CheckKind.flag => <Widget>[_name(scope, path, 'name', 'Flag', profile: argumentProfile(flagCheck, 'name'), code: file.advanced), _scopeRow(scope, path)],
-      CheckKind.relationship => <Widget>[_name(scope, path, 'name', 'Flag', profile: argumentProfile(flagCheck, 'name'), code: file.advanced)],
+      CheckKind.flag => <Widget>[_name(scope, path, 'name', 'Flag', profile: argumentProfile(flagCheck, 'name')), _scopeRow(scope, path)],
+      CheckKind.relationship => <Widget>[_name(scope, path, 'name', 'Flag', profile: argumentProfile(flagCheck, 'name'))],
       CheckKind.quest => <Widget>[
-          _name(scope, path, 'name', 'Quest', profile: argumentProfile(questCheck, 'name'), code: file.advanced),
+          _name(scope, path, 'name', 'Quest', profile: argumentProfile(questCheck, 'name')),
           ..._stageRows(scope, path, branch.arguments),
           _scopeRow(scope, path),
         ],
-      CheckKind.permission => <Widget>[_name(scope, path, 'permission', 'Permission', code: file.advanced)],
+      CheckKind.permission => <Widget>[_name(scope, path, 'permission', 'Permission')],
       CheckKind.item => <Widget>[
           SettingRow(
             file,
@@ -261,14 +258,12 @@ const List<(String, String)> _firstActions = <(String, String)>[
 ];
 const String _startQuest = 'start-quest', _setStage = 'animus:set-quest-state';
 
-List<Pick<String>> _actions(ScriptScope scope, String now) {
+List<Pick<String>> _actions(ScriptScope scope) {
   bool first(String id) => _firstActions.any(((String, String) each) => each.$1 == id);
   return <Pick<String>>[
-    for (final (String id, String name) in _firstActions) Pick<String>(id, name, words: <String>[...actionKeywords(id, '')], group: scope.file.advanced ? 'Often used' : null),
-    if (scope.file.advanced)
-      for (final CapabilitySpec each in <CapabilitySpec>[...scope.steps.catalog.capabilitiesFor('action')]..sort((CapabilitySpec a, CapabilitySpec b) => actionGroupRank(actionGroup(a.id)).compareTo(actionGroupRank(actionGroup(b.id)))))
-        if (!first(each.id) && each.id != sayCapability && each.id != choicesCapability) Pick<String>(each.id, _actionName(scope, each.id), group: actionGroup(each.id), words: actionKeywords(each.id, each.description)),
-    if (!scope.file.advanced && now.isNotEmpty && !first(now)) Pick<String>(now, _actionName(scope, now)),
+    for (final (String id, String name) in _firstActions) Pick<String>(id, name, words: <String>[...actionKeywords(id, '')], group: 'Often used'),
+    for (final CapabilitySpec each in <CapabilitySpec>[...scope.steps.catalog.capabilitiesFor('action')]..sort((CapabilitySpec a, CapabilitySpec b) => actionGroupRank(actionGroup(a.id)).compareTo(actionGroupRank(actionGroup(b.id)))))
+      if (!first(each.id) && each.id != sayCapability && each.id != choicesCapability) Pick<String>(each.id, _actionName(scope, each.id), group: actionGroup(each.id), words: actionKeywords(each.id, each.description)),
   ];
 }
 
@@ -291,7 +286,7 @@ List<Widget> _actSettings(ScriptScope scope, StepAt at, ConversationAction actio
       file,
       '$path.capability',
       label: 'Action',
-      control: (String id) => PickField<String>(id: id, label: 'Action', value: now, shown: now.isEmpty ? null : _actionName(scope, now), placeholder: 'Pick an action', picks: () => _actions(scope.latest, now), onPicked: (String next) => _pickAction(scope, at, next)),
+      control: (String id) => PickField<String>(id: id, label: 'Action', value: now, shown: now.isEmpty ? null : _actionName(scope, now), placeholder: 'Pick an action', picks: () => _actions(scope.latest), onPicked: (String next) => _pickAction(scope, at, next)),
     ),
     if (now.isNotEmpty) ...capabilityRows(scope.steps, path, asMap(file.at(path)), most: 4),
   ];

@@ -33,6 +33,7 @@ class SettingGroup extends StatelessWidget implements SettingPlace {
     this.depth = 0,
     this.id,
     this.counts = true,
+    this.rowsTall,
     super.key,
   });
 
@@ -67,6 +68,13 @@ class SettingGroup extends StatelessWidget implements SettingPlace {
   /// Says "Set 2" beside the name. A list says how long it is instead, in
   /// its [summary].
   final bool counts;
+
+  /// How many rows it is tall while it is open, where that is not the number
+  /// of its settings.
+  final int? rowsTall;
+
+  /// How many rows it is tall now, its name included.
+  int get tall => 1 + (_isOpen(file.state.open[_id], const <Diagnostic>[]) ? rowsTall ?? _entries.length : 0);
 
   String get _id => idOf(file, tab: file.tab?.slug, label: id ?? label);
 
@@ -110,7 +118,7 @@ class SettingGroup extends StatelessWidget implements SettingPlace {
         if (wanted != null || (!file.finding && _isOpen(file.state.open[_id], problems))) file.state.open[_id] = true;
         return (file.state.open[_id], wanted, paths.map((String path) => editor.reveal.lights(file.kind, file.id, file.full(path))).nonNulls.firstOrNull);
       },
-      also: (file.key, _places, file.parts(paths), _Problems(problems), file.advanced, file.found, file.phone, also),
+      also: (file.key, _places, file.parts(paths), _Problems(problems), file.found, file.phone, also),
       builder: (BuildContext context, Editor editor, (bool?, String?, int?) now) => file.finding ? _found() : _group(problems, _isOpen(now.$1, problems)),
     );
   }

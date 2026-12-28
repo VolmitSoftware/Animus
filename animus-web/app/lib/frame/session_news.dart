@@ -2,8 +2,6 @@ import 'dart:async';
 
 import 'package:arcane_ui/workbench.dart';
 
-import '../logic/page/editor_mode.dart';
-import '../logic/page/hidden_kinds.dart';
 import '../model/server_binding.dart' show documentKey;
 import '../state/live_session.dart';
 import '../state/workspace_route.dart';
@@ -19,9 +17,7 @@ final class SessionNews {
 
   final Editor editor;
   late final StreamSubscription<LiveNotice> _notices;
-  final ArrivalNotices _arrivals = ArrivalNotices(window: const Duration(seconds: 10));
   LiveSession? _session;
-  StreamSubscription<List<DocumentRef>>? _arriving;
   StreamSubscription<List<UpdatedFile>>? _updating;
 
   /// Said while an apply runs. Kept until it is known whether a reminder
@@ -33,9 +29,6 @@ final class SessionNews {
     if (!identical(session, _session)) {
       _session = session;
       _held = null;
-      _arrivals.clear();
-      unawaited(_arriving?.cancel());
-      _arriving = session?.arrivals.listen(_arrived);
       unawaited(_updating?.cancel());
       _updating = session?.updates.listen(_updated);
       editor.reveal.forget();
@@ -73,22 +66,6 @@ final class SessionNews {
     );
   }
 
-  void _arrived(List<DocumentRef> files) {
-    if (editor.advanced) return;
-    final String? workspaceId = editor.store.workspace?.id;
-    final AdvancedNotice? notice = _arrivals.add(Arrival.server, <ArrivedDocument>[for (final DocumentRef file in files) (kind: file.kind, id: file.id)]);
-    if (notice == null || workspaceId == null) return;
-    editor.toasts.say(
-      notice.message,
-      act: 'Switch to Advanced',
-      onAct: () {
-        _arrivals.clear();
-        editor.view.setMode(EditorMode.advanced);
-        editor.go(notice.landing(workspaceId));
-      },
-    );
-  }
-
   /// The rows of what somebody else wrote are lit once.
   void _updated(List<UpdatedFile> files) {
     final DocumentRoute? open = editor.file;
@@ -97,7 +74,6 @@ final class SessionNews {
 
   Future<void> dispose() async {
     await _notices.cancel();
-    await _arriving?.cancel();
     await _updating?.cancel();
   }
 }

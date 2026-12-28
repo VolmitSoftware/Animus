@@ -53,7 +53,6 @@ void main() {
 
     Future<void> open([List<Object?>? actions]) async => page = await TestPage.open(
           at: clicks,
-          advanced: true,
           files: townFiles(<String, Object?>{
             if (actions != null)
               'gui/holograms/town/welcome.json': <String, Object?>{

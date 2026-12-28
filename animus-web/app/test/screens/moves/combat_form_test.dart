@@ -8,10 +8,9 @@ import 'moves.dart';
 
 const String combat = 'animus:combat', health = 'animus:health';
 
-Future<TestPage> openCombat({JsonMap modules = const <String, Object?>{}, JsonMap more = const <String, Object?>{}, JsonMap files = const <String, Object?>{}, bool advanced = false, double width = 1440}) => TestPage.open(
+Future<TestPage> openCombat({JsonMap modules = const <String, Object?>{}, JsonMap more = const <String, Object?>{}, JsonMap files = const <String, Object?>{}, double width = 1440}) => TestPage.open(
       files: filesOf(<String, Object?>{'npcs/town/guard.json': npcOf('Guard', modules: modules, more: more), ...files}),
       at: '/npc/town%2Fguard?tab=combat',
-      advanced: advanced,
       width: width,
     );
 
@@ -42,7 +41,7 @@ const JsonMap fighter = <String, Object?>{
 
 void main() {
   test('more items than the common weapons can have a damage of their own', () async {
-    final TestPage page = await openCombat(advanced: true, modules: <String, Object?>{
+    final TestPage page = await openCombat(modules: <String, Object?>{
       combat: <String, Object?>{
         'enabled': true,
         'melee': <String, Object?>{
@@ -70,7 +69,7 @@ void main() {
     await page.close();
   });
 
-  test('Simple asks whether it fights, whom, and whether it can be hurt', () async {
+  test('the first rows ask whether it fights, whom, and whether it can be hurt', () async {
     final TestPage page = await openCombat();
     page.driver.role('combobox', 'Who it fights').mustBeGone();
     page.driver.field('Max health').mustBeGone();
@@ -147,8 +146,8 @@ void main() {
     await page.close();
   });
 
-  test('Advanced shows a group for each part of both modules', () async {
-    final TestPage page = await openCombat(advanced: true, modules: <String, Object?>{
+  test('each part of both modules has a group', () async {
+    final TestPage page = await openCombat(modules: <String, Object?>{
       ...fighter,
       health: <String, Object?>{'killable': true},
     });
@@ -160,7 +159,7 @@ void main() {
   });
 
   test('a number of an attack goes in with its section and out with it', () async {
-    final TestPage page = await openCombat(advanced: true, modules: fighter);
+    final TestPage page = await openCombat(modules: fighter);
     await openGroup(page, 'Melee');
     await typeIn(page, 'Reach', '4.5');
     expect(fights(page)['melee'], <String, Object?>{'reach': 4.5});
@@ -170,7 +169,7 @@ void main() {
   });
 
   test('the return point takes the place of the NPC', () async {
-    final TestPage page = await openCombat(advanced: true, modules: fighter);
+    final TestPage page = await openCombat(modules: fighter);
     await openGroup(page, 'Avoidance');
     await page.press('Set return point');
     expect(asMap(asMap(fights(page)['avoidance'])['returnPoint'])['world'], 'world');
@@ -179,7 +178,7 @@ void main() {
   });
 
   test('keys that no row knows stay and can be edited', () async {
-    final TestPage page = await openCombat(advanced: true, modules: const <String, Object?>{
+    final TestPage page = await openCombat(modules: const <String, Object?>{
       combat: <String, Object?>{'enabled': true, 'mystery': 3},
     });
     expect(page.driver.tab(RegExp('^Combat')).words, 'Combat 1');
@@ -190,7 +189,7 @@ void main() {
   });
 
   test('Remove combat acts at once and can be undone', () async {
-    final TestPage page = await openCombat(advanced: true, modules: fighter);
+    final TestPage page = await openCombat(modules: fighter);
     await page.press('Remove combat');
     expect(npc(page).containsKey('modules'), isFalse);
     page.driver.text('Undo').first.tap();
@@ -221,15 +220,15 @@ void main() {
     await page.close();
   });
 
-  test('Find a setting opens the group of a hit in Advanced', () async {
-    final TestPage page = await openCombat(advanced: true, modules: fighter);
+  test('Find a setting opens the group of a hit', () async {
+    final TestPage page = await openCombat(modules: fighter);
     await typeIn(page, 'Find a setting', 'leash');
     page.driver.field(RegExp('^Leash|^Territory|^Chase')).mustExist();
     await page.close();
   });
 
   test('the tab reads at the width of a phone', () async {
-    final TestPage page = await openCombat(advanced: true, width: 390, modules: <String, Object?>{
+    final TestPage page = await openCombat(width: 390, modules: <String, Object?>{
       ...fighter,
       health: <String, Object?>{'killable': true},
     });

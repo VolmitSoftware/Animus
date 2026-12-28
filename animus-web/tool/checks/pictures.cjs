@@ -18,7 +18,7 @@ const icon = (page, item) => page.getByRole('main').locator(`img[data-item="mine
 
 /** Opens the guard while what [lost] matches does not arrive, runs [steps], and lets it arrive. */
 async function check(name, lost, steps) {
-  const {browser, context, page, problems} = await open({hosted: true, storage: {'animus.mode': 'advanced'}});
+  const {browser, context, page, problems} = await open({hosted: true});
   try {
     let down = true;
     const failed = [];

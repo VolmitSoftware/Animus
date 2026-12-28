@@ -178,7 +178,6 @@ class _SpotListState extends State<SpotList> {
         noun: 'point',
         max: widget.max,
         nothing: 'It comes back where it stands',
-        also: _form.file.advanced,
         blank: () => _fresh(_form.file, last: _latest.isEmpty ? null : asMap(_latest.last)),
         item: (int index, Object? spot) => OrderedItem(
           'Point ${index + 1}',

@@ -4,7 +4,6 @@ import 'package:arcane_ui/workbench.dart';
 
 import '../../frame/editor_scope.dart';
 import '../../logic/gui/gui_expression.dart';
-import '../../logic/gui/gui_text.dart' show guiTextRuns;
 import '../../logic/inspect/schema_fields.dart' show FieldOption;
 import '../../logic/plural.dart';
 import '../../logic/suggest/completion_item.dart';
@@ -12,7 +11,6 @@ import '../../logic/suggest/completion_sources.dart';
 import '../../logic/suggest/field_profile.dart';
 import '../../logic/suggest/text_completion.dart';
 import '../../logic/suggest/text_hints.dart';
-import '../../mc/npc/mc_text.dart' show McTextRun;
 import '../form/json_field.dart' show FaultLine;
 import '../game_colors.dart';
 import 'guide_names.dart';
@@ -85,7 +83,7 @@ class _GuideFieldState extends State<GuideField> {
 
   Editor? _editor;
   CompletionSources _sources = CompletionSources.empty;
-  bool _simple = false, _failed = false;
+  bool _failed = false;
 
   CaretText? _now;
   bool _typed = false, _typing = false, _writing = false, _focused = false;
@@ -124,10 +122,9 @@ class _GuideFieldState extends State<GuideField> {
     final Editor? editor = _editor;
     if (editor == null || widget.profile.isNone) return false;
     final CompletionSources sources = editor.names.sources;
-    final bool simple = !editor.advanced, failed = editor.names.failed;
-    if (identical(sources, _sources) && simple == _simple && failed == _failed) return false;
+    final bool failed = editor.names.failed;
+    if (identical(sources, _sources) && failed == _failed) return false;
     _sources = sources;
-    _simple = simple;
     _failed = failed;
     return true;
   }
@@ -289,18 +286,16 @@ class _GuideFieldState extends State<GuideField> {
         _stops = const <TabStop>[];
         _now = null;
       } else {
-        final CaretText? there = _control.value;
-        // In Simple the field showed the text without its tags.
-        _now = there?.text == widget.value ? there : CaretText.atEnd(widget.value);
+        _now = _control.value ?? CaretText.atEnd(widget.value);
       }
     });
     widget.onFocus?.call(on);
   }
 
-  Widget _field(KeyHandler? keys, BoxSemantics semantics, List<CaretMark> marks, String shown) {
+  Widget _field(KeyHandler? keys, BoxSemantics semantics, List<CaretMark> marks) {
     final Widget field = WorkText(
       id: widget.id,
-      value: shown,
+      value: widget.value,
       onChanged: _changed,
       control: _control,
       label: widget.label,
@@ -336,11 +331,9 @@ class _GuideFieldState extends State<GuideField> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.profile.isNone && widget.suggestions.isEmpty) return _field(null, const BoxSemantics(), const <CaretMark>[], widget.value);
+    if (widget.profile.isNone && widget.suggestions.isEmpty) return _field(null, const BoxSemantics(), const <CaretMark>[]);
     final CompletionEnv env = _env(context);
     _find(env);
-    final String text = widget.value;
-    final bool plain = _simple && widget.profile.miniMessage && !_focused && (text.contains('<') || text.contains('&') || text.contains('§'));
     final CaretText? now = _now;
     return WorkSuggest<CompletionItem>(
       label: _result.title.isEmpty ? widget.label ?? 'Values' : _result.title,
@@ -352,7 +345,7 @@ class _GuideFieldState extends State<GuideField> {
       at: _whole ? null : () => _control.area,
       onAsked: () => setState(() => _wanted = true),
       onChosen: _choose,
-      builder: (KeyHandler keys, BoxSemantics semantics) => _field(keys, semantics, plain ? const <CaretMark>[] : _marks(context, env, text), plain ? guiTextRuns(text, sample: false).map((McTextRun run) => run.text).join() : text),
+      builder: (KeyHandler keys, BoxSemantics semantics) => _field(keys, semantics, _marks(context, env, widget.value)),
     );
   }
 }

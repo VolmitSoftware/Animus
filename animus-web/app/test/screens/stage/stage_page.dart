@@ -33,13 +33,8 @@ final class DrawnStages {
   }
 }
 
-/// Both ways the editor is used, for tests of what is there in each.
-const List<(String, double, bool)> pages = <(String, double, bool)>[
-  ('1440 px, Simple', 1440, false),
-  ('1440 px, Advanced', 1440, true),
-  ('390 px, Simple', 390, false),
-  ('390 px, Advanced', 390, true),
-];
+/// A wide window and a phone, for tests of what is there in each.
+const List<(String, double)> pages = <(String, double)>[('1440 px', 1440), ('390 px', 390)];
 
 /// Files of a workspace by their place in the data folder.
 Map<String, Uint8List> filesOf(Map<String, Object?> json) => <String, Uint8List>{for (final MapEntry<String, Object?> each in json.entries) each.key: utf8.encode(jsonEncode(each.value))};

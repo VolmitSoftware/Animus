@@ -14,8 +14,8 @@ void main() {
 
   JsonMap json([String id = 'town:market']) => page.json(DocumentKind.shop, id)! as JsonMap;
   JsonMap shopModule(String id) => asMap(asMap(asMap(page.json(DocumentKind.npc, id))['modules'])['animus:shop']);
-  Future<void> open({String at = market, double width = 1440, bool advanced = true, Map<String, Object?> more = const <String, Object?>{}}) async =>
-      page = await TestPage.open(at: at, files: townFiles(more), advanced: advanced, width: width);
+  Future<void> open({String at = market, double width = 1440, Map<String, Object?> more = const <String, Object?>{}}) async =>
+      page = await TestPage.open(at: at, files: townFiles(more), width: width);
   Future<void> tap(Pattern button) async {
     page.driver.button(button).tap();
     await page.settle();
@@ -39,7 +39,7 @@ void main() {
   }
 
   test('should write the title, and close and open the shop', () async {
-    await open(advanced: false);
+    await open();
     await edit('Title', '&aFair');
     expect(json()['title'], '&aFair');
     await radio('Closed');
@@ -52,9 +52,9 @@ void main() {
   });
 
   test('should let an NPC open the shop, and take it off again', () async {
-    await open(advanced: false);
+    await open();
     page.driver.text('Nobody yet').mustExist();
-    await tap('Add NPC');
+    await tap('Add NPC or trait group');
     page.driver.option(RegExp('^Greeter')).last.tap();
     await page.settle();
     expect(shopModule('examples/greeter')['shop'], 'town:market');
@@ -133,14 +133,6 @@ void main() {
     await tap('Remove Chest 1');
     expect(json().containsKey('containers'), isFalse);
     page.driver.mustBeSound();
-  });
-
-  test('should keep windows, rules and pages out of Simple', () async {
-    await open(advanced: false);
-    for (final String name in <String>['Window', 'Rules', 'Pages', 'Chests']) {
-      page.driver.button(RegExp('^$name')).mustBeGone();
-    }
-    page.driver.text(RegExp('advanced settings are set')).mustExist();
   });
 
   test('should say in the Library how many offers a shop has and who opens it', () async {

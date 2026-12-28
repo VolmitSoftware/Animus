@@ -79,7 +79,7 @@ void main() {
   });
 
   test('should answer above the buttons at the lower edge of the work', () async {
-    page = await TestPage.open(at: greeter, advanced: true);
+    page = await TestPage.open(at: greeter);
     page.driver.button('Show code').tap();
     await page.settle();
     page.driver
@@ -120,18 +120,17 @@ void main() {
   });
 
   test('should name a file whose code is typed but not used, and lead to that code', () async {
-    page = await TestPage.open(at: '$greeter?view=code', advanced: true);
+    page = await TestPage.open(at: '$greeter?view=code');
     page.driver.field(RegExp('^Code of')).edit('{ "name": ');
     await page.settle();
     page.driver.text(RegExp('^The code of Greeter is not used yet')).mustBeGone();
     page.driver.role('contentinfo').button(RegExp('problem')).mustBeGone();
     page.driver.text('The file ends early: a value is missing').mustExist();
-    page.driver.role('radio', 'Simple').tap();
+    page.driver.button('Hide code').tap();
     await page.go('/npcs');
     page.driver.text(RegExp('^The code of Greeter is not used yet')).mustExist();
     page.driver.button('Open code').tap();
     await page.settle();
-    expect(page.editor.advanced, isTrue, reason: 'Simple has no code view');
     expect(page.address, '$greeter?view=code');
     page.driver.button('Discard').tap();
     await page.settle();

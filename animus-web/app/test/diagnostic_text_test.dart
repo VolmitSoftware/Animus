@@ -1,6 +1,5 @@
 import 'package:animus_editor/logic/diagnostic_text.dart';
 import 'package:animus_editor/model/animus_document.dart';
-import 'package:animus_editor/model/document_kind.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -19,28 +18,12 @@ void main() {
   });
 
   test('should leave the name to the label in the row of the field', () {
-    expect(rowSentence(error(r'$.uuid', 'is required'), advanced: true), 'Required');
-    expect(rowSentence(error(r'$.stepHeight', 'expected at most 1.0'), advanced: true), 'Expected at most 1');
-    expect(rowSentence(error(r'$.order', 'expected one of [ascend, descend]'), advanced: true), 'Not one of the choices');
-    expect(rowSentence(error(r'$.order', 'expected one of [ascend, descend]'), advanced: true, missing: true), 'Required');
-    expect(rowSentence(error(r'$.jitter', 'is not allowed with order wander'), advanced: true), 'Not allowed with order wander');
-    expect(rowSentence(const Diagnostic(DiagnosticSeverity.warning, r'$.commands', 'runs commands: add "town" to commandNamespaces', code: 'command-allow-list'), advanced: false),
-        'Runs commands. Edit in Advanced to see how.');
+    expect(rowSentence(error(r'$.uuid', 'is required')), 'Required');
+    expect(rowSentence(error(r'$.stepHeight', 'expected at most 1.0')), 'Expected at most 1');
+    expect(rowSentence(error(r'$.order', 'expected one of [ascend, descend]')), 'Not one of the choices');
+    expect(rowSentence(error(r'$.order', 'expected one of [ascend, descend]'), missing: true), 'Required');
+    expect(rowSentence(error(r'$.jitter', 'is not allowed with order wander')), 'Not allowed with order wander');
     expect(diagnosticSentence(error(r'$.turnIn', 'is required'), field: 'Turn in to'), 'Turn in to is required');
-  });
-
-  test('should never name in Simple a field Simple does not show', () {
-    final Diagnostic uuid = error(r'$.uuid', 'is required');
-    expect(problemSentence(uuid, DocumentKind.npc, advanced: true), 'UUID is required');
-    expect(problemSentence(uuid, DocumentKind.npc, advanced: false), 'A setting Simple does not show needs a fix.');
-    expect(problemSentence(error(r'$.owner', 'Expected a lowercase UUID.'), DocumentKind.npc, advanced: false), isNot(contains('Owner')));
-    expect(problemSentence(error(r'$.position.pitch', 'expected at most 90'), DocumentKind.npc, advanced: false), isNot(contains('Pitch')));
-    expect(problemSentence(error(r'$.name', 'is required'), DocumentKind.npc, advanced: false), 'Name is required', reason: 'Simple shows the name');
-    expect(problemSentence(error(r'$.position.world', 'is required'), DocumentKind.npc, advanced: false), 'World is required');
-    expect(simpleHides(DocumentKind.npc, r'$.modules["animus:navigation"].speed'), isFalse, reason: 'Movement shows it');
-    expect(simpleHides(DocumentKind.npc, r'$.modules["town:custom"].x'), isTrue, reason: 'a module without a tab is on Modules, in Advanced');
-    expect(simpleHides(DocumentKind.shop, r'$.title'), isFalse);
-    expect(simpleHides(DocumentKind.shop, r'$.schemaVersion'), isTrue);
   });
 
   test('should say where a file that is not a JSON object stops being one', () {
@@ -68,16 +51,14 @@ void main() {
     expect(groupRepeats(<Diagnostic>[error(r'$.lines[0]', 'expected a string')]).single.message, 'expected a string');
   });
 
-  test('should keep the config instruction with its ids and keys for Advanced only', () {
+  test('should keep the config instruction with its ids and keys', () {
     const Diagnostic note = Diagnostic(
       DiagnosticSeverity.warning,
       r'$.pages[0].buy["10"].commands',
       'runs commands, so the server refuses this shop until config.toml allows it: add "town" to commandNamespaces, or "town:market" to commandBehaviors, under [behaviors.actions]',
       code: 'command-allow-list',
     );
-    expect(diagnosticSentenceIn(note, advanced: true), diagnosticSentence(note));
-    expect(diagnosticSentenceIn(note, advanced: false), 'Commands: runs commands, so the server refuses this shop until config.toml allows it. Edit in Advanced to see how.');
-    expect(diagnosticSentenceIn(error(r'$.name', 'is required'), advanced: false), 'Name is required');
+    expect(diagnosticSentence(note), 'Commands: ${note.message}');
   });
 
   test('should call a document valid unless problems show or wait to show', () {

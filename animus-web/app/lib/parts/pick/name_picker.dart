@@ -18,7 +18,7 @@ import 'pick_field.dart';
 final RegExp _gameId = RegExp(r'^[a-z0-9_.-]+(:[a-z0-9_./-]+)?$');
 
 /// Something of the game by its name: a creature, an effect, a particle. It
-/// writes the id with its namespace. Advanced takes an id that no list has.
+/// writes the id with its namespace. It also takes an id that no list has.
 class NamePicker extends StatelessWidget {
   const NamePicker({required this.registry, required this.value, required this.onChanged, required this.label, this.id, this.required = false, this.disabled = false, this.placeholder = 'None', this.adds = false, super.key});
 
@@ -43,10 +43,10 @@ class NamePicker extends StatelessWidget {
   Widget build(BuildContext context) {
     final String? current = value == null || value!.isEmpty ? null : withNamespace(value!);
     final bool sounds = registry == RegistryKind.sound;
-    return Watch<(List<String>, bool, bool, bool)>(
-      read: (Editor editor) => (editor.names.sources.registry(registry), editor.names.loading, editor.names.failed, editor.advanced),
+    return Watch<(List<String>, bool, bool)>(
+      read: (Editor editor) => (editor.names.sources.registry(registry), editor.names.loading, editor.names.failed),
       also: (current, disabled, label),
-      builder: (BuildContext context, Editor editor, (List<String>, bool, bool, bool) now) => PickField<String>(
+      builder: (BuildContext context, Editor editor, (List<String>, bool, bool) now) => PickField<String>(
         id: id,
         label: label,
         value: current,
@@ -57,17 +57,17 @@ class NamePicker extends StatelessWidget {
         loading: now.$2,
         failed: now.$3 ? 'Names did not load' : null,
         onRetry: editor.names.retry,
-        picks: () => _picks(now.$1, advanced: now.$4, grouped: sounds),
-        typed: now.$4 ? (String text) => _gameId.hasMatch(text) ? withNamespace(text) : null : null,
+        picks: () => _picks(now.$1, grouped: sounds),
+        typed: (String text) => _gameId.hasMatch(text) ? withNamespace(text) : null,
         onPicked: onChanged,
         onCleared: required || adds ? null : () => onChanged(null),
       ),
     );
   }
 
-  List<Pick<String>> _picks(List<String> ids, {required bool advanced, required bool grouped}) {
+  List<Pick<String>> _picks(List<String> ids, {required bool grouped}) {
     final List<Pick<String>> picks = <Pick<String>>[
-      for (final String each in ids) Pick<String>(withNamespace(each), nameOf(registry, withNamespace(each)), words: <String>[each], group: grouped ? soundGroup(each) : null, detail: advanced ? each : null),
+      for (final String each in ids) Pick<String>(withNamespace(each), nameOf(registry, withNamespace(each)), words: <String>[each], group: grouped ? soundGroup(each) : null, detail: each),
     ];
     return grouped ? (picks..sort((Pick<String> a, Pick<String> b) => a.group == b.group ? a.name.compareTo(b.name) : a.group!.compareTo(b.group!))) : picks;
   }

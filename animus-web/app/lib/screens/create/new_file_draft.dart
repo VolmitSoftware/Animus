@@ -263,7 +263,7 @@ final class NewFileDraft {
     final AnimusDocument checked = validateSource(DocumentLocation(made.kind, made.id), made.path!, made.source!, _store.schemas);
     for (final Diagnostic each in checked.diagnostics) {
       final Object? value = readIn(checked.json, parseJsonPath(each.path) ?? const <JsonStep>[]);
-      if (each.severity == DiagnosticSeverity.error && value is String && value.trim() == typed) return rowSentence(each, advanced: _editor.advanced);
+      if (each.severity == DiagnosticSeverity.error && value is String && value.trim() == typed) return rowSentence(each);
     }
     return null;
   }

@@ -25,7 +25,7 @@ void main() {
 
   /// Opens the workspace of the examples at its Server tab, beside a server
   /// that [fill] puts files on.
-  Future<void> open({bool paired = true, bool advanced = false, double width = 1440, void Function(MiniServer server)? fill, Map<String, Uint8List>? files}) async {
+  Future<void> open({bool paired = true, double width = 1440, void Function(MiniServer server)? fill, Map<String, Uint8List>? files}) async {
     server = MiniServer();
     fill?.call(server);
     network = FakeNetwork(serverHandler(rest: (ApiRequest request) => server.handle(request)));
@@ -37,7 +37,6 @@ void main() {
         for (final MapEntry<String, Uint8List> file in fixtureFiles('export').entries)
           if (!file.key.contains('text-animations')) file.key: file.value,
       },
-      advanced: advanced,
       width: width,
       hostOf: (String address, WorkspaceRecords records) {
         final MemoryHost host = MemoryHost(address: address, records: records, folder: siteFolder, transports: (ConnectionPath path, String url, String fingerprint) => network.open(path, url));
@@ -151,8 +150,8 @@ void main() {
     page.driver.text(RegExp('longer than 16')).mustBeGone();
   });
 
-  test('should send only what is ticked in Advanced, and let the server check first', () async {
-    await open(advanced: true);
+  test('should send only what is ticked, and let the server check first', () async {
+    await open();
     page.driver.field(RegExp('^Search')).last.edit('greeter');
     await page.settle();
     await tap(page.driver.button('Check'));
@@ -167,7 +166,7 @@ void main() {
   });
 
   test('should show the difference of a file and let it be decided there', () async {
-    await open(fill: other, advanced: true);
+    await open(fill: other);
     await tap(page.driver.byId('npc:examples/greeter'));
     page.driver.heading(RegExp('^Compare')).mustExist();
     page.driver.text('"Doorman"').mustExist();
@@ -201,7 +200,7 @@ void main() {
   });
 
   test('should fit a phone', () async {
-    await open(width: 390, advanced: true, fill: other);
+    await open(width: 390, fill: other);
     page.driver.mustBeSound();
   });
 }

@@ -13,7 +13,7 @@ void main() {
 
   /// Opens the fixture and picks [names] in the list with Ctrl.
   Future<void> pick(List<String> names, {double width = 1440}) async {
-    page = await TestPage.open(files: folderOf('npc_browser'), at: '/npc/crier', advanced: true, width: width);
+    page = await TestPage.open(files: folderOf('npc_browser'), at: '/npc/crier', width: width);
     for (final String name in names) {
       page.cast.link(name).tap(control: true);
       await page.settle();
@@ -93,7 +93,7 @@ void main() {
   });
 
   test('should read what only the server has, and spawn there at once', () async {
-    final LivePage live = await LivePage.open(at: '/npcs', advanced: true, withToken: spawner);
+    final LivePage live = await LivePage.open(at: '/npcs', withToken: spawner);
     page = live.page;
     page.cast.link('Guard').tap(control: true);
     page.cast.link('Baker').tap(control: true);

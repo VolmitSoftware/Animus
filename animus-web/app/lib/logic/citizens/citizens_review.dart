@@ -80,14 +80,11 @@ Map<String, String> citizensNames(CitizensPreview preview) {
 final RegExp _npcWarning = RegExp(r'^citizens-(\d+): (.*)$');
 final RegExp _pointer = RegExp(r'^(/[^\s:]*):? ');
 
-/// The Citizens field a converter pointer names: its saves.yml key path in
-/// Advanced (`traits.dropstrait.drops.2`), the trait or setting in Simple
-/// ("dropstrait trait"); null for the whole NPC.
-String? warningField(String pointer, {required bool advanced}) {
-  final List<String> parts = <String>[for (final String part in pointer.split('/')) if (part.isNotEmpty) part];
-  if (parts.isEmpty) return null;
-  if (advanced) return parts.join('.');
-  return parts.first == 'traits' && parts.length > 1 ? '${parts[1]} trait' : parts.first;
+/// The Citizens field a converter pointer names, as its key path in saves.yml
+/// (`traits.dropstrait.drops.2`); null for the whole NPC.
+String? warningField(String pointer) {
+  final String path = pointer.split('/').where((String part) => part.isNotEmpty).join('.');
+  return path.isEmpty ? null : path;
 }
 
 /// What a definition has to get before an NPC can spawn.
@@ -104,7 +101,7 @@ String _missing(String path, String problem) => switch (path) {
 /// ..." in place of `citizens-3: /traits/text: ...`, naming the field as
 /// [warningField] does. Warnings about the whole save stay as written. The
 /// converter's own text stays as it is for the report files.
-String plainWarning(String warning, Map<String, String> names, {bool advanced = true}) {
+String plainWarning(String warning, Map<String, String> names) {
   final RegExpMatch? match = _npcWarning.firstMatch(warning);
   if (match == null) return warning;
   final String key = match.group(1)!;
@@ -112,7 +109,7 @@ String plainWarning(String warning, Map<String, String> names, {bool advanced = 
   String? field;
   final RegExpMatch? pointer = _pointer.firstMatch(text);
   if (pointer != null) {
-    field = warningField(pointer.group(1)!, advanced: advanced);
+    field = warningField(pointer.group(1)!);
     text = text.substring(pointer.end);
   } else if (text.startsWith(r'$.')) {
     // A definition with mistakes: `$.path: problem; $.path: problem`.

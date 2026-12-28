@@ -41,7 +41,7 @@ final Set<String> _known = <String>{...npcLaidOut, ...importRecordKeys};
 /// Every row of the tab More.
 final List<SettingEntry> moreSettings = <SettingEntry>[
   ...attributeSettings(AttributePlace.other, tab: _tab, group: _attributes, docs: Docs.npcAppearance),
-  const SettingEntry(r'$.modules', 'Modules', tab: _tab, group: _modules, advanced: true, words: <String>['plugin', 'import', 'citizens', 'shopkeepers', 'denizen', 'add module'], docs: Docs.npc, counts: _hasOtherModule),
+  const SettingEntry(r'$.modules', 'Modules', tab: _tab, group: _modules, words: <String>['plugin', 'import', 'citizens', 'shopkeepers', 'denizen', 'add module'], docs: Docs.npc, counts: _hasOtherModule),
 ];
 
 bool _otherAttribute(String id) => attributePlace(id) == AttributePlace.other;
@@ -74,7 +74,7 @@ class MoreTab extends StatelessWidget {
         if (!_known.contains(key) && key != 'skins') key,
     ];
     final int set = rest.where(root.containsKey).length;
-    return TabColumn(<Widget>[
+    return TabColumn(file, <Widget>[
       if (attributes)
         SettingGroup(
           file,

@@ -4,7 +4,6 @@ import 'dart:math' as math;
 import 'package:arcane_ui/arcane_ui.dart';
 import 'package:arcane_ui/workbench.dart';
 
-import '../logic/page/editor_mode.dart';
 import '../logic/page/shortcuts.dart';
 import '../logic/plural.dart';
 import '../logic/words.dart';
@@ -45,14 +44,7 @@ class Toolbar extends StatelessWidget {
           middle: now.phone ? null : _Search(onPressed: () => _search(editor)),
           end: <Widget>[
             if (now.phone)
-              WorkToolButton(WorkTool('Search files and settings', id: searchButtonId, icon: ArcaneIcon.search, onPressed: () => _search(editor)))
-            else
-              WorkChoice<EditorMode>(
-                label: 'Mode',
-                value: now.mode,
-                options: const <WorkOption<EditorMode>>[WorkOption<EditorMode>(EditorMode.simple, 'Simple'), WorkOption<EditorMode>(EditorMode.advanced, 'Advanced')],
-                onChanged: editor.view.setMode,
-              ),
+              WorkToolButton(WorkTool('Search files and settings', id: searchButtonId, icon: ArcaneIcon.search, onPressed: () => _search(editor))),
           ],
           tools: WorkTools(_tools(editor, now), more: 'More'),
         ),
@@ -77,20 +69,11 @@ class Toolbar extends StatelessWidget {
             disabledBecause: now.redo == null ? 'Nothing to redo' : null,
           ),
         ],
-        if (now.phone)
-          WorkTool(
-            'Advanced',
-            icon: ArcaneIcon.slidersHorizontal,
-            priority: -1,
-            startsGroup: true,
-            pressed: now.mode == EditorMode.advanced,
-            onPressed: () => editor.view.setMode(now.mode == EditorMode.advanced ? EditorMode.simple : EditorMode.advanced),
-          ),
         WorkTool(
           'Theme',
           icon: now.dark ? ArcaneIcon.moon : ArcaneIcon.sun,
           priority: now.narrow ? -1 : 1,
-          startsGroup: now.inside && !now.phone,
+          startsGroup: now.inside,
           menu: <ArcaneMenuItem>[
             for (final ThemeChoice each in ThemeChoice.values)
               MenuItemRadio(label: each.label, group: 'theme', value: each.name, selected: now.theme == each, onChanged: (String _) => editor.view.setTheme(each)),
@@ -130,7 +113,6 @@ class Toolbar extends StatelessWidget {
       dockShown: editor.narrow ? editor.view.dockDrawer : editor.view.dockOpen,
       undo: inside && store.canUndo ? store.undoLabel ?? '' : null,
       redo: inside && store.canRedo ? store.redoLabel ?? '' : null,
-      mode: editor.view.mode,
       theme: editor.view.theme,
       dark: isDark(editor),
       changes: changes,
@@ -152,7 +134,6 @@ typedef _Facts = ({
   bool dockShown,
   String? undo,
   String? redo,
-  EditorMode mode,
   ThemeChoice theme,
   bool dark,
   int changes,

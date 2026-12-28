@@ -35,27 +35,20 @@ void main() {
     expect(dryRun(greeter, DryRunInputs.start('click').withTrigger('click').withoutLast()).runs, hasLength(1));
   });
 
-  test('should name a sound plainly for Simple and by its key otherwise', () {
+  test('should name a sound by its key', () {
     final JsonMap bell = <String, Object?>{
       'entry': 'main',
       'routines': <String, Object?>{
         'main': <String, Object?>{'type': 'action', 'capability': 'animus:play-sound', 'arguments': <String, Object?>{'sound': 'minecraft:block.note_block.chime'}},
       },
     };
-    String said({required bool plain}) => dryRun(bell, DryRunInputs.start(null), plain: plain).runs.single.steps.single.text;
-    expect(said(plain: true), 'Plays sound note block chime.');
-    expect(said(plain: false), 'Plays sound minecraft:block.note_block.chime.');
+    expect(dryRun(bell, DryRunInputs.start(null)).runs.single.steps.single.text, 'Plays sound minecraft:block.note_block.chime.');
   });
 
-  test('should word the steps plainly for Simple', () {
+  test('should word a check with the scope of its flag and the branch that runs', () {
     final JsonMap greeter = behaviorFromTemplate(BehaviorTemplate.greeter, 'a:g');
-    final List<String> engine = <String>[for (final DryRunStep step in dryRun(greeter, DryRunInputs.start('click')).runs.single.steps) step.text];
-    expect(engine.any((String text) => text.contains('so else runs')), isTrue, reason: 'Advanced keeps the engine words');
-    final List<String> plain = <String>[for (final DryRunStep step in dryRun(greeter, DryRunInputs.start('click'), plain: true).runs.single.steps) step.text];
-    expect(plain, contains('Checks flag met with this NPC is true: it is not set, so the No steps run.'));
-    expect(plain.join(' '), isNot(contains('minecraft:')));
-    expect(plain.join(' '), isNot(contains('(relationship)')));
-    expect(plain.join(' '), isNot(matches(RegExp(r'\b(then|else) runs'))));
+    final List<String> said = <String>[for (final DryRunStep step in dryRun(greeter, DryRunInputs.start('click')).runs.single.steps) step.text];
+    expect(said, contains('Checks flag met (relationship) is true: it is unset, so else runs.'));
   });
 
   test('should open a prompt, then run the answer trigger the user picks', () {
@@ -126,7 +119,7 @@ void main() {
     expect(ignored.runs, hasLength(1));
   });
 
-  test('should name documents and modded ids plainly for Simple', () {
+  test('should name documents and things of the game by their ids', () {
     final JsonMap steps = <String, Object?>{
       'entry': 'main',
       'routines': <String, Object?>{
@@ -139,15 +132,13 @@ void main() {
         ]},
       },
     };
-    final String plain = <String>[for (final DryRunStep step in dryRun(steps, DryRunInputs.start(null), plain: true, names: (DocumentKind kind, String id) => 'the ${kind.wireName} ${id.split(':').last}').runs.single.steps) step.text].join(' ');
-    expect(plain, allOf(contains('Follows route the route loop'), contains('Plays animation the animation wave'), contains('sparks (mymod) particles'), contains('Holds ruby'), contains('GUI the inventory counter')));
-    expect(plain, isNot(matches(RegExp(r'\b[a-z0-9_.-]+:[a-z0-9_./-]+'))));
+    final String said = <String>[for (final DryRunStep step in dryRun(steps, DryRunInputs.start(null)).runs.single.steps) step.text].join(' ');
+    expect(said, allOf(contains('Follows route town:loop'), contains('Plays animation rigs:wave'), contains('mymod:sparks particles'), contains('Holds mymod:ruby in its main_hand slot'), contains('GUI shop:counter')));
   });
 
   test('should list a shop as not run and a command with its text', () {
     final JsonMap shop = behaviorFromTemplate(BehaviorTemplate.shop, 'a:s', shop: 'town:market');
     expect(dryRun(shop, DryRunInputs.start('click')).runs.single.steps.single.text, 'Opens shop town:market for the player.');
-    expect(dryRun(shop, DryRunInputs.start('click'), plain: true).runs.single.steps.single.text, 'Opens shop Market for the player.');
     final JsonMap command = <String, Object?>{
       'schemaVersion': 1,
       'revision': 1,
@@ -197,7 +188,8 @@ void main() {
       }
     }
   });
-  test('should print text values without colour codes for Simple', () {
+
+  test('should print text values as they are written', () {
     final JsonMap behavior = <String, Object?>{
       'entry': 'main',
       'routines': <String, Object?>{
@@ -208,11 +200,7 @@ void main() {
         },
       },
     };
-    final String plain = dryRun(behavior, DryRunInputs.start(null), plain: true).runs.single.steps.single.text;
-    expect(plain, 'Sets flag hud to Click an option above.');
-    expect(plain, isNot(contains('&#')));
-    expect(dryRun(behavior, DryRunInputs.start(null)).runs.single.steps.single.text, contains('"&#5FD3FFClick an option above"'),
-        reason: 'Advanced keeps the value as written');
+    expect(dryRun(behavior, DryRunInputs.start(null)).runs.single.steps.single.text, contains('"&#5FD3FFClick an option above"'));
   });
 
   test('should note only a server behavior the server list leaves out', () {

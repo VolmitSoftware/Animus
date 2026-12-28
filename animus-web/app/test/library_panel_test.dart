@@ -15,20 +15,16 @@ void main() {
 
   PageFind library() => page.driver.role('tabpanel', 'Library');
 
-  Future<void> open({bool advanced = false}) async {
-    page = await TestPage.open(at: greeter, advanced: advanced);
+  Future<void> open() async {
+    page = await TestPage.open(at: greeter);
     page.driver.tab('Library').tap();
     await page.settle();
   }
 
-  test('should list the kinds with their counts, and say what Simple leaves out', () async {
+  test('should list the kinds with their counts', () async {
     await open();
     library().button(RegExp('^Shops')).mustExist();
     library().button(RegExp('^Holograms')).mustExist();
-    library().button(RegExp('in Advanced')).tap();
-    await page.settle();
-    expect(page.editor.advanced, isTrue);
-    library().button(RegExp('in Advanced')).mustBeGone();
     page.driver.mustBeSound();
   });
 
@@ -95,7 +91,7 @@ void main() {
   });
 
   test('should offer New where a kind has no files', () async {
-    await open(advanced: true);
+    await open();
     library().button(RegExp('^Quests')).tap();
     await page.settle();
     library().text('No quests yet').mustExist();
@@ -105,7 +101,7 @@ void main() {
   });
 
   test('should open the kinds with one file at once', () async {
-    await open(advanced: true);
+    await open();
     library().button(RegExp('^Presets')).tap();
     await page.settle();
     page.driver.dialog().mustExist();

@@ -10,7 +10,6 @@ const {skinPicture} = require('./support/skin.cjs');
 const {TownServer, npc, openPaired} = require('./support/town_server.cjs');
 
 const fixtures = path.resolve(__dirname, '../../app/test/fixtures');
-const advanced = {'animus.mode': 'advanced'};
 
 /** The lines of the console that no check caused itself. */
 const faults = (problems, known) => problems.filter(line => !known.test(line));
@@ -20,7 +19,7 @@ const faults = (problems, known) => problems.filter(line => !known.test(line));
 /** The page with a folder of fixtures, and every skin in plain green. */
 async function openTown(name, options = {}) {
   const skin = {body: skinPicture([20, 220, 60]), headers: {'content-type': 'image/png'}};
-  const run = await open({hosted: true, storage: advanced, api: url => url.hostname === 'textures.minecraft.net' ? skin : null, ...options});
+  const run = await open({hosted: true, api: url => url.hostname === 'textures.minecraft.net' ? skin : null, ...options});
   await openFolder(run.page, path.join(fixtures, name));
   return run;
 }
@@ -282,7 +281,7 @@ async function terrain({width, dark}) {
   const server = new LandServer();
   server.put('npc', 'town/guard', npc('guard', 'Guard'));
   server.put('npc', 'town/baker', npc('baker', 'Baker', 3.5));
-  const {browser, page, problems} = await openPaired(server, {width, dark, coarse: width < 760, storage: advanced});
+  const {browser, page, problems} = await openPaired(server, {width, dark, coarse: width < 760});
   try {
     await show(page, '/npc/town%2Fguard');
     await page.getByRole('main').getByRole('heading', {name: 'Guard'}).first().waitFor();
@@ -335,7 +334,7 @@ async function neighbours({width, dark}) {
   for (let each = 0; each < 30; each++) at(`f${each}`, `Far ${each}`, Math.cos(each * 2.4) * (10 + each * .15), Math.sin(each * 2.4) * (10 + each * .15));
   at('gone', 'Gone', 1, 1, {spawned: false});
   at('away', 'Away', 100, 0);
-  const {browser, page, problems} = await openPaired(server, {width, dark, coarse: width < 760, storage: advanced});
+  const {browser, page, problems} = await openPaired(server, {width, dark, coarse: width < 760});
   try {
     await show(page, '/npc/town%2Fsubject');
     await page.getByRole('main').getByRole('heading', {name: 'Subject'}).first().waitFor();

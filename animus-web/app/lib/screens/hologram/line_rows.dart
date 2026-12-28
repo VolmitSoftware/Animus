@@ -79,7 +79,7 @@ class LineRows extends StatelessWidget {
           trigger: IconButton(icon: ArcaneIcon.chevronDown(size: IconSize.sm), tooltip: disabledBecause ?? 'Add another kind of line', semanticLabel: 'Add another kind of line', variant: ButtonVariant.outline, size: ButtonSize.iconSm, disabled: disabledBecause != null),
           items: <ArcaneMenuItem>[
             for (final String kind in hologramLineKinds)
-              if (kind != 'text' && (file.advanced || kind == 'item')) MenuItemAction(label: lineKindLabels[kind]!, onSelect: () => add(newHologramLine(kind))),
+              if (kind != 'text') MenuItemAction(label: lineKindLabels[kind]!, onSelect: () => add(newHologramLine(kind))),
           ],
         ),
       ]),
@@ -199,7 +199,7 @@ class _LineForm extends StatelessWidget {
         NumberRow(file, childPath(path, 'count'), label: 'Count', whole: true, min: 1, max: 99, standard: 1),
         GuiTextRow(file, childPath(path, 'name'), label: 'Name', item: true, names: names),
         GuiLinesRow(file, childPath(path, 'lore'), label: 'Lore', names: names),
-        if (file.advanced) NumberRow(file, childPath(path, 'customModelValue'), label: 'Custom model', whole: true, placeholder: 'None'),
+        NumberRow(file, childPath(path, 'customModelValue'), label: 'Custom model', whole: true, placeholder: 'None'),
         if (icon.containsKey('style'))
           SettingPart(
             places: <String>[childPath(path, 'style')],

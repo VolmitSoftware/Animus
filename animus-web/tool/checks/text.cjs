@@ -223,7 +223,7 @@ const checks = {
       for (const [name, check] of Object.entries(checks)) {
         if (wanted && name !== wanted) continue;
         const coarse = width < 500, where = `${name} at ${width} px`;
-        const {browser, page, problems} = await open({hosted: true, width, height, dark, coarse, storage: {'animus.mode': 'advanced'}});
+        const {browser, page, problems} = await open({hosted: true, width, height, dark, coarse});
         try {
           if (name !== 'room') await openFolder(page, folder);
           await check({page, coarse});

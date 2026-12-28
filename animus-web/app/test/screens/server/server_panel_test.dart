@@ -26,8 +26,8 @@ void main() {
   PageFind side() => page().driver.role('tabpanel', RegExp('^Server'));
 
   /// Opens the Server tab with [edit] made to the guard first.
-  Future<void> open({Map<String, Object?> edit = const <String, Object?>{}, bool advanced = false, double width = 1440}) async {
-    live = await LivePage.open(at: guard, advanced: advanced, width: width);
+  Future<void> open({Map<String, Object?> edit = const <String, Object?>{}, double width = 1440}) async {
+    live = await LivePage.open(at: guard, width: width);
     if (edit.isNotEmpty) await write(edit, on: page());
     page().editor.actions.showServer();
     await page().settle();
@@ -35,7 +35,7 @@ void main() {
 
   test('should name what is not applied with its fields, and what was applied after it', () async {
     await open();
-    side().text('No changes yet').mustExist();
+    side().heading('Not applied').mustBeGone();
     page().driver.mustBeSound();
     await write(<String, Object?>{'name': 'Watchman'}, on: page());
     side().heading('Not applied').mustExist();
@@ -55,7 +55,8 @@ void main() {
     expect(page().address, startsWith('/npc/town'));
     side().button(RegExp('^Guard')).secondaryTap();
     await tap(page().driver.menuItem('Discard changes'));
-    side().text('No changes yet').mustExist();
+    side().heading('Fix before Apply').mustBeGone();
+    side().heading('Not applied').mustBeGone();
   });
 
   test('should compare a change with the server and take it back there', () async {
@@ -63,16 +64,16 @@ void main() {
     await tap(side().button(RegExp('^Watchman')));
     page().driver.heading('Compare Watchman').mustExist();
     final PageFind main = page().driver.role('main');
-    main.text('Watchman').mustExist();
-    main.text('Guard').mustExist();
+    main.text('"Watchman"').mustExist();
+    main.text('"Guard"').mustExist();
     page().driver.mustBeSound();
     await tap(main.button('Discard changes'));
     expect((page().json(DocumentKind.npc, 'town/guard')! as Map<String, Object?>)['name'], 'Guard');
     page().driver.heading(RegExp('^Compare')).mustBeGone();
   });
 
-  Future<void> clash({bool advanced = false, double width = 1440}) async {
-    await open(edit: <String, Object?>{'name': 'Watchman'}, advanced: advanced, width: width);
+  Future<void> clash({double width = 1440}) async {
+    await open(edit: <String, Object?>{'name': 'Watchman'}, width: width);
     live.server.put(DocumentKind.npc, 'town/guard', npcJson('guard', 'Sentinel', x: 9.5));
     page().driver.press('Mod+s');
     await page().settle();
@@ -87,7 +88,7 @@ void main() {
       await tap(page().driver.menuItem(takes ? 'Take server' : 'Keep mine'));
       side().heading('Changed on the server').mustBeGone();
       expect((page().json(DocumentKind.npc, 'town/guard')! as Map<String, Object?>)['name'], takes ? 'Sentinel' : 'Watchman');
-      if (takes) return side().text('No changes yet').mustExist();
+      if (takes) return side().heading('Not applied').mustBeGone();
       await tap(page().driver.role('banner').button(RegExp('^Apply')));
       expect(source(live, 'npc:town/guard')['name'], 'Watchman');
     });
@@ -126,7 +127,7 @@ void main() {
   });
 
   test('should show a preview with its end, and end it', () async {
-    await open(edit: <String, Object?>{'name': 'Watchman'}, advanced: true);
+    await open(edit: <String, Object?>{'name': 'Watchman'});
     await tap(side().button('Preview in game'));
     final PageFind line = side().text(RegExp('^Shown to you only until ')).exists ? side().button('End preview') : side().text(RegExp('^The preview '));
     line.mustExist();
@@ -135,7 +136,7 @@ void main() {
   });
 
   test('should let the server check, keep a note with the change and undo an apply there', () async {
-    await open(edit: <String, Object?>{'name': 'Watchman'}, advanced: true);
+    await open(edit: <String, Object?>{'name': 'Watchman'});
     await tap(side().button('Check'));
     page().driver.text(RegExp('accept|No problems', caseSensitive: false)).mustExist();
     side().field('Change note').edit('Night shift');

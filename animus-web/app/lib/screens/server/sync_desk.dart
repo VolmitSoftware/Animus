@@ -364,7 +364,7 @@ final class SyncDesk {
     if (!sync.active) return;
     switch (answer) {
       case PushApplied(:final int count, :final String changeId):
-        result = 'Sent ${countOf(count, 'file')} at ${clock(DateTime.now())}${_editor.advanced ? ', change $changeId' : ''}';
+        result = 'Sent ${countOf(count, 'file')} at ${clock(DateTime.now())}, change $changeId';
         note = '';
         _ticks[DeskSide.send]!.clear();
         await _compare(sync);

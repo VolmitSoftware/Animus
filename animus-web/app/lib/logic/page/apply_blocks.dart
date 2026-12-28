@@ -1,7 +1,5 @@
-/// Apply with its checks first: nothing goes while a change has problems or
-/// was also changed on the server, the server validates the rest, then one
-/// change set is sent. Simple runs it for Apply, and the Server tab opens
-/// when it answers [ApplyOutcome.blocked].
+/// What stops Apply: nothing goes while a change has problems or was also
+/// changed on the server.
 library;
 
 import '../../model/animus_document.dart';
@@ -15,22 +13,6 @@ import '../inspect/inspect_schemas.dart';
 import '../npc/npc_lookups.dart';
 import '../suggest/completion_sources.dart';
 import 'save_line.dart' show applyBlockedReason;
-
-enum ApplyOutcome {
-  /// The server wrote every change.
-  applied,
-
-  /// Something in the Server tab needs a decision first: a problem, a file changed
-  /// on the server, a merge.
-  blocked,
-
-  /// Nothing reached the server (not connected, refused, no answer); the
-  /// notice strip says why.
-  failed,
-
-  /// No changes.
-  nothing,
-}
 
 /// The changes that stop Apply: a source that is not JSON, problems found
 /// here or by the server, an id the server's lists lack, a file changed
@@ -89,14 +71,4 @@ int lookupProblems(LiveSession session, DraftChange draft) {
   final AnimusDocument? document = session.store.document(draft.kind, draft.id);
   if (lookups == null || document == null) return 0;
   return lookupDiagnostics(document, lookups.over(CompletionSources.empty)).length;
-}
-
-Future<ApplyOutcome> applyChecked(LiveSession session, {String? message}) async {
-  if (session.busy != null) return ApplyOutcome.failed;
-  if (session.drafts.isEmpty) return ApplyOutcome.nothing;
-  if (applyBlockers(session).isNotEmpty || session.stale.isNotEmpty) return ApplyOutcome.blocked;
-  final bool valid = await session.validate(quiet: true);
-  if (!valid) return applyBlockers(session).isNotEmpty ? ApplyOutcome.blocked : ApplyOutcome.failed;
-  if (await session.apply(message: message)) return ApplyOutcome.applied;
-  return session.conflicts.isNotEmpty || session.stale.isNotEmpty || applyBlockers(session).isNotEmpty ? ApplyOutcome.blocked : ApplyOutcome.failed;
 }

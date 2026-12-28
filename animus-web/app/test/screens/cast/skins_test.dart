@@ -52,7 +52,7 @@ void main() {
         skinImagePath(plain.id): redPng,
       };
 
-  Future<void> guard({String? worn, String? other, bool advanced = false, double width = 1440}) async => page = await TestPage.open(files: town(worn: worn, other: other), at: '/npc/town%2Fguard?tab=basics', advanced: advanced, width: width);
+  Future<void> guard({String? worn, String? other, double width = 1440}) async => page = await TestPage.open(files: town(worn: worn, other: other), at: '/npc/town%2Fguard?tab=basics', width: width);
 
   Future<void> skin(String id, {String? worn, String? other, double width = 1440}) async => page = await TestPage.open(files: town(worn: worn, other: other), at: '/skin/$id?tab=skin', width: width);
 
@@ -167,7 +167,7 @@ void main() {
     });
 
     test('should read a picture from an address', () async {
-      await guard(advanced: true);
+      await guard();
       await page.press('Change the skin');
       page.host.skins[Uri.parse('https://skins.example/captain.png')] = await _png(9, 9, 9);
       await page.typeIn('PNG address', 'https://skins.example/none.png', enter: false);
@@ -182,7 +182,7 @@ void main() {
     });
 
     test('should take the id of a skin that only the server has', () async {
-      await guard(advanced: true);
+      await guard();
       await page.press('Change the skin');
       await page.typeIn('Skin id', 'abc', enter: false);
       page.driver.text(RegExp('^A skin id has 64 characters')).mustExist();
@@ -191,16 +191,58 @@ void main() {
       expect(page.guard['skin'], 'a' * 64);
     });
 
-    test('should leave players and MineSkin to a paired server', () async {
+    /// What the services answer for the account Notch and the skin 01a9991d.
+    void answers() {
+      final String textures = base64Encode(utf8.encode(jsonEncode(<String, Object?>{
+        'textures': <String, Object?>{
+          'SKIN': <String, Object?>{'url': 'http://textures.minecraft.net/texture/abc'},
+        },
+      })));
+      final JsonMap signed = <String, Object?>{'name': 'textures', 'value': textures, 'signature': 'c2ln'};
+      page.host.skins.addAll(<Uri, Uint8List>{
+        Uri.parse('https://playerdb.co/api/player/minecraft/notch'): utf8.encode(jsonEncode(<String, Object?>{
+          'data': <String, Object?>{
+            'player': <String, Object?>{
+              'username': 'Notch',
+              'properties': <Object?>[signed],
+            },
+          },
+        })),
+        Uri.parse('https://api.mineskin.org/v2/skins/01a9991d'): utf8.encode(jsonEncode(<String, Object?>{
+          'skin': <String, Object?>{
+            'texture': <String, Object?>{'data': signed},
+          },
+        })),
+      });
+    }
+
+    test('should wear the skin of a player without a server', () async {
+      await guard();
+      answers();
+      await page.press('Change the skin');
+      await page.typeIn('Player name', 'notch');
+      expect(skinOf('town/guard')['player'], 'Notch');
+      expect(skinOf('town/guard')['signature'], 'c2ln');
+    });
+
+    test('should wear the skin of a MineSkin link without a server', () async {
+      await guard();
+      answers();
+      await page.press('Change the skin');
+      await page.typeIn('MineSkin', 'https://minesk.in/01a9991d');
+      expect(skinOf('town/guard')['signature'], 'c2ln');
+    });
+
+    test('should say that nobody has the name, and change nothing', () async {
       await guard();
       await page.press('Change the skin');
-      expect(chooser().field('Player name').isDisabled, isTrue);
-      expect(chooser().field('MineSkin').isDisabled, isTrue);
-      chooser().field('PNG address').mustBeGone();
+      await page.typeIn('Player name', 'nobody');
+      chooser().role('alert').text('No Minecraft account called "nobody" was found.').mustExist();
+      expect(page.guard.containsKey('skin'), isFalse);
     });
 
     test('should fit a phone', () async {
-      await guard(advanced: true, width: 390);
+      await guard(width: 390);
       await page.press('Change the skin');
       page.driver.mustBeSound();
       await choose('Red');

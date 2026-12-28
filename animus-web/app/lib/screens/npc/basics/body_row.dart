@@ -107,7 +107,7 @@ class BodyRow extends StatelessWidget implements SettingPlace {
         shown: type.isEmpty ? null : bodyLabel(type),
         leading: type.isEmpty ? null : Face(body: type, skin: type == playerBody ? asString(values.json['skin']) : null, uuid: asString(values.own['uuid'])),
         picks: () => bodyPicks,
-        typed: file.advanced ? _typed : null,
+        typed: _typed,
         onPicked: _change,
       ),
     );

@@ -35,7 +35,7 @@ void main() {
     group('the steps of a behavior at $width px', () {
       late TestPage page;
 
-      Future<void> show({bool advanced = true}) async => page = await TestPage.open(files: guardFiles(), at: _at, width: width, advanced: advanced);
+      Future<void> show() async => page = await TestPage.open(files: guardFiles(), at: _at, width: width);
 
       tearDown(() async {
         expect(page.driver.faults, isEmpty);
@@ -236,16 +236,6 @@ void main() {
         await page.settle();
         expect(page.driver.field('Text').value, 'Pass, friend.');
         expect(page.driver.field('Text').isFocused, isTrue);
-      });
-
-      test('should read as sentences in Simple, and lead to its steps', () async {
-        await show(advanced: false);
-        page.driver.button('Add step').mustBeGone();
-        page.driver.text(RegExp('Halt!')).first.mustExist();
-        page.driver.text(RegExp('Alarm!')).first.mustExist();
-        page.driver.button('Edit in Advanced').tap();
-        await page.settle();
-        page.driver.button('Add step').first.mustExist();
       });
     });
   }

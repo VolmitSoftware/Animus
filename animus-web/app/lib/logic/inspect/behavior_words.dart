@@ -222,23 +222,6 @@ String triggerClause(JsonMap trigger) {
 /// 10 seconds".
 String triggerSentence(JsonMap trigger) => 'Starts ${triggerClause(trigger)}';
 
-/// What starts a routine from its [triggers] (answers left out, they
-/// continue a conversation): "Starts when a player clicks, or every 10
-/// seconds"; "Runs when called" with none.
-String startsSentence(List<Object?> triggers) {
-  final List<String> clauses = <String>[];
-  for (final Object? raw in triggers) {
-    final JsonMap trigger = asMap(raw);
-    if (trigger['event'] == 'dialogue_choice') continue;
-    final String clause = triggerClause(trigger);
-    if (!clauses.contains(clause)) clauses.add(clause);
-  }
-  if (clauses.isEmpty) return 'Runs when called';
-  final List<String> shown = clauses.take(3).toList();
-  final String more = clauses.length > 3 ? ' +${clauses.length - 3}' : '';
-  return 'Starts ${shown.join(', or ')}$more';
-}
-
 /// One line about what starts a behavior, from its trigger [events] (a
 /// catalog summary) or, when loaded, its [triggers]. Answers are left out:
 /// they continue a conversation, they do not start one.

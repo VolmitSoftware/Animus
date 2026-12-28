@@ -22,17 +22,16 @@ void main() {
   late DrawnStages drawn;
   setUp(() => drawn = DrawnStages());
 
-  Future<TestPage> openNpc(JsonMap more, {JsonMap files = const <String, Object?>{}, bool advanced = false}) => TestPage.open(
+  Future<TestPage> openNpc(JsonMap more, {JsonMap files = const <String, Object?>{}}) => TestPage.open(
         files: filesOf(<String, Object?>{'npcs/town/guard.json': npcOf('guard', 'Guard', more: <String, Object?>{'group': 'town', ...more}), ...files}),
         at: '/npc/town%2Fguard',
-        advanced: advanced,
         slots: drawn.slots,
       );
 
   /// The words of the box under the stage that says what a click does.
   String clicks(TestPage page) => page.driver.role('group', 'On click').words;
 
-  for (final (String name, double width, bool advanced) in pages) {
+  for (final (String name, double width) in pages) {
     for (final (String town, String at, String label) in <(String, String, String)>[
       ('npc_preview', '/npc/players%2Fmerchant', 'Preview of The Very Long Named Merchant'),
       ('npc_preview', '/npc/animals%2Fdragon', 'Preview of Ender'),
@@ -41,7 +40,7 @@ void main() {
       ('gui_editors', '/hologram/town:welcome', 'Preview of'),
     ]) {
       test('$at shows its figure at $name', () async {
-        final TestPage page = await TestPage.open(files: townOf(town), at: at, width: width, advanced: advanced, slots: drawn.slots);
+        final TestPage page = await TestPage.open(files: townOf(town), at: at, width: width, slots: drawn.slots);
         if (width < 760) {
           page.driver.tab('Preview').tap();
           await page.settle();

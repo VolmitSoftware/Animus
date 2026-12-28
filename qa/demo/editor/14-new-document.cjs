@@ -1,6 +1,5 @@
 // A new file in a blank browser workspace: N, the Behavior kind and its
-// greeter template, read in Simple's plain sentences, then Edit in Advanced
-// and the behavior's steps and its code.
+// greeter template, its steps and its code.
 // Offline: no fake server needed. The blank workspace is made before filming.
 module.exports = async (L) => {
   const f = await L.session({id: '14-new-document'});
@@ -19,13 +18,10 @@ module.exports = async (L) => {
   await h.click(dialog.getByRole('button', {name: 'Create behavior', exact: true}), {after: 1500});
   await L.opened(page, 'Greeter');
   await L.clearToasts(page);
-  await h.hover(page.getByRole('region', {name: 'What it does'}).getByRole('listitem').nth(3), 1200);
-  await h.result(1600);
-  await h.click(page.getByRole('button', {name: 'Edit in Advanced', exact: true}), {after: 1000});
   await h.result(1800);
   await h.click(page.getByRole('button', {name: 'Show code', exact: true}), {noReveal: true, after: 700});
   await h.result(1800);
   await h.click(page.getByRole('button', {name: 'Hide code', exact: true}), {noReveal: true, after: 700});
   await h.result(1800);
-  return L.finish(f, {closing: 'A new greeter behavior: in plain words, as steps and as code'});
+  return L.finish(f, {closing: 'A new greeter behavior, as steps and as code'});
 };

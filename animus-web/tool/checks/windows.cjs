@@ -63,7 +63,7 @@ async function stroke(page, places, {finger = false} = {}) {
 
 async function check({dark, width}) {
   const phone = width < 760, tablet = !phone && width < 1080, name = `${dark ? 'dark' : 'light'}, ${width} px`;
-  const {browser, page, problems} = await open({hosted: true, dark, width, height: phone ? 844 : 900, coarse: phone, storage: {'animus.mode': 'advanced'}});
+  const {browser, page, problems} = await open({hosted: true, dark, width, height: phone ? 844 : 900, coarse: phone});
   const go = at => page.evaluate(to => { location.hash = /^#\/workspace\/[^/?]+/.exec(location.hash)[0] + to; }, at);
   const until = async (read, wanted, what) => {
     let now;

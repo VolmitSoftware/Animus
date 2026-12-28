@@ -32,34 +32,17 @@ const Map<String, String> assumedConditions = <String, String>{
 };
 
 extension _Words on _Machine {
-  /// The [scope] of a flag or quest and its name, or in [plain] words whose it
-  /// is ("met with this NPC").
-  String _named(JsonMap arguments) {
-    final String name = asString(arguments['name']) ?? '?', scope = asString(arguments['scope']) ?? 'player';
-    if (!plain) return '$name ($scope)';
-    return switch (scope) {
-      'npc' => '$name of the NPC',
-      'global' => '$name for everyone',
-      'relationship' => '$name with this NPC',
-      _ => name,
-    };
-  }
+  /// The name of a flag or quest and its scope.
+  String _named(JsonMap arguments) => '${asString(arguments['name']) ?? '?'} (${asString(arguments['scope']) ?? 'player'})';
 
-  /// A registry id in a step's text; [plain] drops `minecraft:` and reads
-  /// underscores as spaces.
-  String _item(Object? id) => plain && id is String ? itemName(id).toLowerCase() : '$id';
+  /// The id of a document that a step names.
+  static String _document(Object? id) => '${id ?? '?'}';
 
-  /// The [kind] document [id] by name in Simple, by id otherwise.
-  String _document(DocumentKind kind, Object? id) => plain && id is String ? names(kind, id) : '${id ?? '?'}';
-
-  /// A key such as a slot name in [plain] words: `main_hand` reads "main hand".
-  String _word(Object? key) => plain ? '$key'.replaceAll('_', ' ') : '$key';
-
-  /// A value in a step's text; [plain] shows text without codes or quotes.
-  String _value(Object? value) => plain && value is String ? plainName(value) ?? displayValue(value) : displayValue(value);
+  /// An item stands in a step under its id.
+  static String _itemId(String id) => id;
 
   /// What runs after a check.
-  String _branch(bool result) => plain ? 'the ${result ? 'Yes' : 'No'} steps run' : '${result ? 'then' : 'else'} runs';
+  static String _branch(bool result) => '${result ? 'then' : 'else'} runs';
 
   String _place(Object? at) => at is List<double> ? at.map(_number).join(', ') : '?, ?, ?';
 
@@ -80,25 +63,25 @@ extension _Words on _Machine {
     int number(String key) => values[key]! as int;
     final String? text = switch (moment.event) {
       BehaviorEvent.waitUntil => 'Waits ${_ticks(node['ticks'])}.',
-      BehaviorEvent.set => 'Sets ${moment.detail} to ${_value(value)}.$note',
+      BehaviorEvent.set => 'Sets ${moment.detail} to ${displayValue(value)}.$note',
       BehaviorEvent.pass => switch (node['type']) {
         'repeat' => 'Repeat ${number('round') + 1} of ${number('count')}.$note',
         'foreach' when values.containsKey('key') => 'Entry ${number('round') + 1} of ${number('count')}: ${values['key']}.$note',
-        'foreach' => 'Item ${number('round') + 1} of ${number('count')}: ${node['as']} is ${_value(values['item'])}.$note',
+        'foreach' => 'Item ${number('round') + 1} of ${number('count')}: ${node['as']} is ${displayValue(values['item'])}.$note',
         _ => 'Pass ${number('round') + 1}: ${node['expression']} is true.${values['round'] == 0 ? note : ''}',
       },
       BehaviorEvent.noPass => node['type'] == 'while' ? 'The loop does not run: its expression is false.$note' : 'The loop runs 0 times.$note',
       BehaviorEvent.breaks => 'Leaves the loop.',
       BehaviorEvent.continues => 'Starts the next pass.',
-      BehaviorEvent.returns => values.containsKey('value') ? 'Returns ${_value(value)}.$note' : 'Returns.',
+      BehaviorEvent.returns => values.containsKey('value') ? 'Returns ${displayValue(value)}.$note' : 'Returns.',
       BehaviorEvent.call => _called(node, asMap(values['assigned'])),
-      BehaviorEvent.result when node['type'] == 'call' => 'Stores the result in ${values['variable']}: ${_value(value)}.',
+      BehaviorEvent.result when node['type'] == 'call' => 'Stores the result in ${values['variable']}: ${displayValue(value)}.',
       _ => null,
     };
     final BehaviorEvalScope? read = moment.scope;
     if (moment.event == BehaviorEvent.conditionResult && node['expression'] is String && read != null) {
       final bool result = moment.detail! as bool;
-      final String expression = asString(node['expression']) ?? '', answer = plain ? (result ? 'yes' : 'no') : '$result';
+      final String expression = asString(node['expression']) ?? '';
       return DryRunStep(
         path: moment.path,
         tick: moment.tick,
@@ -106,8 +89,8 @@ extension _Words on _Machine {
         outcome: read.factsRead.isEmpty ? DryRunOutcome.previewed : DryRunOutcome.assumed,
         assumption: read.factsRead.isEmpty ? null : result,
         text: read.factsRead.isEmpty
-            ? 'Checks $expression: $answer, so ${_branch(result)}.'
-            : 'Checks $expression, which reads ${read.factsRead.keys.join(', ')} that only a server knows. Assumes $answer; ${_branch(result)}.',
+            ? 'Checks $expression: $result, so ${_branch(result)}.'
+            : 'Checks $expression, which reads ${read.factsRead.keys.join(', ')} that only a server knows. Assumes $result; ${_branch(result)}.',
       );
     }
     return text == null ? null : DryRunStep(path: moment.path, tick: moment.tick, depth: moment.depth, outcome: DryRunOutcome.previewed, text: text);
@@ -115,7 +98,7 @@ extension _Words on _Machine {
 
   String _called(JsonMap node, Map<String, Object?> assigned) {
     final String who = <String>[if (node.containsKey('npc')) 'another NPC', if (node.containsKey('player')) 'another player'].join(' and ');
-    final String given = <String>[for (final MapEntry<String, Object?> each in assigned.entries) '${each.key} = ${_value(each.value)}'].join(', ');
+    final String given = <String>[for (final MapEntry<String, Object?> each in assigned.entries) '${each.key} = ${displayValue(each.value)}'].join(', ');
     return 'Calls routine ${node['routine']}${who.isEmpty ? '' : ' for $who'}${given.isEmpty ? '' : ' with $given'}.';
   }
 
@@ -129,7 +112,7 @@ extension _Words on _Machine {
       case 'animus:flag-state':
         final Object? flag = _kept(ask, BehaviorMemory.flags(ask.run.behaviorId));
         final Object expected = arguments['value'] ?? true;
-        return step('Checks flag ${_named(arguments)} is ${_value(expected)}: it is ${flag == null ? (plain ? 'not set' : 'unset') : _value(flag)}, so ${_branch(result)}.');
+        return step('Checks flag ${_named(arguments)} is ${displayValue(expected)}: it is ${flag == null ? 'unset' : displayValue(flag)}, so ${_branch(result)}.');
       case 'animus:quest-state':
         final String test = <String>[
           for (final (String key, String sign) in const <(String, String)>[('equals', '='), ('atLeast', '>='), ('atMost', '<=')])
@@ -141,12 +124,12 @@ extension _Words on _Machine {
     final String detail = switch (ask.capability) {
       'animus:has-permission' => ' (${arguments['permission']})',
       'animus:quest-status' => ' (${arguments['quest']}: ${arguments['status']})',
-      'animus:can-afford' => ' (${priceWords(arguments, item: _item)})',
+      'animus:can-afford' => ' (${priceWords(arguments, item: _itemId)})',
       _ => '',
     };
     final String runs = _branch(result);
     if (assumed == null) return step('Checks that $about$detail: no player started this, so $runs.');
-    return step(plain ? 'Assumes $about$detail: ${result ? 'yes' : 'no'}; only a server can tell. ${capital(runs)}.' : 'Assumes $about$detail is $result; only a server can tell. $runs.');
+    return step('Assumes $about$detail is $result; only a server can tell. $runs.');
   }
 
   /// The flag or stage a step names, as it stands now.
@@ -242,7 +225,7 @@ extension _Words on _Machine {
           _ => 'Walks',
         };
         final String where = values.containsKey('route')
-            ? 'Follows route ${_document(DocumentKind.route, values['route'])}'
+            ? 'Follows route ${_document(values['route'])}'
             : '$goes to ${arguments['anchor'] == null ? _place(at) : 'anchor ${arguments['anchor']}'}';
         return step(
           '$where${values['wait'] == true ? ' and waits to arrive' : ''}.',
@@ -257,7 +240,7 @@ extension _Words on _Machine {
           'pingpong' => ' back and forth',
           _ => '',
         };
-        return step('Plays recording ${_document(DocumentKind.recording, values['recording'])}$how${values['wait'] == true ? ' and waits for its end' : ''}.');
+        return step('Plays recording ${_document(values['recording'])}$how${values['wait'] == true ? ' and waits for its end' : ''}.');
       case 'animus:resume-patrol':
         return step('Goes on with its own route or recording.');
       case 'animus:look':
@@ -270,9 +253,9 @@ extension _Words on _Machine {
           _ => 'Turns to players who come near.',
         });
       case 'animus:play-sound':
-        return step('Plays sound ${plain ? soundName('${values['sound']}').toLowerCase() : values['sound']}$heard.');
+        return step('Plays sound ${values['sound']}$heard.');
       case 'animus:spawn-particle':
-        return step('Shows ${_number(values['count'])} ${plain ? particleName('${values['particle']}').toLowerCase() : values['particle']} particles$heard.');
+        return step('Shows ${_number(values['count'])} ${values['particle']} particles$heard.');
       case 'animus:explode':
         return step(
           <String>[
@@ -283,18 +266,18 @@ extension _Words on _Machine {
         );
       case 'animus:play-animation':
         final String animation = asString(values['animation']) ?? '?';
-        return step('Plays animation ${_document(DocumentKind.animation, animation)} on layer ${_number(values['layer'])}.', animation: animation);
+        return step('Plays animation ${_document(animation)} on layer ${_number(values['layer'])}.', animation: animation);
       case 'animus:stop-animation':
         return step(values.containsKey('layer') ? 'Stops the animation on layer ${values['layer']}.' : 'Stops its animation and returns to idle.');
       case 'animus:animate':
-        return step('Plays the ${_word(values['animation'])} motion.');
+        return step('Plays the ${values['animation']} motion.');
       case 'animus:pose':
         return step('Takes the ${values['pose']} pose.');
       case 'animus:set-attribute':
-        return step(values.containsKey('value') ? 'Sets its ${_word(values['attribute'])} to ${_number(values['value'])}.' : 'Returns to its defined ${_word(values['attribute'])}.');
+        return step(values.containsKey('value') ? 'Sets its ${values['attribute']} to ${_number(values['value'])}.' : 'Returns to its defined ${values['attribute']}.');
       case 'animus:set-equipment':
         final Object? item = values['item'];
-        return step(item == null ? 'Clears its ${_word(values['slot'])} slot.' : 'Holds ${_item(item)} in its ${_word(values['slot'])} slot.');
+        return step(item == null ? 'Clears its ${values['slot']} slot.' : 'Holds $item in its ${values['slot']} slot.');
       case 'animus:set-appearance':
         final String change = <String>[if (values['name'] != null) 'name to ${_shown(values['name'])}', if (values['skin'] != null) 'skin'].join(' and ');
         return step(values['reset'] == true ? 'Returns to its defined name and skin.' : 'Changes its $change.');
@@ -303,7 +286,7 @@ extension _Words on _Machine {
         return step(
           arguments['clear'] == true
               ? 'Clears flag ${_named(arguments)}.'
-              : 'Sets flag ${_named(arguments)} to ${_value(arguments['value'] ?? true)}${seconds == null ? '' : ' for ${countOf(seconds, 'second')}'}.',
+              : 'Sets flag ${_named(arguments)} to ${displayValue(arguments['value'] ?? true)}${seconds == null ? '' : ' for ${countOf(seconds, 'second')}'}.',
         );
       case 'animus:set-quest-state':
         final Object? stage = _kept(ask, BehaviorMemory.quests(ask.run.behaviorId));
@@ -313,14 +296,9 @@ extension _Words on _Machine {
       case 'animus:advance-quest-state':
         return step('Advances quest ${_named(arguments)} to ${_kept(ask, BehaviorMemory.quests(ask.run.behaviorId))}.');
       case 'animus:open-gui':
-        final DocumentKind kind = switch (values['kind']) {
-          'menu' => DocumentKind.menu,
-          'shop' => DocumentKind.shop,
-          _ => DocumentKind.inventory,
-        };
-        return step(_for('Opens the ${values['kind']} GUI ${_document(kind, values['id'])} for the player.', ask));
+        return step(_for('Opens the ${values['kind']} GUI ${_document(values['id'])} for the player.', ask));
       case 'animus:open-shop':
-        return step(_for('Opens shop ${_document(DocumentKind.shop, values['id'])} for the player.', ask));
+        return step(_for('Opens shop ${_document(values['id'])} for the player.', ask));
     }
     final String goes = switch (values['to']) {
       'npc' => 'to the NPC',
@@ -334,16 +312,16 @@ extension _Words on _Machine {
       _ => '',
     };
     if (ask.capability == 'animus:teleport' && values['target'] == 'npc') return step('Teleports the NPC $goes$faces.');
-    final String quest = ': ${_document(DocumentKind.quest, values['quest'])}';
+    final String quest = ': ${_document(values['quest'])}';
     final String detail = switch (ask.capability) {
       'animus:command' => ': ${_command(arguments)}',
       'animus:combat-control' => ': ${arguments['operation']}${arguments['target'] == null ? '' : ' ${arguments['target']}'}',
       'animus:build' => ': ${_built(values, arguments)}',
       'animus:teleport' => ' $goes$faces',
-      'animus:give-item' => ': ${giftWords(arguments, item: _item, amount: asInt(values['amount']))}',
-      'animus:take-item' => ': ${values['amount']} ${_item(values['item'])}',
+      'animus:give-item' => ': ${giftWords(arguments, item: _itemId, amount: asInt(values['amount']))}',
+      'animus:take-item' => ': ${values['amount']} ${values['item']}',
       'animus:give-book' => ': ${_shown(values['title'])} by ${_shown(values['author'])}, ${jsonStrings(values['pages']).map(_shown).join(' / ')}',
-      'animus:charge' => ': ${priceWords(arguments, item: _item)}',
+      'animus:charge' => ': ${priceWords(arguments, item: _itemId)}',
       'animus:start-quest' => '$quest${values['force'] == true ? ', past its requirements' : ''}',
       'animus:advance-quest' => '$quest${values['stage'] == null ? '' : ', to stage ${values['stage']}'}',
       'animus:complete-quest' => '$quest${values['rewards'] == false ? ', without its rewards' : ''}',

@@ -186,7 +186,6 @@ class _ImportScreenState extends State<ImportScreen> {
       desk: desk.revision,
       step: desk.step > last ? last : desk.step,
       phone: editor.phone,
-      advanced: editor.advanced,
       link: desk.server.connection?.status,
       servers: Same(<Object?>[for (final ServerProfile each in hub.servers) ...<Object?>[each.id, each.name, hub.hasToken(each.id)]]),
       open: Object.hashAllUnordered(editor.view.fileState(importState).open.entries.map((MapEntry<String, bool> each) => Object.hash(each.key, each.value))),
@@ -195,7 +194,7 @@ class _ImportScreenState extends State<ImportScreen> {
   }
 }
 
-typedef _Facts = ({int desk, int step, bool phone, bool advanced, ConnectionStatus? link, Same servers, int open, String? workspace});
+typedef _Facts = ({int desk, int step, bool phone, ConnectionStatus? link, Same servers, int open, String? workspace});
 
 /// The way through the import. A step opens as soon as it has something to
 /// show.

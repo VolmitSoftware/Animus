@@ -1,4 +1,4 @@
-// Run on the server (Advanced): the events that town:bells can start
+// Run on the server: the events that town:bells can start
 // on change to those of players and the server, and the list of server
 // behaviors names it.
 // Offline: no fake server needed. fixture: fixtures/harbor-server (opened as a
@@ -7,7 +7,6 @@ const path = require('node:path');
 
 module.exports = async (L) => {
   const f = await L.session({id: '20-server-behaviors'});
-  await f.context.addInitScript(() => { try { localStorage.setItem('animus.mode', 'advanced'); } catch (e) {} });
   await f.setup.goto(`${L.SITE}/#/`);
   const chooser = f.setup.waitForEvent('filechooser', {timeout: 20000});
   await L.shell.startAction(f.setup, 'Open folder');

@@ -29,8 +29,8 @@ class TestChat extends StatelessWidget {
 
   final void Function(DryRunStep question, DryRunOption option) onAnswer;
 
-  /// Leads to the step that a line came from. Null where none can be shown.
-  final void Function(DryRunStep step)? onShow;
+  /// Leads to the step that a line came from.
+  final void Function(DryRunStep step) onShow;
   final bool phone;
 
   /// The last line, which a longer chat scrolls to.
@@ -92,7 +92,7 @@ class TestChat extends StatelessWidget {
       quiet: line.quiet,
       wrong: line.wrong,
       icon: line.item == null ? null : ItemIcon(normalizeMinecraftId(line.item)),
-      onTap: onShow == null || !step.path.startsWith(r'$.routines') ? null : () => onShow!(step),
+      onTap: step.path.startsWith(r'$.routines') ? () => onShow(step) : null,
     );
   }
 }

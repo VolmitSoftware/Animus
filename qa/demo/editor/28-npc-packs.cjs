@@ -1,4 +1,4 @@
-// A pack, opened from Packs in Advanced: sets market-stalls to 1.1.0, rewrites
+// A pack, opened from Packs: sets market-stalls to 1.1.0, rewrites
 // its description and adds the economy module as optional.
 // Fake server data: --data=../../qa/demo/editor/fixtures/town-deep (from animus-web/app/).
 module.exports = async (L) => {
@@ -6,7 +6,6 @@ module.exports = async (L) => {
   await page.waitForTimeout(1200);
   f.mark();
   await h.pause(300);
-  await h.mode('advanced');
   await h.kind('Packs');
   await h.click(L.file(page, 'Market stalls'), {after: 1400});
   const pack = page.getByRole('main');

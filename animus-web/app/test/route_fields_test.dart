@@ -72,7 +72,7 @@ void main() {
     });
   });
 
-  group('Simple edits keep what Simple does not show', () {
+  group('edits keep the other keys', () {
     final JsonMap route = jsonDecode('''
       {"enabled": true, "schemaVersion": 1, "order": "sequence", "loop": true, "mode": "swim", "style": "sneak",
        "speed": 2.5, "waitTicks": [20, 60], "seed": "random", "startOffset": "random", "jitter": 2,
@@ -95,7 +95,7 @@ void main() {
       }
     }
 
-    test('a point edit keeps the point keys Simple hides', () {
+    test('a point edit keeps the other keys of the point', () {
       final JsonMap moved = setRouteNodeField(route, 'points', 0, 'x', 5);
       final JsonMap point = asMap(asList(moved['points'])[0]);
       final JsonMap before = asMap(asList(route['points'])[0]);

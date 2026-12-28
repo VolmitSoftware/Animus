@@ -8,12 +8,9 @@ import '../../logic/gui/gui_json.dart';
 import '../../logic/inspect/named_ids.dart';
 import '../../logic/inspect/schema_fields.dart';
 import '../../logic/inspect/typed_values.dart';
-import '../../logic/minecraft_ids.dart';
-import '../../mc/npc/npc_objects.dart' show mcPaintings;
 import '../../logic/plural.dart';
 import '../../logic/suggest/field_profile.dart';
 import '../../logic/words.dart';
-import '../items/item_picker.dart';
 import '../pick/name_picker.dart';
 import '../pick/pick_field.dart';
 import '../text/guide_field.dart';
@@ -40,13 +37,8 @@ bool _turns(FieldSpec field) => (field.minimum ?? 0) <= 0 && _labels.containsKey
 
 String? _unitOf(FieldSpec field) => _turns(field) ? '°' : (const <String>{'radius', 'distance'}.contains(field.key) ? 'blocks' : keyUnit(field.key));
 
-/// What the tip of a schema field says. Simple hears nothing about ids.
-String? fieldTip(FieldSpec field, {required bool advanced}) {
-  if (advanced) return field.help.isEmpty ? null : field.help;
-  final String words = withoutIdSentences(bodiesInWords(field.description ?? ''));
-  final String text = <String>[if (words.isNotEmpty) words, if (field.boundsHint case final String hint) '$hint.'].join(' ');
-  return text.isEmpty ? null : text;
-}
+/// What the tip of a schema field says.
+String? fieldTip(FieldSpec field) => field.help.isEmpty ? null : field.help;
 
 /// Whether the control of [field] takes the whole width under its name.
 bool isWide(FieldSpec field, Object? value, SchemaView view) => switch (field.kind) {
@@ -60,7 +52,7 @@ bool isWide(FieldSpec field, Object? value, SchemaView view) => switch (field.ki
 /// a group for an object in it, and the fields that the schema does not know
 /// at the end.
 class SchemaForm extends StatelessWidget implements SettingPlace {
-  const SchemaForm(this.file, this.path, {required this.view, required this.node, this.skip = const <String>{}, this.only, this.otherLabel = 'Other fields', this.profileOf = _plain, this.depth = 0, super.key});
+  const SchemaForm(this.file, this.path, {required this.view, required this.node, this.skip = const <String>{}, this.otherLabel = 'Other fields', this.profileOf = _plain, this.depth = 0, super.key});
 
   final FileContext file;
   final String path;
@@ -69,10 +61,8 @@ class SchemaForm extends StatelessWidget implements SettingPlace {
   /// The schema of the object.
   final Object? node;
 
-  /// Keys that another part of the form shows, or the only ones that this
-  /// one shows.
+  /// Keys that another part of the form shows.
   final Set<String> skip;
-  final Set<String>? only;
 
   /// Stands over the fields that the schema does not know.
   final String otherLabel;
@@ -80,10 +70,10 @@ class SchemaForm extends StatelessWidget implements SettingPlace {
   final int depth;
 
   @override
-  Iterable<String> get places => only == null ? <String>[path] : <String>[for (final String key in only!) childPath(path, key)];
+  Iterable<String> get places => <String>[path];
 
   @override
-  Widget build(BuildContext context) => WorkProperties(depth: depth, children: rows(file, path, view: view, node: node, skip: skip, only: only, otherLabel: otherLabel, profileOf: profileOf, depth: depth));
+  Widget build(BuildContext context) => WorkProperties(depth: depth, children: rows(file, path, view: view, node: node, skip: skip, otherLabel: otherLabel, profileOf: profileOf, depth: depth));
 
   /// The rows alone, for a [SettingGroup] that has others around them.
   static List<Widget> rows(
@@ -92,7 +82,6 @@ class SchemaForm extends StatelessWidget implements SettingPlace {
     required SchemaView view,
     required Object? node,
     Set<String> skip = const <String>{},
-    Set<String>? only,
     String otherLabel = 'Other fields',
     SchemaProfile profileOf = _plain,
     int depth = 0,
@@ -100,13 +89,10 @@ class SchemaForm extends StatelessWidget implements SettingPlace {
     final JsonMap value = asMap(file.at(path));
     final List<FieldSpec> fields = view.fields(node, value);
     final Set<String> known = <String>{for (final FieldSpec field in fields) field.key, ...skip};
-    // Simple keeps the text of components and what an import wrote, unseen.
-    if (!file.advanced) known.addAll(simpleHiddenKeys(file.full(path), <String>{for (final FieldSpec field in fields) field.key}));
-    final Set<String> hidden = <String>{...skip, if (!file.advanced) ...simpleHiddenKeys(file.full(path), <String>{for (final FieldSpec field in fields) field.key})};
-    final Set<String> other = only != null ? const <String>{} : <String>{for (final String key in value.keys) if (!known.contains(key)) key};
+    final Set<String> other = <String>{for (final String key in value.keys) if (!known.contains(key)) key};
     return <Widget>[
       for (final FieldSpec field in fields)
-        if (!hidden.contains(field.key) && (only?.contains(field.key) ?? true)) row(file, childPath(path, field.key), field: field, view: view, profileOf: profileOf, depth: depth),
+        if (!skip.contains(field.key)) row(file, childPath(path, field.key), field: field, view: view, profileOf: profileOf, depth: depth),
       if (other.isNotEmpty)
         SettingGroup(
           file,
@@ -145,7 +131,7 @@ class SchemaForm extends StatelessWidget implements SettingPlace {
       file,
       path,
       label: name,
-      tip: file.entry(path)?.tip ?? fieldTip(field, advanced: file.advanced),
+      tip: file.entry(path)?.tip ?? fieldTip(field),
       warning: check,
       own: wide,
       wide: wide,
@@ -263,28 +249,6 @@ class SchemaControl extends StatelessWidget {
   static const Object _unset = _Unset.unset;
 
   Widget _string(String value) {
-    final NamedId? named = file.advanced ? null : namedIdOf(file.full(path), field.key, field.schema);
-    switch (named) {
-      case NamedId.item:
-        return ItemPicker(id: id, value: value, label: label, required: field.required, onChanged: _text);
-      case NamedId.block:
-        // The state of the block stays until another block is picked.
-        return ItemPicker(id: id, blocks: true, value: blockOfState(value), label: label, required: field.required, onChanged: (String next) => _text(next.isNotEmpty && blockOfState(next) == blockOfState(value) ? value : next));
-      case NamedId.painting:
-        final String painting = value.isEmpty ? value : withNamespace(value);
-        return PickField<String>(
-          id: id,
-          label: label,
-          value: painting,
-          shown: painting.isEmpty ? null : paintingName(painting),
-          placeholder: 'Not set',
-          picks: () => <Pick<String>>[for (final String key in mcPaintings.keys) Pick<String>('minecraft:$key', paintingName('minecraft:$key'), words: <String>[key])],
-          onPicked: _text,
-          onCleared: field.required ? null : () => _text(''),
-        );
-      case null:
-        break;
-    }
     final FieldProfile profile = profileOf(file.full(path), field);
     if (ValuePicker.refsOf(profile) case final List<ValueRef> refs) return ValuePicker(id: id, refs: refs, value: value, label: label, required: field.required, onChanged: (String? next) => _text(next ?? ''));
     return GuideField(id: id, label: label, value: value, profile: profile, suggestions: suggestions, placeholder: _placeholder, onChanged: _text);

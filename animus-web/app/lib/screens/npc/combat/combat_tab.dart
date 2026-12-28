@@ -4,7 +4,7 @@ import '../../../config/docs_links.dart';
 import '../../../frame/editor_scope.dart';
 import '../../../frame/file/file_editor.dart';
 import '../../../logic/gui/gui_json.dart';
-import '../../../logic/npc/combat_forms.dart' show combatAdvancedRules;
+import '../../../logic/npc/combat_forms.dart' show combatRareRules;
 import '../../../logic/npc/combat_labels.dart';
 import '../../../logic/npc/combat_presets.dart' show combatImportRecords;
 import '../../../logic/npc/combat_settings.dart';
@@ -46,23 +46,21 @@ class CombatTab extends StatelessWidget {
   static Widget _tabOf(FileContext file, NpcValues values) {
     final ModuleForm combat = ModuleForm.combat(file, values), health = ModuleForm.health(file, values);
     final bool fights = file.at(combat.path) is JsonMap, lives = file.at(health.path) is JsonMap;
-    return TabColumn(<Widget>[
+    return TabColumn(file, <Widget>[
       LooseRows(file, group: _first, paths: <String>[combat.path, health.path, maxHealthPath], also: values, rows: () => basicRows(combat, health, values)),
-      if (file.advanced) ...<Widget>[
-        if (fights) ...<Widget>[...ruleGroups(combat), ...attackGroups(combat), ...stanceGroups(combat)],
-        if (lives) ...healthGroups(health),
-        SettingGroup(
-          file,
-          label: _attributes,
-          paths: const <String>[r'$.attributes'],
-          also: values.body,
-          counts: false,
-          summary: () => switch (asMap(file.at(r'$.attributes')).keys.where(_here).length) { 0 => 'Not set', final int set => countOf(set, 'attribute') },
-          rows: () => AttributeRows.rows(file, where: _here, bodyType: values.isGroup ? null : values.body),
-        ),
-        if (_loose(combat, <String>{...combatRootKeys}..removeAll(combatImportRecords)).isNotEmpty || _loose(health, healthKeys.toSet()).isNotEmpty) _others(combat, health),
-        if (!file.finding && (file.at(combat.path) != null || file.at(health.path) != null)) _ends(combat, health),
-      ],
+      if (fights) ...<Widget>[...ruleGroups(combat), ...attackGroups(combat), ...stanceGroups(combat)],
+      if (lives) ...healthGroups(health),
+      SettingGroup(
+        file,
+        label: _attributes,
+        paths: const <String>[r'$.attributes'],
+        also: values.body,
+        counts: false,
+        summary: () => switch (asMap(file.at(r'$.attributes')).keys.where(_here).length) { 0 => 'Not set', final int set => countOf(set, 'attribute') },
+        rows: () => AttributeRows.rows(file, where: _here, bodyType: values.isGroup ? null : values.body),
+      ),
+      if (_loose(combat, <String>{...combatRootKeys}..removeAll(combatImportRecords)).isNotEmpty || _loose(health, healthKeys.toSet()).isNotEmpty) _others(combat, health),
+      if (!file.finding && (file.at(combat.path) != null || file.at(health.path) != null)) _ends(combat, health),
     ]);
   }
 
@@ -117,17 +115,17 @@ const Map<String, List<String>> _words = <String, List<String>>{
 };
 
 List<SettingEntry> _entries() {
-  SettingEntry entry(String module, String path, String place, KeyWords words, String group, {bool advanced = true, String? label, DocLink docs = Docs.combat}) =>
-      SettingEntry('$path.$place', label ?? words.label, tab: _tab, group: group, module: module, advanced: advanced, words: _words[place] ?? const <String>[], tip: words.tip.isEmpty ? null : words.tip, docs: docs);
+  SettingEntry entry(String module, String path, String place, KeyWords words, String group, {String? label, DocLink docs = Docs.combat}) =>
+      SettingEntry('$path.$place', label ?? words.label, tab: _tab, group: group, module: module, words: _words[place] ?? const <String>[], tip: words.tip.isEmpty ? null : words.tip, docs: docs);
   return <SettingEntry>[
     SettingEntry(combatModulePath, 'Fights', tab: _tab, group: _first, words: _words['enabled']!, tip: combatWords('enabled').tip, docs: Docs.combat),
-    entry(combatModule, combatModulePath, 'targets', const KeyWords('Who it fights', 'Attackers only: it fights back and targets no one.'), _first, advanced: false, docs: Docs.combatTargets),
+    entry(combatModule, combatModulePath, 'targets', const KeyWords('Who it fights', 'Attackers only: it fights back and targets no one.'), _first, docs: Docs.combatTargets),
     SettingEntry(healthModulePath, 'Can be hurt', tab: _tab, group: _first, words: _words['killable']!, tip: healthWords('killable').tip, docs: _healthDocs),
-    entry(healthModule, healthModulePath, 'maximumHealth', healthWords('maximumHealth'), _first, advanced: false, docs: _healthDocs),
+    entry(healthModule, healthModulePath, 'maximumHealth', healthWords('maximumHealth'), _first, docs: _healthDocs),
     for (final String section in combatRuleSections)
-      for (final String rule in <String>[...combatPlainRules, ...combatAdvancedRules])
+      for (final String rule in <String>[...combatPlainRules, ...combatRareRules])
         if (section != 'ignores' || !combatScanRules.contains(rule))
-          SettingEntry('$combatModulePath.$section.$rule', combatWords('rule.$rule').label, tab: _tab, group: combatWords(section).label, module: combatModule, advanced: true, tip: combatWords('rule.$rule').tip, docs: rule == 'teams' ? Docs.combatTeams : Docs.combatTargets),
+          SettingEntry('$combatModulePath.$section.$rule', combatWords('rule.$rule').label, tab: _tab, group: combatWords(section).label, module: combatModule, tip: combatWords('rule.$rule').tip, docs: rule == 'teams' ? Docs.combatTeams : Docs.combatTargets),
     for (final MapEntry<String, List<String>> section in combatSectionKeys.entries)
       if (!combatRuleSections.contains(section.key))
         for (final String key in section.value)

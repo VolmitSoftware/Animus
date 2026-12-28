@@ -12,7 +12,7 @@ import '../../model/document_kind.dart';
 import '../../model/document_summary.dart';
 
 /// What a conversion says about itself: the lines that need a look, and the
-/// counts that Advanced lists.
+/// counts.
 final class ImportFacts {
   const ImportFacts({required this.id, required this.files, required this.characters, this.repairs = const <String>[], this.notConverted = const <String>[], this.warnings = const <String>[], this.tables = const <ImportTable>[], this.unread = const <String>[]});
 
@@ -73,14 +73,14 @@ List<(String, int)> _some(List<(String, int)> rows) => <(String, int)>[
 List<(String, int)> _largest(Map<String, int> counts, [String Function(String key)? label]) =>
     <(String, int)>[for (final MapEntry<String, int> each in counts.entries) (label?.call(each.key) ?? each.key, each.value)]..sort(((String, int) a, (String, int) b) => a.$2 != b.$2 ? b.$2.compareTo(a.$2) : a.$1.compareTo(b.$1));
 
-/// What a Citizens conversion made. Its lines name the NPC, and in Advanced
-/// also the place in saves.yml.
-ImportFacts citizensFacts(CitizensReview review, Map<String, String> names, {required bool advanced}) => ImportFacts(
+/// What a Citizens conversion made. Its lines name the NPC and the place in
+/// saves.yml.
+ImportFacts citizensFacts(CitizensReview review, Map<String, String> names) => ImportFacts(
       id: review.preview.id,
       files: review.preview.files,
       characters: charactersOf(review.preview.files),
-      repairs: <String>[for (final String issue in review.issues) plainWarning(issue, names, advanced: advanced)],
-      warnings: <String>[for (final String warning in review.warnings) plainWarning(warning, names, advanced: advanced)],
+      repairs: <String>[for (final String issue in review.issues) plainWarning(issue, names)],
+      warnings: <String>[for (final String warning in review.warnings) plainWarning(warning, names)],
       tables: <ImportTable>[
         (
           title: 'Counts',

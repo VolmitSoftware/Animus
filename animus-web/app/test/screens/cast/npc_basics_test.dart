@@ -72,14 +72,10 @@ void main() {
     expect(asMap(page.json(DocumentKind.group, 'watch'))['values'], <String, Object?>{'glowing': true});
   });
 
-  test('should take a body by its id in Advanced only', () async {
-    page = await openGuard(advanced: true);
-    await page.pick(RegExp('^Body, '), 'mymod:dragon');
-    expect(page.guard['type'], 'mymod:dragon');
-    await page.close();
+  test('should take a body by its id', () async {
     page = await openGuard();
     await page.pick(RegExp('^Body, '), 'mymod:dragon');
-    expect(page.guard['type'], 'minecraft:player');
+    expect(page.guard['type'], 'mymod:dragon');
   });
 
   test('should move by one number and leave the others as they are written', () async {
@@ -94,17 +90,14 @@ void main() {
     expect(asMap(page.guard['position'])['world'], 'world_nether');
   });
 
-  test('should tilt the head in Advanced, within a quarter turn', () async {
-    page = await openGuard(advanced: true);
+  test('should tilt the head within a quarter turn', () async {
+    page = await openGuard();
     await page.typeIn('Head tilt', '-20');
     expect(asMap(page.guard['position'])['pitch'], -20);
     await page.settle(const Duration(seconds: 1));
     await page.typeIn('Head tilt', '200');
     expect(asMap(page.guard['position'])['pitch'], -20);
     page.driver.text(RegExp('90')).mustExist();
-    await page.close();
-    page = await openGuard();
-    page.driver.field('Head tilt').mustBeGone();
   });
 
   test('should despawn in the file, and say on a server that it waits for Apply', () async {
@@ -131,7 +124,7 @@ void main() {
   });
 
   test('should add trait groups in their order and show what comes from them', () async {
-    page = await openGuard(advanced: true, more: <String, Object?>{'groups': <Object?>['watch']}, files: <String, Object?>{
+    page = await openGuard(more: <String, Object?>{'groups': <Object?>['watch']}, files: <String, Object?>{
       'groups/watch.json': groupOf(<String, Object?>{'glowing': true, 'tags': <Object?>['armed']}),
       'groups/night.json': groupOf(<String, Object?>{'glowing': false}),
     });
@@ -151,7 +144,7 @@ void main() {
   });
 
   test('should add tags as typed words and as ones that others have', () async {
-    page = await openGuard(advanced: true, more: <String, Object?>{'tags': <Object?>['armed']}, files: <String, Object?>{
+    page = await openGuard(more: <String, Object?>{'tags': <Object?>['armed']}, files: <String, Object?>{
       'npcs/town/baker.json': npcOf('baker', more: <String, Object?>{'tags': <Object?>['merchant']}),
     });
     await page.pick('Add tag', 'Night Shift');
@@ -164,7 +157,7 @@ void main() {
   });
 
   test('should copy the UUID and name facings and anchors', () async {
-    page = await openGuard(advanced: true);
+    page = await openGuard();
     await page.group('Identity');
     await page.press('Copy the UUID');
     expect(page.driver.window.clipboard, page.guard['uuid']);
@@ -177,7 +170,7 @@ void main() {
   });
 
   test('should fit a phone', () async {
-    page = await openGuard(width: 390, advanced: true);
+    page = await openGuard(width: 390);
     page.driver.field('Name').mustExist();
     await page.typeIn('Position X', '12');
     expect(asMap(page.guard['position'])['x'], 12);

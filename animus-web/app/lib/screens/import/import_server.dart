@@ -18,7 +18,7 @@ final class ServerImport {
   String? _serverId;
 
   /// What happens to an NPC that an earlier import installed: `reject`,
-  /// `replace` or `duplicate`. Simple always refuses.
+  /// `replace` or `duplicate`.
   String mode = 'reject';
 
   /// What a second copy is called.
@@ -102,7 +102,7 @@ final class ServerImport {
 
   /// Sends [uploads], none when the server has the saves already, and lets
   /// the server convert.
-  Future<bool> convert(List<ImportUpload> uploads, Map<String, String> worlds, {required bool advanced}) => _run('Converting', (ServerImports imports) async {
+  Future<bool> convert(List<ImportUpload> uploads, Map<String, String> worlds) => _run('Converting', (ServerImports imports) async {
         for (final (int at, ImportUpload upload) in uploads.indexed) {
           sent = (at + 1, uploads.length);
           _changed();
@@ -110,8 +110,7 @@ final class ServerImport {
         }
         sent = null;
         _changed();
-        final String collision = advanced ? mode : 'reject';
-        return imports.stage(mode: collision, label: collision == 'duplicate' ? label.trim() : null, worlds: worlds);
+        return imports.stage(mode: mode, label: mode == 'duplicate' ? label.trim() : null, worlds: worlds);
       });
 
   /// Reads what the last import of the server was.

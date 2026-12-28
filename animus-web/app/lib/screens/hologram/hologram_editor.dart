@@ -19,8 +19,8 @@ final class HologramEditor extends FileEditor {
   List<FileTab> tabs(FileContext file) => const <FileTab>[
         FileTab('lines', 'Lines'),
         FileTab('where', 'Where'),
-        FileTab('style', 'Style', advanced: true),
-        FileTab('clicks', 'Clicks', advanced: true),
+        FileTab('style', 'Style'),
+        FileTab('clicks', 'Clicks'),
       ];
 
   @override

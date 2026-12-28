@@ -78,13 +78,11 @@ class ReviewStep extends StatelessWidget {
       if (npcs.isNotEmpty) importGroup(editor, 'npcs', 'NPCs', count: npcs.length, opens: true, () => _Faces(npcs)),
       for (final (String id, String title, List<String> lines) in <(String, String, List<String>)>[('repairs', 'Need a repair', made.repairs), ('not-converted', 'Not converted', made.notConverted), ('warnings', 'Warnings', made.warnings)])
         if (lines.isNotEmpty) importGroup(editor, id, title, count: lines.length, opens: lines.length <= _fewLines, () => ImportLines(lines, label: title)),
-      if (editor.advanced) ...<Widget>[
-        for (final ImportTable table in made.tables)
-          if (table.rows.isNotEmpty)
-            importGroup(editor, 'table-${table.title}', table.title, () => WorkProperties(children: <Widget>[for (final (String name, int count) in table.rows) WorkProperty(label: name, control: Fact('$count'))])),
-        if (made.unread.isNotEmpty) importGroup(editor, 'unread', 'Files not read', count: made.unread.length, () => ImportLines(made.unread, label: 'Files not read')),
-        WorkProperties(children: <Widget>[WorkProperty(label: 'Import id', control: Fact.code(made.id))]),
-      ],
+      for (final ImportTable table in made.tables)
+        if (table.rows.isNotEmpty)
+          importGroup(editor, 'table-${table.title}', table.title, () => WorkProperties(children: <Widget>[for (final (String name, int count) in table.rows) WorkProperty(label: name, control: Fact('$count'))])),
+      if (made.unread.isNotEmpty) importGroup(editor, 'unread', 'Files not read', count: made.unread.length, () => ImportLines(made.unread, label: 'Files not read')),
+      WorkProperties(children: <Widget>[WorkProperty(label: 'Import id', control: Fact.code(made.id))]),
     ];
   }
 
@@ -96,10 +94,8 @@ class ReviewStep extends StatelessWidget {
       ServerImportState(review),
       if (desk.server.failure case final String failure) ImportFault(failure),
       if (issues.isNotEmpty) importGroup(editor, 'problems', 'Problems', count: issues.length, opens: issues.length <= _fewLines, () => ImportLines(issues, label: 'Problems')),
-      if (editor.advanced) ...<Widget>[
-        if (review.lines.isNotEmpty) importGroup(editor, 'server-report', 'Server report', () => ImportLines(review.lines, label: 'Server report')),
-        if (review.importId case final String id) WorkProperties(children: <Widget>[WorkProperty(label: 'Import id', control: Fact.code(id))]),
-      ],
+      if (review.lines.isNotEmpty) importGroup(editor, 'server-report', 'Server report', () => ImportLines(review.lines, label: 'Server report')),
+      if (review.importId case final String id) WorkProperties(children: <Widget>[WorkProperty(label: 'Import id', control: Fact.code(id))]),
     ];
   }
 }
@@ -196,10 +192,10 @@ class ResultStep extends StatelessWidget {
         for (final (ImportSource source, ImportFacts made) in desk.converted)
           WorkProperty(
             label: source.label,
-            tip: editor.advanced ? 'Unzip the download into $serverFolder, then run $importCommand.' : null,
+            tip: 'Unzip the download into $serverFolder, then run $importCommand.',
             control: Fact(createdLine(kindCounts(made.files.keys))),
             tools: <Widget>[
-              if (editor.advanced) Button.outline(label: 'Download', semanticLabel: 'Download the ${source.label} bundle', size: ButtonSize.sm, onPressed: () => unawaited(desk.bundle(source))),
+              Button.outline(label: 'Download', semanticLabel: 'Download the ${source.label} bundle', size: ButtonSize.sm, onPressed: () => unawaited(desk.bundle(source))),
             ],
           ),
       ]),

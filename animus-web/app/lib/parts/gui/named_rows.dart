@@ -105,7 +105,7 @@ class NamedRows extends StatelessWidget implements SettingPlace {
         if (wanted >= 0) file.state.open[ids[wanted]] = true;
         return <String>[for (final String id in ids) if (file.state.open[id] ?? false) id].join('\n');
       },
-      also: (file.key, _full, JsonPart(values), problems.map((Diagnostic each) => '${each.path} ${each.message}').join('\n'), file.advanced, file.found, file.phone, also),
+      also: (file.key, _full, JsonPart(values), problems.map((Diagnostic each) => '${each.path} ${each.message}').join('\n'), file.found, file.phone, also),
       builder: (BuildContext context, Editor editor, String _) => _rows(editor, values, names, ids, problems),
     );
   }

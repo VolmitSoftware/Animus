@@ -1,8 +1,6 @@
 import 'package:arcane_ui/arcane_ui.dart';
 import 'package:arcane_ui/workbench.dart';
 
-import '../../logic/page/editor_mode.dart';
-import '../../logic/page/hidden_kinds.dart';
 import '../../logic/page/library_groups.dart';
 import '../../logic/page/kind_words.dart' show kindNoun;
 import '../../logic/plural.dart';
@@ -27,25 +25,13 @@ class LibraryKinds extends StatelessWidget {
         builder: (BuildContext context, Editor editor, _Facts now) => WorkScroll(
           padding: 6,
           child: StyledBox(children: <Widget>[
-            for (final (String label, List<LibraryRowKind> kinds) in libraryGroups)
-              if (_shown(now.mode, kinds) case final List<LibraryRowKind> shown when shown.isNotEmpty) ...<Widget>[
-                WorkHeading(label),
-                WorkList(label: label, children: <Widget>[for (final LibraryRowKind each in shown) _row(editor, each, now)]),
-              ],
-            if (now.hidden > 0)
-              WorkList(label: 'Advanced', children: <Widget>[
-                WorkRow(
-                  id: 'library-advanced',
-                  name: '${countOf(now.hidden, 'file')} in Advanced',
-                  leading: Icon.catalogue(ArcaneIcon.slidersHorizontal, size: IconSize.sm, tint: WorkColors.of(context).muted),
-                  onTap: () => editor.view.setMode(EditorMode.advanced),
-                ),
-              ]),
+            for (final (String label, List<LibraryRowKind> kinds) in libraryGroups) ...<Widget>[
+              WorkHeading(label),
+              WorkList(label: label, children: <Widget>[for (final LibraryRowKind each in kinds) _row(editor, each, now)]),
+            ],
           ]),
         ),
       );
-
-  static List<LibraryRowKind> _shown(EditorMode mode, List<LibraryRowKind> kinds) => <LibraryRowKind>[for (final LibraryRowKind each in kinds) if (kindShown(each.kind, mode)) each];
 
   static WorkRow _row(Editor editor, LibraryRowKind row, _Facts now) {
     final _KindFacts facts = now.of(row);
@@ -95,15 +81,13 @@ typedef _KindFacts = ({int count, int problems, int stale, int changed});
 /// What the rows say, equal while no count in them moves.
 final class _Facts {
   _Facts(Editor editor)
-      : mode = editor.view.mode,
-        open = editor.marked?.kind,
+      : open = editor.marked?.kind,
         known = editor.session?.catalogLoaded ?? true,
         rows = <_KindFacts>[
           for (final (String _, List<LibraryRowKind> kinds) in libraryGroups)
             for (final LibraryRowKind each in kinds) _count(editor, each),
         ];
 
-  final EditorMode mode;
   final DocumentKind? open;
 
   /// A server that has not listed its files yet has no counts.
@@ -113,13 +97,6 @@ final class _Facts {
   static final List<LibraryRowKind> _kinds = <LibraryRowKind>[for (final (String _, List<LibraryRowKind> kinds) in libraryGroups) ...kinds];
 
   _KindFacts of(LibraryRowKind row) => rows[_kinds.indexOf(row)];
-
-  int get hidden => mode == EditorMode.advanced
-      ? 0
-      : <int>[
-          for (final (int at, LibraryRowKind each) in _kinds.indexed)
-            if (!kindShown(each.kind, mode)) rows[at].count,
-        ].fold(0, (int sum, int each) => sum + each);
 
   /// Counted once for the rows that a list has.
   static final Expando<_KindFacts> _conversations = Expando<_KindFacts>('conversations'), _others = Expando<_KindFacts>('files');
@@ -144,8 +121,8 @@ final class _Facts {
   }
 
   @override
-  bool operator ==(Object other) => other is _Facts && other.mode == mode && other.open == open && other.known == known && rows.indexed.every(((int, _KindFacts) each) => other.rows[each.$1] == each.$2);
+  bool operator ==(Object other) => other is _Facts && other.open == open && other.known == known && rows.indexed.every(((int, _KindFacts) each) => other.rows[each.$1] == each.$2);
 
   @override
-  int get hashCode => Object.hash(mode, open, known, Object.hashAll(rows));
+  int get hashCode => Object.hash(open, known, Object.hashAll(rows));
 }

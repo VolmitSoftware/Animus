@@ -12,7 +12,7 @@ import '../form/setting_row.dart';
 import 'give_components.dart';
 import 'item_picker.dart';
 
-/// One item of the file: which one, how many, and its components in Advanced.
+/// One item of the file: which one, how many, and its components.
 /// The file has it as an id, or as an object with `id`, `count` and
 /// `components`. An id stays one until there is more to say.
 class ItemRow extends StatelessWidget implements SettingPlace {
@@ -96,7 +96,7 @@ class ItemRow extends StatelessWidget implements SettingPlace {
             ),
         ]),
       ),
-      if (file.advanced && id.isNotEmpty && given)
+      if (id.isNotEmpty && given)
         SettingRow(
           file,
           childPath(path, 'components'),
@@ -109,7 +109,7 @@ class ItemRow extends StatelessWidget implements SettingPlace {
             onChanged: (String? next) => _write(<String, Object?>{..._bare, 'components': ?next}, 'change the components of ${inSentence(name)}', coalesce: '$path.components'),
           ),
         )
-      else if (file.advanced && id.isNotEmpty)
+      else if (id.isNotEmpty)
         SettingRow(
           file,
           childPath(path, 'components'),

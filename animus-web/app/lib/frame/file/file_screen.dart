@@ -3,7 +3,6 @@ import 'package:arcane_ui/workbench.dart';
 
 import '../../logic/diagnostic_text.dart' show unreadableLine;
 import '../../logic/gui/gui_json.dart';
-import '../../logic/page/editor_mode.dart';
 import '../../parts/text/code_view.dart';
 import '../../state/editor_store.dart';
 import '../../state/workspace_route.dart';
@@ -98,8 +97,8 @@ class _FileScreenState extends State<FileScreen> {
     final FileEditor kind = editor.editorOf(file.kind);
     final DocumentRoute route = editor.file!;
     final bool readable = file.document.json is JsonMap;
-    final bool split = editor.advanced && route.view == ViewMode.split && _room.$2;
-    final bool code = editor.advanced && !split && (route.view == ViewMode.code || route.view == ViewMode.split);
+    final bool split = route.view == ViewMode.split && _room.$2;
+    final bool code = !split && (route.view == ViewMode.code || route.view == ViewMode.split);
     final String? dock = phoneDock(file);
     final FileTab? tab = file.tab;
     final bool form = readable && !code && dock == null;
@@ -113,7 +112,7 @@ class _FileScreenState extends State<FileScreen> {
       _ when file.finding => _KeptScroll(file, 'find', child: FoundRows(file)),
       _ when tab == null => const StyledBox(),
       _ when tab.fills => kind.body(file, slug),
-      _ => _KeptScroll(file, slug, child: StyledBox(children: <Widget>[kind.body(file, slug), AdvancedSetRow(file)])),
+      _ => _KeptScroll(file, slug, child: kind.body(file, slug)),
     };
     // Another tab or another file fades in; what Find a setting finds does
     // not, as it changes with every key.
@@ -181,7 +180,7 @@ class _KeptScrollState extends State<_KeptScroll> {
   void dispose() => _stop?.call();
 
   @override
-  Widget build(BuildContext context) => WorkScroll(id: _id, maxWidth: 760, child: widget.child);
+  Widget build(BuildContext context) => WorkScroll(id: _id, child: widget.child);
 }
 
 /// A file that holds no JSON object.
@@ -198,12 +197,9 @@ class _Unreadable extends StatelessWidget {
       reason: unreadableLine(file.document.source),
       actions: <Widget>[
         Button.outline(
-          label: editor.advanced ? 'Open code' : 'Open code in Advanced',
+          label: 'Open code',
           size: ButtonSize.sm,
-          onPressed: () {
-            if (!editor.advanced) editor.view.setMode(EditorMode.advanced);
-            editor.go(editor.file!.withView(ViewMode.code), replace: true);
-          },
+          onPressed: () => editor.go(editor.file!.withView(ViewMode.code), replace: true),
         ),
       ],
     );

@@ -16,8 +16,8 @@ void main() {
   JsonMap json([String id = 'town:market']) => page.json(DocumentKind.shop, id)! as JsonMap;
   JsonMap grid(String mode, {int at = 0, String id = 'town:market'}) => asMap(asMap(asList(json(id)['pages'])[at])[mode]);
   JsonMap offer(String mode, int slot, {int at = 0}) => asMap(grid(mode, at: at)['$slot']);
-  Future<void> open({String at = market, double width = 1440, double height = 900, bool advanced = true, Map<String, Object?> more = const <String, Object?>{}}) async =>
-      page = await TestPage.open(at: at, files: townFiles(more), advanced: advanced, width: width, height: height);
+  Future<void> open({String at = market, double width = 1440, double height = 900, Map<String, Object?> more = const <String, Object?>{}}) async =>
+      page = await TestPage.open(at: at, files: townFiles(more), width: width, height: height);
   Future<void> tap(Pattern button) async {
     page.driver.button(button).tap();
     await page.settle();
@@ -197,18 +197,14 @@ void main() {
   });
 
   test('should show what a trade gives as its icon, until it has one of its own', () async {
-    await open(advanced: false);
+    await open();
     await tap(RegExp('^1 diamond for'));
-    page.driver.field('Icon').mustBeGone();
     await item('Gives, Diamond', 'minecraft:emerald');
     expect(asMap(asList(offer('trade', 13)['gives']).single)['item'], <String, Object?>{'id': 'minecraft:emerald'});
     expect(offer('trade', 13)['item'], <String, Object?>{'id': 'minecraft:emerald'});
     await undo();
     expect(offer('trade', 13)['item'], <String, Object?>{'id': 'minecraft:diamond'});
 
-    await page.close();
-    await open();
-    await tap(RegExp('^1 diamond for'));
     await item(RegExp('^Icon'), 'minecraft:paper');
     expect(offer('trade', 13)['item'], <String, Object?>{'id': 'minecraft:paper'});
     await item('Gives, Diamond', 'minecraft:emerald');
@@ -338,18 +334,6 @@ void main() {
     await page.settle();
     page.driver.text('Expected at least 0').mustExist();
     page.driver.button(RegExp('^1 cake.*problem')).mustExist();
-  });
-
-  test('should leave ids, slots, limits and picking several to Advanced', () async {
-    await open(advanced: false);
-    page.driver.button('Select').mustBeGone();
-    await tap(RegExp('^4 bread'));
-    page.driver.field('Price').mustExist();
-    page.driver.button(RegExp('^Name and lore')).mustExist();
-    for (final String name in <String>['Rules', 'Placement', 'Item details']) {
-      page.driver.button(RegExp('^$name')).mustBeGone();
-    }
-    page.driver.field('Shown as').mustBeGone();
   });
 
   test('should find a rule of an offer from the search of the file', () async {

@@ -35,18 +35,16 @@ class QuestTab extends StatelessWidget {
         // The names of the NPCs and the quests.
         read: (Editor editor) => (editor.store.libraryRevisionOf(DocumentKind.npc), editor.store.libraryRevisionOf(DocumentKind.quest)),
         also: file,
-        builder: (BuildContext context, Editor editor, (int, int) now) => TabColumn(<Widget>[
+        builder: (BuildContext context, Editor editor, (int, int) now) => TabColumn(file, <Widget>[
           LooseRows(file, group: questGroup, paths: _first, also: now, rows: _rows),
-          if (file.advanced) ...<Widget>[
-            SettingGroup(file, label: whoGroup, paths: _who, also: now, summary: _whoSays, rows: _whoRows),
-            SettingGroup(
-              file,
-              label: messagesGroup,
-              paths: const <String>[r'$.messages'],
-              summary: () => file.at(r'$.messages') == null ? 'Default' : null,
-              rows: () => <Widget>[for (final String key in questMessageKeys) _message(file.tidy(r'$.messages'), '\$.messages.$key')],
-            ),
-          ],
+          SettingGroup(file, label: whoGroup, paths: _who, also: now, summary: _whoSays, rows: _whoRows),
+          SettingGroup(
+            file,
+            label: messagesGroup,
+            paths: const <String>[r'$.messages'],
+            summary: () => file.at(r'$.messages') == null ? 'Default' : null,
+            rows: () => <Widget>[for (final String key in questMessageKeys) _message(file.tidy(r'$.messages'), '\$.messages.$key')],
+          ),
         ]),
       );
 
@@ -55,7 +53,7 @@ class QuestTab extends StatelessWidget {
         TextRow(file, r'$.description', lines: 5, placeholder: 'Not set'),
         ItemRow(file, r'$.icon', given: true, counted: false, first: const <String>['minecraft:writable_book', 'minecraft:book', 'minecraft:map', 'minecraft:paper']),
         FileChips(file, r'$.givers', kind: DocumentKind.npc, noun: 'giver', max: maxGivers),
-        if (file.advanced) NpcIdRow(file, r'$.turnIn', placeholder: 'None'),
+        NpcIdRow(file, r'$.turnIn', placeholder: 'None'),
       ];
 
   String get _mode => asString(asMap(file.at(r'$.repeat'))['mode']) ?? 'never';

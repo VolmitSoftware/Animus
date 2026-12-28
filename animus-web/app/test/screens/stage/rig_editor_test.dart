@@ -15,7 +15,7 @@ const String _walk = '/animation/town:golem%2Fwalk', _wave = '/animation/town:go
 late DrawnStages _drawn;
 
 /// The editor of the golem, with one of its animations or at rest.
-Future<TestPage> openRig(String at, {double width = 1440, bool advanced = true}) => TestPage.open(files: townOf('rig_editor'), at: at, width: width, advanced: advanced, slots: (_drawn = DrawnStages()).slots);
+Future<TestPage> openRig(String at, {double width = 1440}) => TestPage.open(files: townOf('rig_editor'), at: at, width: width, slots: (_drawn = DrawnStages()).slots);
 
 extension on TestPage {
   JsonMap get rig => json(DocumentKind.rig, 'town:golem')! as JsonMap;
@@ -49,14 +49,12 @@ extension on TestPage {
 }
 
 void main() {
-  for (final (String name, double width, bool advanced) in pages) {
+  for (final (String name, double width) in pages) {
     test('A rig and an animation open soundly at $name', () async {
-      final TestPage page = await openRig(_walk, width: width, advanced: advanced);
+      final TestPage page = await openRig(_walk, width: width);
       page.sound();
-      if (advanced) {
-        if (width < 760) await page.dock('Timeline');
-        page.driver.button('Play').mustExist();
-      }
+      if (width < 760) await page.dock('Timeline');
+      page.driver.button('Play').mustExist();
       await page.go(_golem);
       page.sound();
       await page.close();
@@ -595,7 +593,7 @@ void main() {
 
   test('An animation of a rig that is not here says which', () async {
     final Map<String, Object> clip = <String, Object>{'schemaVersion': 1, 'revision': 1, 'id': 'town:ghost/float', 'rig': 'town:ghost', 'durationTicks': 10, 'loop': 'loop', 'tracks': <Object?>[]};
-    final TestPage page = await TestPage.open(files: filesOf(<String, Object?>{'animations/town/ghost/float.json': clip}), at: '/animation/town:ghost%2Ffloat', advanced: true);
+    final TestPage page = await TestPage.open(files: filesOf(<String, Object?>{'animations/town/ghost/float.json': clip}), at: '/animation/town:ghost%2Ffloat');
     page.driver.button('Show rigs').mustExist();
     page.sound();
     await page.close();

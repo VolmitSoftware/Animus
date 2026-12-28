@@ -1,10 +1,12 @@
+import 'package:animus_editor/frame/file/editors.dart';
 import 'package:animus_editor/logic/page/setting_index.dart';
+import 'package:animus_editor/model/document_kind.dart';
 import 'package:test/test.dart';
 
 const SettingEntry _name = SettingEntry(r'$.display.name', 'Name', tab: 'basics', group: 'Who it is', words: <String>['title']);
 const SettingEntry _combat = SettingEntry(r'$.modules["animus:combat"]', 'Fights', tab: 'combat', group: 'Combat', module: 'animus:combat');
 const SettingEntry _leash =
-    SettingEntry(r'$.modules["animus:combat"].leashRange', 'Leash range', tab: 'combat', group: 'Combat', module: 'animus:combat', advanced: true, tip: 'How far it follows a target.');
+    SettingEntry(r'$.modules["animus:combat"].leashRange', 'Leash range', tab: 'combat', group: 'Combat', module: 'animus:combat', tip: 'How far it follows a target.');
 const SettingEntry _step = SettingEntry(r'$.behaviors[*].trigger', 'Runs on', tab: 'talk-and-trade', group: 'Behaviors');
 const List<SettingEntry> _all = <SettingEntry>[_name, _combat, _leash, _step];
 
@@ -40,21 +42,32 @@ void main() {
     expect(valuesAt(json, r'$.nothing'), isEmpty);
   });
 
-  test('should list the advanced settings that are set', () {
+  test('should tell the settings that are set', () {
     final Map<String, Object?> json = <String, Object?>{
       'display': <String, Object?>{'name': 'Baker'},
       'modules': <String, Object?>{
         'animus:combat': <String, Object?>{'leashRange': 12},
       },
     };
-    expect(advancedSet(_all, json), <SettingEntry>[_leash]);
-    expect(advancedSet(_all, const <String, Object?>{}), isEmpty);
+    expect(_all.where((SettingEntry each) => isSet(each, json)), <SettingEntry>[_name, _combat, _leash]);
+    expect(_all.where((SettingEntry each) => isSet(each, const <String, Object?>{})), isEmpty);
   });
 
   test('should not count a value that every file has', () {
-    const SettingEntry tilt = SettingEntry(r'$.pitch', 'Head tilt', tab: 'basics', group: 'Place', advanced: true, counts: _notZero);
-    expect(advancedSet(const <SettingEntry>[tilt], const <String, Object?>{'pitch': 0}), isEmpty);
-    expect(advancedSet(const <SettingEntry>[tilt], const <String, Object?>{'pitch': 20}), <SettingEntry>[tilt]);
+    const SettingEntry tilt = SettingEntry(r'$.pitch', 'Head tilt', tab: 'basics', group: 'Place', counts: _notZero);
+    expect(isSet(tilt, const <String, Object?>{'pitch': 0}), isFalse);
+    expect(isSet(tilt, const <String, Object?>{'pitch': 20}), isTrue);
+  });
+
+  test('should count the pages of a shop from the second one, and rows that somebody chose', () {
+    List<String> set(List<Object?> pages) => <String>[
+          for (final SettingEntry each in editors(DocumentKind.shop).settings)
+            if (each.group == 'Pages' && isSet(each, <String, Object?>{'pages': pages})) each.label,
+        ];
+    const Map<String, Object?> page = <String, Object?>{'name': 'Goods', 'rows': 3};
+    expect(set(<Object?>[page]), isEmpty);
+    expect(set(<Object?>[page, page]), <String>['Pages']);
+    expect(set(<Object?>[<String, Object?>{...page, 'rows': 6}]), <String>['Rows']);
   });
 
   test('should search label, words, tip, module and key', () {

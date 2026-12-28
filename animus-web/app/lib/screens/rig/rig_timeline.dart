@@ -133,7 +133,7 @@ class _PlaybackState extends State<_Playback> with HearsFields<_Playback> {
           ]),
         ],
       ),
-      if (fieldFault ?? fieldLeft ?? problems.map((Diagnostic each) => rowSentence(each, advanced: true)).firstOrNull case final String words) StyledBox(styles: const <BoxStyle>[_under], children: <Widget>[FaultLine('Length: $words')]),
+      if (fieldFault ?? fieldLeft ?? problems.map((Diagnostic each) => rowSentence(each)).firstOrNull case final String words) StyledBox(styles: const <BoxStyle>[_under], children: <Widget>[FaultLine('Length: $words')]),
     ]);
   }
 

@@ -737,10 +737,8 @@ void main() {
     expect((store.document(DocumentKind.npc, 'town/guard')!.json! as Map<String, Object?>)['name'], 'Sentry');
   });
 
-  test('should announce documents the server gained, not ones it changed or this editor wrote', () async {
+  test('should keep a document that the server gained in the library', () async {
     await openAll();
-    final List<List<String>> heard = <List<String>>[];
-    session.arrivals.listen((List<DocumentRef> refs) => heard.add(<String>[for (final DocumentRef ref in refs) ref.key]));
     server.put(DocumentKind.inventory, 'town:counter', <String, Object?>{'schemaVersion': 1, 'revision': 1, 'rows': 3});
     server.put(DocumentKind.npc, 'town/guard', <String, Object?>{'schemaVersion': 1, 'id': 'guard', 'group': 'town', 'name': 'Sentry'});
     network.lastStream.emit(<String, Object?>{
@@ -748,8 +746,7 @@ void main() {
       'documents': <Object?>[server.version(server.documents['inventory:town:counter']!), server.version(server.documents['npc:town/guard']!)],
     });
     await settle();
-    expect(heard, <List<String>>[<String>['inventory:town:counter']]);
-    expect(store.libraryEntry(DocumentKind.inventory, 'town:counter'), isNotNull, reason: 'the library keeps it whatever the mode');
+    expect(store.libraryEntry(DocumentKind.inventory, 'town:counter'), isNotNull);
   });
 
   test('should tell what a file was and is when somebody else wrote it, but not after its own work', () async {

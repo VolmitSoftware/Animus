@@ -32,20 +32,20 @@ final List<SettingEntry> talkSettings = <SettingEntry>[
   const SettingEntry(r'$.behaviors', 'Behaviors', tab: _tab, group: _behaviors, words: <String>['conversation', 'talk', 'dialog', 'script', 'says'], docs: Docs.behaviors),
   SettingEntry('$shopPath.shop', 'Shop', tab: _tab, group: _click, words: const <String>['trade', 'sell', 'buy', 'merchant'], tip: 'A trade window. A sneaking administrator selects the NPC instead.', docs: Docs.shops),
   SettingEntry('$shopPath.openOn', 'Shop opens on', tab: _tab, group: _click, module: shopModuleKey, words: const <String>['click', 'left', 'right']),
-  SettingEntry('$shopPath.style', 'Shop window', tab: _tab, group: _click, module: shopModuleKey, advanced: true, words: const <String>['chest', 'native', 'style'], tip: 'For this NPC. The shop has its own.'),
-  SettingEntry('$shopPath.villager', 'Villager in the title', tab: _tab, group: _click, module: shopModuleKey, advanced: true, words: const <String>['profession', 'level']),
+  SettingEntry('$shopPath.style', 'Shop window', tab: _tab, group: _click, module: shopModuleKey, words: const <String>['chest', 'native', 'style'], tip: 'For this NPC. The shop has its own.'),
+  SettingEntry('$shopPath.villager', 'Villager in the title', tab: _tab, group: _click, module: shopModuleKey, words: const <String>['profession', 'level']),
   SettingEntry('$guiOpenPath.id', 'Opens a GUI', tab: _tab, group: _click, module: guiModuleKey, words: const <String>['menu', 'chest', 'window', 'inventory', 'gloss'], docs: Docs.chestGuis),
   SettingEntry('$guiOpenPath.openOn', 'GUI opens on', tab: _tab, group: _click, module: guiModuleKey, words: const <String>['click', 'left', 'right']),
-  SettingEntry('$guiHologramPath.id', 'Hologram that follows it', tab: _tab, group: _click, module: guiModuleKey, advanced: true, words: const <String>['sign', 'text']),
-  SettingEntry('$guiHologramPath.offset', 'Hologram at', tab: _tab, group: _click, module: guiModuleKey, advanced: true, words: const <String>['offset'], tip: 'Blocks from its feet.'),
-  const SettingEntry(_redirect, 'Passes clicks to', tab: _tab, group: _click, advanced: true, words: <String>['redirect', 'other npc'], tip: 'A click on it counts as one on that NPC while that one is spawned.', docs: Docs.npcInteractions),
-  SettingEntry(hirePath, 'Can be hired', tab: _tab, group: _hire, advanced: true, words: const <String>['bodyguard', 'hire', 'price']),
-  SettingEntry('$hirePath.price', 'Price', tab: _tab, group: _hire, module: hireModule, advanced: true, words: const <String>['money', 'cost'], tip: 'Money of the server economy.'),
-  SettingEntry('$hirePath.items', 'Items', tab: _tab, group: _hire, module: hireModule, advanced: true, words: const <String>['cost', 'price']),
-  SettingEntry('$hirePath.durationMinutes', 'Minutes', tab: _tab, group: _hire, module: hireModule, advanced: true, words: const <String>['duration', 'time', 'how long']),
-  SettingEntry('$hirePath.permission', 'Permission to hire', tab: _tab, group: _hire, module: hireModule, advanced: true, docs: Docs.permissions),
-  const SettingEntry(r'$.inventory.size', 'Slots', tab: _tab, group: _items, advanced: true, words: <String>['inventory', 'size', 'chest'], tip: 'Items that behaviors and modules read. Nothing in the game shows them.', docs: Docs.npcInventory),
-  const SettingEntry(r'$.inventory.slots', 'Stored items', tab: _tab, group: _items, advanced: true, words: <String>['inventory'], docs: Docs.npcInventory),
+  SettingEntry('$guiHologramPath.id', 'Hologram that follows it', tab: _tab, group: _click, module: guiModuleKey, words: const <String>['sign', 'text']),
+  SettingEntry('$guiHologramPath.offset', 'Hologram at', tab: _tab, group: _click, module: guiModuleKey, words: const <String>['offset'], tip: 'Blocks from its feet.'),
+  const SettingEntry(_redirect, 'Passes clicks to', tab: _tab, group: _click, words: <String>['redirect', 'other npc'], tip: 'A click on it counts as one on that NPC while that one is spawned.', docs: Docs.npcInteractions),
+  SettingEntry(hirePath, 'Can be hired', tab: _tab, group: _hire, words: const <String>['bodyguard', 'hire', 'price']),
+  SettingEntry('$hirePath.price', 'Price', tab: _tab, group: _hire, module: hireModule, words: const <String>['money', 'cost'], tip: 'Money of the server economy.'),
+  SettingEntry('$hirePath.items', 'Items', tab: _tab, group: _hire, module: hireModule, words: const <String>['cost', 'price']),
+  SettingEntry('$hirePath.durationMinutes', 'Minutes', tab: _tab, group: _hire, module: hireModule, words: const <String>['duration', 'time', 'how long']),
+  SettingEntry('$hirePath.permission', 'Permission to hire', tab: _tab, group: _hire, module: hireModule, docs: Docs.permissions),
+  const SettingEntry(r'$.inventory.size', 'Slots', tab: _tab, group: _items, words: <String>['inventory', 'size', 'chest'], tip: 'Items that behaviors and modules read. Nothing in the game shows them.', docs: Docs.npcInventory),
+  const SettingEntry(r'$.inventory.slots', 'Stored items', tab: _tab, group: _items, words: <String>['inventory'], docs: Docs.npcInventory),
 ];
 
 /// What it does when somebody clicks it, comes near or waits. `$` of [file]
@@ -66,7 +66,7 @@ class TalkTab extends StatelessWidget {
 
   Widget _tabOf(FileContext file, NpcValues values, {required Object libraries}) {
     final Map<String, String> clashes = clickClashes(file, values);
-    return TabColumn(<Widget>[
+    return TabColumn(file, <Widget>[
       SettingGroup(
         file,
         label: _behaviors,
@@ -84,30 +84,28 @@ class TalkTab extends StatelessWidget {
         rows: () => <Widget>[
           ...shopRows(file, values, clash: clashes[shopModuleKey]),
           ...guiRows(file, values, clash: clashes[guiModuleKey]),
-          if (file.advanced && !values.isGroup) _RedirectRow(file),
+          if (!values.isGroup) _RedirectRow(file),
         ],
       ),
-      if (file.advanced) ...<Widget>[
-        LooseRows(
-          file,
-          group: _hire,
-          paths: <String>[hirePath],
-          also: values,
-          rows: () => <Widget>[
-            ModuleRows(
-              file,
-              hireModule,
-              from: values.moduleFrom(hireModule),
-              inherited: values.moduleInherited(hireModule),
-              rows: () => <Widget>[
-                ...SchemaForm.rows(file, hirePath, view: file.schema, node: moduleSpec(file, hireModule)?.schema, skip: const <String>{'enabled', 'items'}, depth: 2),
-                HireItems(file),
-              ],
-            ),
-          ],
-        ),
-        if (!values.isGroup || values.own['inventory'] != null) storedItemsGroup(file, values),
-      ],
+      LooseRows(
+        file,
+        group: _hire,
+        paths: <String>[hirePath],
+        also: values,
+        rows: () => <Widget>[
+          ModuleRows(
+            file,
+            hireModule,
+            from: values.moduleFrom(hireModule),
+            inherited: values.moduleInherited(hireModule),
+            rows: () => <Widget>[
+              ...SchemaForm.rows(file, hirePath, view: file.schema, node: moduleSpec(file, hireModule)?.schema, skip: const <String>{'enabled', 'items'}, depth: 2),
+              HireItems(file),
+            ],
+          ),
+        ],
+      ),
+      if (!values.isGroup || values.own['inventory'] != null) storedItemsGroup(file, values),
     ]);
   }
 }

@@ -12,15 +12,15 @@ void main() {
   final SchemaView npc = InspectSchemas.embedded.npc;
 
   group('combat target rules', () {
-    test('should offer every advanced rule the section allows, from the NPC schema', () {
-      List<String> keys(String section) => <String>[for (final FieldSpec field in combatAdvancedRuleFields(npc, section)) field.key];
+    test('should offer every rarer rule the section allows, from the NPC schema', () {
+      List<String> keys(String section) => <String>[for (final FieldSpec field in combatRareRuleFields(npc, section)) field.key];
       expect(keys('targets'), <String>['patterns', 'items', 'permissions', 'groups', 'teams', 'effects', 'all', 'together', 'events', 'chat']);
       expect(keys('avoids'), keys('targets'));
       expect(keys('ignores'), <String>['patterns', 'items', 'permissions', 'groups', 'teams', 'effects', 'all']);
     });
 
-    test('should type each advanced rule as the schema does', () {
-      final Map<String, FieldSpec> fields = <String, FieldSpec>{for (final FieldSpec field in combatAdvancedRuleFields(npc, 'targets')) field.key: field};
+    test('should type each rarer rule as the schema does', () {
+      final Map<String, FieldSpec> fields = <String, FieldSpec>{for (final FieldSpec field in combatRareRuleFields(npc, 'targets')) field.key: field};
       expect(fields['patterns']!.kind, FieldKind.object);
       expect(fields['patterns']!.schema['properties'], isA<Map<String, Object?>>());
       expect(fields['events']!.kind, FieldKind.object);

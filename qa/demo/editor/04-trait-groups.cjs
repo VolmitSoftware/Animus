@@ -1,13 +1,11 @@
 // Creates a trait group with a golden helmet, adds three NPCs to it by selecting
 // them in the list, then shows one member wearing it.
-// Trait groups and selecting several NPCs are Advanced, so the clip switches Mode first.
 // Fake server data: --data=test/fixtures/npc_browser (from animus-web/app/).
 module.exports = async (L) => {
   const {film: f, page, h} = await L.pairedSession('04-trait-groups');
   await page.waitForTimeout(800);
   f.mark();
   await h.pause(300);
-  await h.mode('advanced');
   await h.kind('Trait groups');
   await h.click(page.getByRole('button', {name: 'New trait group', exact: true}).first(), {after: 700, noReveal: true});
   const dialog = page.getByRole('dialog', {name: 'New trait group'});

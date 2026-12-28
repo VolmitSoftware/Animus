@@ -1,5 +1,5 @@
 // Sets the size on the Look tab, which the stage draws at once, then adds an
-// attribute from the searchable list on the Advanced More tab.
+// attribute from the searchable list on the More tab.
 // Fake server data: --data=../../qa/demo/editor/fixtures/town-deep (from animus-web/app/).
 module.exports = async (L) => {
   const {film: f, page, h} = await L.pairedSession('24-npc-attributes');
@@ -14,7 +14,6 @@ module.exports = async (L) => {
   await h.key('Enter', 500);
   await h.moveTo(page.getByRole('img', {name: /^Preview of Baker/}), {ox: 0.85, oy: 0.75});
   await h.result(2400);
-  await h.mode('advanced');
   await h.tab('More');
   const panel = page.getByRole('tabpanel', {name: 'More'});
   await h.pick(panel.getByRole('button', {name: 'Add attribute', exact: true}), 'Oxygen bonus', {search: 'oxy', after: 1000});

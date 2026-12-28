@@ -89,7 +89,7 @@ class _RecordingBodyState extends State<RecordingBody> {
         PlayBar(work, low: file.phone),
         if (work.ticks.length > 1) TrimBar(work),
       ]),
-      second: WorkScroll(id: 'recording-form', maxWidth: 760, child: RecordingForm(file)),
+      second: WorkScroll(id: 'recording-form', child: RecordingForm(file)),
     );
   }
 }

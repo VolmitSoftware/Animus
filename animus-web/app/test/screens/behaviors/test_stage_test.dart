@@ -53,7 +53,6 @@ void main() {
         }),
       },
       at: '/behavior/town%3Adeal',
-      advanced: true,
     );
     if (still) page.host.page.report(reducedMotion: true);
     // The canvas of a browser does this.

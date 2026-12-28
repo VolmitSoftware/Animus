@@ -39,7 +39,8 @@ class LinesTab extends StatelessWidget {
     if (file.finding) {
       return StyledBox(children: <Widget>[
         if (file.shows(view.lines)) LineRows(view, names),
-        if (file.advanced) ...<Widget>[_pages(view), _variants(view)],
+        _pages(view),
+        _variants(view),
       ]);
     }
     return StyledBox(children: <Widget>[
@@ -66,7 +67,8 @@ class LinesTab extends StatelessWidget {
         )
       else
         LineRows(view, names),
-      if (file.advanced) ...<Widget>[_pages(view), _variants(view)],
+      _pages(view),
+      _variants(view),
     ]);
   }
 

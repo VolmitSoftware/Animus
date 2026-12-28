@@ -11,7 +11,6 @@ import '../../logic/offline/sync_plan.dart';
 import '../../logic/page/connection_words.dart';
 import '../../logic/page/compare_rows.dart';
 import '../../logic/plural.dart';
-import '../../logic/suggest/completion_sources.dart' show CompletionSources;
 import '../../model/document_kind.dart';
 import '../../model/server_binding.dart';
 import '../../services/server/connection_status.dart';
@@ -52,11 +51,11 @@ class _CompareScreenState extends State<CompareScreen> {
   Widget build(BuildContext context) => Watch<_Facts>(
         read: (Editor editor) => _read(editor, widget.fileKey),
         also: (widget.fileKey, _failed),
-        builder: (BuildContext context, Editor editor, _Facts now) {
+        builder: (BuildContext context, Editor editor, _Facts _) {
           final (DocumentKind, String)? file = parseDocumentKey(widget.fileKey);
           if (file == null) return const WorkEmpty(title: 'Nothing to compare');
           final LiveSession? session = editor.session;
-          final _View view = session == null ? _browser(editor, file.$1, now) : _paired(editor, session, file.$1, file.$2, now);
+          final _View view = session == null ? _browser(editor, file.$1) : _paired(editor, session);
           final bool phone = editor.phone;
           final List<Widget> actions = <Widget>[...view.head, ...view.foot];
           return StyledBox(styles: const <BoxStyle>[
@@ -79,17 +78,17 @@ class _CompareScreenState extends State<CompareScreen> {
 
   // A paired server.
 
-  _View _paired(Editor editor, LiveSession session, DocumentKind kind, String id, _Facts now) {
+  _View _paired(Editor editor, LiveSession session) {
     final ConflictView? both = session.conflicts[widget.fileKey];
-    if (both != null) return _both(editor, session, both, now);
-    if (session.stale.contains(widget.fileKey)) return _asks(editor, session, now);
+    if (both != null) return _both(editor, session, both);
+    if (session.stale.contains(widget.fileKey)) return _asks(editor, session);
     final DraftChange? draft = session.drafts.where((DraftChange each) => each.key == widget.fileKey).firstOrNull;
     if (draft == null) return const _View(body: WorkEmpty(title: 'No differences', icon: ArcaneIcon.circleCheck));
-    return _draft(editor, session, draft, now);
+    return _draft(editor, session, draft);
   }
 
   /// The server's version is needed before the two can stand side by side.
-  _View _asks(Editor editor, LiveSession session, _Facts now) {
+  _View _asks(Editor editor, LiveSession session) {
     if (!session.online) {
       return _View(
         body: WorkEmpty(title: awayLine(session.connection.profile.name, session.connection.status), icon: ArcaneIcon.unplug, actions: <Widget>[
@@ -114,7 +113,7 @@ class _CompareScreenState extends State<CompareScreen> {
     if (mounted && key == widget.fileKey && session.stale.contains(key) && !session.conflicts.containsKey(key)) setState(() => _failed = true);
   }
 
-  _View _both(Editor editor, LiveSession session, ConflictView view, _Facts now) {
+  _View _both(Editor editor, LiveSession session, ConflictView view) {
     final bool gone = view.server == null, deleted = isAbsent(view.mine);
     final bool ready = session.owned && session.busy == null;
     void settle(Future<void> Function() work) => unawaited(work().then((void _) => _close(editor)));
@@ -136,37 +135,33 @@ class _CompareScreenState extends State<CompareScreen> {
         ],
       );
     }
-    final bool advanced = now.advanced;
-    final Map<String, String> people = _people(editor);
     final ({List<FieldChange> server, List<FieldChange> mine}) merged = mergedFields(view.base?.source, view.mine, view.server!.source, view.merge.conflicts);
     final List<CompareField> clashes = <CompareField>[
       for (final MergeConflict each in view.merge.conflicts)
-        CompareField.of(each.segments, each.mine, each.server, advanced: advanced, people: people, clashes: true, taken: view.choices[each.path] ?? MergeSide.mine),
+        CompareField.of(each.segments, each.mine, each.server, clashes: true, taken: view.choices[each.path] ?? MergeSide.mine),
     ];
     final List<CompareField> free = <CompareField>[
-      for (final FieldChange each in merged.mine)
-        if (advanced || shownInSimple(each)) CompareField.of(each.segments, each.after, each.before, advanced: advanced, people: people, taken: MergeSide.mine),
-      for (final FieldChange each in merged.server)
-        if (advanced || shownInSimple(each)) CompareField.of(each.segments, each.before, each.after, advanced: advanced, people: people, taken: MergeSide.server),
+      for (final FieldChange each in merged.mine) CompareField.of(each.segments, each.after, each.before, taken: MergeSide.mine),
+      for (final FieldChange each in merged.server) CompareField.of(each.segments, each.before, each.after, taken: MergeSide.server),
     ];
     return _View(
       head: <Widget>[if (clashes.isNotEmpty) _button('Keep mine', ready, keep), _button('Take server', ready, take)],
       foot: <Widget>[_button(clashes.isEmpty ? 'Keep both' : 'Use this mix', ready, mix, main: true)],
       rows: <Widget>[
         if (clashes.isNotEmpty)
-          ..._part('Changed on both sides', clashes, code: advanced, choose: ready ? (CompareField field, MergeSide side) => session.choose(view.key, field.path, side) : null),
-        if (free.isNotEmpty) ..._part('Changed on one side', free, code: advanced),
+          ..._part('Changed on both sides', clashes, choose: ready ? (CompareField field, MergeSide side) => session.choose(view.key, field.path, side) : null),
+        if (free.isNotEmpty) ..._part('Changed on one side', free),
       ],
     );
   }
 
-  static List<Widget> _part(String title, List<CompareField> fields, {required bool code, void Function(CompareField, MergeSide)? choose}) => <Widget>[
+  static List<Widget> _part(String title, List<CompareField> fields, {void Function(CompareField, MergeSide)? choose}) => <Widget>[
         WorkHeading(title, actions: <Widget>[WorkCount(fields.length, label: countOf(fields.length, 'field'))]),
-        CompareTable(label: title, fields: fields, code: code, disabled: choose == null, onChoose: choose),
+        CompareTable(label: title, fields: fields, code: true, disabled: choose == null, onChoose: choose),
       ];
 
-  _View _draft(Editor editor, LiveSession session, DraftChange draft, _Facts now) {
-    final bool deleted = draft.state == DraftState.deleted, created = draft.state == DraftState.created;
+  _View _draft(Editor editor, LiveSession session, DraftChange draft) {
+    final bool deleted = draft.state == DraftState.deleted;
     final Object? base = reviewBase(draft, session.binding!);
     final Object? mine = editor.store.document(draft.kind, draft.id)?.json;
     final bool discards = editor.actions.discardable(draft.kind, draft.id)?.isNotEmpty ?? false;
@@ -177,7 +172,7 @@ class _CompareScreenState extends State<CompareScreen> {
     if (draft.problem != null || deleted) {
       return _View(head: head, rows: <Widget>[
         CompareTable(label: 'The whole file', server: 'On the server', fields: <CompareField>[
-          CompareField(label: 'The whole file', path: r'$', yours: deleted ? 'Deleted here' : 'Not valid JSON', server: created ? 'Not there' : 'There'),
+          CompareField(label: 'The whole file', path: r'$', yours: deleted ? 'Deleted here' : 'Not valid JSON', server: draft.state == DraftState.created ? 'Not there' : 'There'),
         ]),
       ]);
     }
@@ -186,23 +181,22 @@ class _CompareScreenState extends State<CompareScreen> {
       if (base == null)
         const StyledBox(styles: <BoxStyle>[_line], children: <Widget>[Fact('The server\'s version is not stored here')])
       else
-        ..._changes(fieldChanges(base, mine), now, _people(editor), created: created),
+        ..._changes(fieldChanges(base, mine)),
     ]);
   }
 
-  static List<Widget> _changes(List<FieldChange> changes, _Facts now, Map<String, String> people, {bool created = false}) {
+  static List<Widget> _changes(List<FieldChange> changes) {
     final List<CompareField> fields = <CompareField>[
-      for (final FieldChange each in changes)
-        if (now.advanced || shownInSimple(each)) CompareField.of(each.segments, each.after, each.before, advanced: now.advanced, people: people),
+      for (final FieldChange each in changes) CompareField.of(each.segments, each.after, each.before),
     ];
     return <Widget>[
-      if (fields.isEmpty) const WorkEmpty(title: 'No differences', icon: ArcaneIcon.circleCheck) else CompareTable(label: 'Changed fields', server: 'On the server', fields: fields, code: now.advanced),
+      if (fields.isEmpty) const WorkEmpty(title: 'No differences', icon: ArcaneIcon.circleCheck) else CompareTable(label: 'Changed fields', server: 'On the server', fields: fields, code: true),
     ];
   }
 
   // A workspace of this browser.
 
-  _View _browser(Editor editor, DocumentKind kind, _Facts now) {
+  _View _browser(Editor editor, DocumentKind kind) {
     final SyncDesk desk = SyncDesk.of(editor);
     final PushEntry? entry = desk.entry(widget.fileKey);
     if (entry == null && desk.busy != null) return const _View(body: WorkLoading('Comparing'));
@@ -211,7 +205,7 @@ class _CompareScreenState extends State<CompareScreen> {
     final Object? mine = editor.store.document(kind, entry.document.id)?.json;
     return _View(
       head: <Widget>[
-        if (now.advanced && entry.problem == null)
+        if (entry.problem == null)
           WorkChoice<bool>(
             label: 'When different',
             value: desk.ticked.contains(widget.fileKey),
@@ -221,13 +215,8 @@ class _CompareScreenState extends State<CompareScreen> {
           ),
         _button('Open', true, () => editor.actions.open(kind, entry.document.id)),
       ],
-      rows: _changes(fieldChanges(entry.server!.source, mine), now, _people(editor)),
+      rows: _changes(fieldChanges(entry.server!.source, mine)),
     );
-  }
-
-  static Map<String, String> _people(Editor editor) {
-    final CompletionSources sources = editor.names.sources;
-    return <String, String>{...sources.players, ...sources.npcs};
   }
 
   static _Facts _read(Editor editor, String key) {
@@ -241,8 +230,6 @@ class _CompareScreenState extends State<CompareScreen> {
       ready: session == null ? null : (session.owned, session.busy == null, session.connection.status.phase),
       desk: session == null && editor.store.workspace != null ? SyncDesk.of(editor).revision : 0,
       library: editor.store.libraryRevision,
-      names: editor.names.sources,
-      advanced: editor.advanced,
       phone: editor.phone,
     );
   }
@@ -264,7 +251,5 @@ typedef _Facts = ({
   (bool, bool, ConnectionPhase)? ready,
   int desk,
   int library,
-  CompletionSources names,
-  bool advanced,
   bool phone,
 });

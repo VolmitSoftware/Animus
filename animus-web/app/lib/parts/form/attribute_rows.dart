@@ -18,7 +18,7 @@ const String _path = r'$.attributes';
 /// name, and one that was added or has a problem leads to this [tab].
 List<SettingEntry> attributeSettings(AttributePlace place, {required String tab, required String group, DocLink? docs}) => <SettingEntry>[
       for (final MapEntry<String, String> each in attributeLabels.entries)
-        if (attributePlace(each.key) == place) SettingEntry(childPath(_path, each.key), each.value, tab: tab, group: group, advanced: true, docs: docs),
+        if (attributePlace(each.key) == place) SettingEntry(childPath(_path, each.key), each.value, tab: tab, group: group, docs: docs),
     ];
 
 /// The numbers of the body that a file sets, with a way to set another one.
@@ -139,7 +139,7 @@ class _AttributeRow extends StatelessWidget implements SettingPlace {
       file,
       childPath(_path, written),
       label: label,
-      tip: <String>[if (known?.description case final String about when about.isNotEmpty) about, if (file.advanced) 'Id: $attributeNamespace$id'].join(' '),
+      tip: <String>[if (known?.description case final String about when about.isNotEmpty) about, 'Id: $attributeNamespace$id'].join(' '),
       note: <String>[if (known != null) attributeRange(known), ?replaced].join('. '),
       fault: said ? null : fault,
       control: (String control) => NumberField(

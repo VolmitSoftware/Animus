@@ -1,7 +1,6 @@
 import 'package:animus_editor/frame/editor_view.dart' show NewFile;
 import 'package:animus_editor/logic/gui/shop_templates.dart';
 import 'package:animus_editor/logic/offline/new_documents.dart';
-import 'package:animus_editor/logic/page/new_file_kinds.dart' show simpleNewKinds;
 import 'package:animus_editor/model/document_kind.dart';
 import 'package:animus_editor/state/editor_store.dart' show StoreLibrary;
 import 'package:animus_editor/state/library.dart';
@@ -16,7 +15,7 @@ void main() {
 
   tearDown(() => page.close());
 
-  Future<void> open({String at = '', bool advanced = false, double width = 1440}) async => page = await TestPage.open(at: at, advanced: advanced, width: width);
+  Future<void> open({String at = '', double width = 1440}) async => page = await TestPage.open(at: at, width: width);
 
   Future<void> tap(PageFind control) async {
     control.tap();
@@ -31,13 +30,12 @@ void main() {
     await tap(plain.exists ? plain : page.driver.dialog().last.button(option).first);
   }
 
-  test('should list the kinds of the mode with a line each', () async {
+  test('should list the kinds with a line each', () async {
     await open(at: '/new');
     page.driver.dialog('New file').mustExist();
-    for (final String kind in <String>['NPC', 'Conversation', 'Behavior', 'Shop', 'Route', 'Hologram', 'Recording']) {
+    for (final String kind in <String>['NPC', 'Conversation', 'Behavior', 'Shop', 'Route', 'Hologram', 'Quest', 'Recording']) {
       page.driver.dialog().button(RegExp('^$kind')).mustExist();
     }
-    page.driver.dialog().button(RegExp('^Quest')).mustBeGone();
     page.driver.mustBeSound();
     await tap(page.driver.dialog().button(RegExp('^Shop')));
     page.driver.dialog('New shop').mustExist();
@@ -50,7 +48,7 @@ void main() {
   });
 
   test('should make a file of every kind that is open afterwards, as the form of its kind can read it', () async {
-    await open(advanced: true);
+    await open();
     for (final DocumentKind kind in creatableKinds) {
       if (kind == DocumentKind.skin) continue;
       final Set<String> before = ids(kind);
@@ -68,19 +66,8 @@ void main() {
     }
   }, timeout: const Timeout(Duration(minutes: 2)));
 
-  test('should offer Simple only what Simple lists', () async {
-    await open();
-    for (final DocumentKind kind in simpleNewKinds) {
-      await page.go('/new/${kind.wireName}');
-      page.driver.byId('new-name').mustExist();
-      page.driver.field('Id').mustBeGone();
-      page.driver.press('Escape');
-      await page.settle();
-    }
-  });
-
   test('should make an NPC with the body and the folder that were chosen, on Enter', () async {
-    await open(at: '/npc/examples%2Fgreeter', advanced: true);
+    await open(at: '/npc/examples%2Fgreeter');
     page.editor.actions.newFile(const NewFile(kind: DocumentKind.npc));
     await page.settle();
     page.driver.field('Name').edit('Dockhand');
@@ -99,7 +86,7 @@ void main() {
   });
 
   test('should name the giver of a quest by the id of the NPC, not by its file', () async {
-    await open(at: '/new/quest', advanced: true);
+    await open(at: '/new/quest');
     page.driver.field('Title').edit('Welcome');
     await choose('new-npc', RegExp('^Greeter'));
     await tap(page.driver.button('Create quest'));
@@ -109,7 +96,7 @@ void main() {
   });
 
   test('should refuse an id that is taken or not allowed under its field', () async {
-    await open(at: '/new/npc', advanced: true);
+    await open(at: '/new/npc');
     page.driver.field('Name').edit('Greeter');
     page.driver.field('Id').edit('examples/greeter');
     await tap(page.driver.button('Create NPC'));
@@ -124,7 +111,7 @@ void main() {
   });
 
   test('should refuse in the dialog a name that the file would refuse', () async {
-    await open(advanced: true);
+    await open();
     for (final DocumentKind kind in <DocumentKind>[DocumentKind.npc, DocumentKind.quest, DocumentKind.inventory]) {
       final Set<String> before = ids(kind);
       await page.go('/new/${kind.wireName}');

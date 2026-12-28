@@ -41,7 +41,7 @@ String _summary(JsonMap rules) {
 List<Widget> _rules(ModuleForm form, String section) {
   String at(String key) => '$section.$key';
   final JsonMap rules = asMap(form.read(section));
-  final List<FieldSpec> rare = combatAdvancedRuleFields(form.file.schema, section);
+  final List<FieldSpec> rare = combatRareRuleFields(form.file.schema, section);
   return <Widget>[
     ChecksRow(form, at('categories'), named: 'rule.categories', options: combatCategoryLabels),
     NamesRow(form, at('entityTypes'), NameKind.mob, named: 'rule.entityTypes'),

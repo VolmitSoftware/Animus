@@ -6,8 +6,6 @@ import 'package:arcane_ui/workbench.dart';
 import '../../frame/editor_scope.dart';
 import '../../frame/editor_view.dart' show NewFile;
 import '../../logic/offline/new_documents.dart';
-import '../../logic/page/editor_mode.dart';
-import '../../logic/page/new_file_kinds.dart';
 import '../../logic/words.dart';
 import '../../model/animus_document.dart';
 import '../../model/document_kind.dart';
@@ -153,13 +151,13 @@ class _NewFileDialogState extends State<NewFileDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => Watch<(bool, int, Object, bool)>(
-        read: (Editor editor) => (editor.advanced, editor.store.libraryRevision, editor.names.sources, editor.phone),
+  Widget build(BuildContext context) => Watch<(int, Object, bool)>(
+        read: (Editor editor) => (editor.store.libraryRevision, editor.names.sources, editor.phone),
         // A State draws again for each of its own changes.
         also: Object(),
-        builder: (BuildContext context, Editor editor, (bool, int, Object, bool) now) => switch (_kind) {
+        builder: (BuildContext context, Editor editor, (int, Object, bool) now) => switch (_kind) {
           null => _kinds(editor),
-          final _Kind kind => _form(editor, kind, phone: now.$4),
+          final _Kind kind => _form(editor, kind, phone: now.$3),
         },
       );
 
@@ -176,7 +174,7 @@ class _NewFileDialogState extends State<NewFileDialog> {
 
   Widget _kinds(Editor editor) {
     final List<_Kind> kinds = <_Kind>[
-      for (final DocumentKind each in newPageKinds(editor.advanced ? EditorMode.advanced : EditorMode.simple)) ...<_Kind>[
+      for (final DocumentKind each in creatableKinds) ...<_Kind>[
         (kind: each, conversation: false),
         if (each == DocumentKind.npc) (kind: DocumentKind.behavior, conversation: true),
       ],

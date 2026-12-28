@@ -10,8 +10,6 @@ import '../logic/bbmodel_import.dart';
 import '../logic/data_folder.dart';
 import '../logic/data_folder_export.dart';
 import '../logic/gui/gloss_bundle.dart';
-import '../logic/page/editor_mode.dart';
-import '../logic/page/hidden_kinds.dart';
 import '../logic/plural.dart';
 import '../logic/rig_edit.dart';
 import '../model/animus_document.dart';
@@ -97,34 +95,25 @@ mixin WorkspaceActions {
 
   Future<void> _openFiles(String name, Map<String, Uint8List> files, {required bool zip}) async {
     editor.view.nothingOpened = null;
-    opened(await store.openFiles(name, files, requireDocuments: true, zip: zip), Arrival.imported);
+    opened(await store.openFiles(name, files, requireDocuments: true, zip: zip));
   }
 
   /// Goes to a workspace that was just made from files and says what it holds.
-  void opened(WorkspaceSnapshot workspace, Arrival arrival) {
+  void opened(WorkspaceSnapshot workspace) {
     final int broken = workspace.documents.where((AnimusDocument document) => !document.valid).length;
     final int upgraded = store.upgraded.length;
-    final AdvancedNotice? hidden = editor.advanced ? null : advancedNotice(arrival, arrivedOf(workspace.documents));
     final List<String> parts = <String>[
       'Opened ${countOf(workspace.documents.length, 'file')}',
       if (broken > 0) '$broken ${broken == 1 ? 'needs' : 'need'} a repair',
       if (upgraded > 0) '$upgraded upgraded',
-      if (hidden != null) '${hidden.hidden.length} in Advanced',
     ];
     openWorkspace(workspace.id);
     final bool look = broken > 0 || upgraded > 0;
     toasts.say(
       parts.join(', '),
       tone: broken > 0 ? WorkTone.warning : WorkTone.neutral,
-      act: look ? 'Show them' : (hidden == null ? null : 'Switch to Advanced'),
-      onAct: look
-          ? () => editor.go(WorkspaceRoute(workspace.id))
-          : hidden == null
-              ? null
-              : () {
-                  editor.view.setMode(EditorMode.advanced);
-                  editor.go(hidden.landing(workspace.id));
-                },
+      act: look ? 'Show them' : null,
+      onAct: look ? () => editor.go(WorkspaceRoute(workspace.id)) : null,
     );
   }
 

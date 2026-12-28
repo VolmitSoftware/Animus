@@ -2,13 +2,11 @@
 part of 'dry_run.dart';
 
 final class _Machine extends BehaviorHost {
-  _Machine(this.behavior, this.inputs, {required this.plain, required this.names, required this.around});
+  _Machine(this.behavior, this.inputs, {required this.names, required this.around});
 
   final JsonMap behavior;
   final DryRunInputs inputs;
 
-  /// Simple's words (see [dryRun]).
-  final bool plain;
   final DocumentNames names;
   final DryRunAround around;
 

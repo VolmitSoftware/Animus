@@ -65,8 +65,7 @@ class StagesTab extends StatelessWidget {
       marks: <Widget>[RowFact(countOf(asList(stage['objectives']).length, 'objective'))],
       body: () => WorkProperties(depth: 1, children: <Widget>[
         TextRow(file, '$path.description', placeholder: 'Not set'),
-        if (file.advanced)
-          ChoiceRow<String>(file, '$path.order', standard: 'any', options: const <Pick<String>>[Pick<String>('any', 'All at once'), Pick<String>('ordered', 'One after another')]),
+        ChoiceRow<String>(file, '$path.order', standard: 'any', options: const <Pick<String>>[Pick<String>('any', 'All at once'), Pick<String>('ordered', 'One after another')]),
         ObjectiveRows(file, '$path.objectives', also: also),
       ]),
     );

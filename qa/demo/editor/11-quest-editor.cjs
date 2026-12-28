@@ -1,4 +1,4 @@
-// Builds a quest (Advanced): New quest with the baker as giver, a kill objective
+// Builds a quest: New quest with the baker as giver, a kill objective
 // added to stage 1, and a second stage whose objective becomes "bring 3 bread to
 // Baker", with the journal preview on stage 2.
 // Needs a real server (ANIMUS_PAIR_LINK) with the town stage's town/baker.

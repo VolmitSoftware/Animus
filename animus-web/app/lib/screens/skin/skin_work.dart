@@ -7,6 +7,7 @@ import '../../logic/plural.dart';
 import '../../model/animus_document.dart';
 import '../../model/document_kind.dart';
 import '../../services/skin_images.dart' show LoadedSkin;
+import '../../services/skin_lookup.dart';
 import '../../state/editor_store.dart';
 import '../../state/document_loader.dart' show LoadResult;
 import '../../state/library.dart';
@@ -61,9 +62,12 @@ final class SkinWork {
     return made.id;
   }
 
-  /// Asks the paired server for the skin of a player or of a MineSkin link.
+  /// Looks up the skin of a player or of a MineSkin link: through the paired
+  /// server, or from here without one.
   Future<String> find({String? player, String? mineSkin, SkinTarget? wearer}) async {
-    final SignedSkin signed = await _signer!(player: player, mineskin: mineSkin, slim: false);
+    final SkinSigner? server = findsSkins(editor.session?.connection.capabilities) ? _signer : null;
+    final SkinLookup here = SkinLookup(editor.host.fetchSkin);
+    final SignedSkin signed = await (server != null ? server(player: player, mineskin: mineSkin, slim: false) : (player != null ? here.player(player) : here.mineSkin(mineSkin!)));
     return _keep(signed, wearer, null);
   }
 

@@ -3,13 +3,9 @@
 library;
 
 import '../model/animus_document.dart';
-import '../model/document_kind.dart';
 import 'gui/gui_json.dart';
 import 'inspect/json_syntax.dart';
-import 'npc/npc_appearance.dart' show clickRedirectField;
 import 'npc/npc_attributes.dart' show attributeLabel, attributesField;
-import 'npc/npc_integrations.dart' show integrationFields;
-import 'npc/npc_tabs.dart' show npcLaidOut, tabModules;
 import 'offline/document_fixes.dart' show parseJsonPath;
 import 'words.dart';
 
@@ -55,49 +51,10 @@ String diagnosticSentence(Diagnostic diagnostic, {String? field}) {
 /// [diagnostic] in the row of its own field, whose label says the name:
 /// "Required", "Expected at most 1.5". A row that offers the choices does not
 /// list what the file calls them, and one whose value is [missing] asks for it.
-String rowSentence(Diagnostic diagnostic, {required bool advanced, bool missing = false}) {
-  final String message = _short(diagnostic.message.replaceAll(_wholeNumber, ''), diagnostic, advanced: advanced);
+String rowSentence(Diagnostic diagnostic, {bool missing = false}) {
+  final String message = diagnostic.message.replaceAll(_wholeNumber, '');
   if (message.startsWith('expected one of ')) return missing ? 'Required' : 'Not one of the choices';
   return capital(message.startsWith('is ') ? message.substring(3) : message);
-}
-
-/// [diagnostic] as the mode shows it: Simple keeps a config allow-list
-/// note to what it means, since its fix names ids and config keys.
-String diagnosticSentenceIn(Diagnostic diagnostic, {required bool advanced, String? field}) =>
-    _short(diagnosticSentence(diagnostic, field: field), diagnostic, advanced: advanced);
-
-String _short(String sentence, Diagnostic diagnostic, {required bool advanced}) {
-  if (advanced || diagnostic.code != 'command-allow-list') return sentence;
-  final int fix = sentence.lastIndexOf(': ');
-  return fix < 0 ? sentence : '${sentence.substring(0, fix)}. Edit in Advanced to see how.';
-}
-
-/// Root keys of every kind that only Advanced shows.
-const Set<String> _bookkeeping = <String>{'uuid', 'id', 'schemaVersion', 'revision'};
-
-/// Root keys of an NPC or trait group that only Advanced shows.
-final Set<String> _npcAdvanced = <String>{
-  'group', 'owner', 'tags', 'groups', 'poses', 'anchors', 'rig', 'player', 'bossBar', 'viewers', 'inventory', 'movement',
-  clickRedirectField, attributesField, ...integrationFields.keys,
-};
-
-/// Whether the field at [path] of a [kind] file is one Simple does not show.
-bool simpleHides(DocumentKind kind, String path) {
-  final List<JsonStep>? steps = parseJsonPath(path);
-  if (steps == null || steps.isEmpty || steps.first is! String) return false;
-  final String root = steps.first as String;
-  if (_bookkeeping.contains(root)) return true;
-  if (kind != DocumentKind.npc && kind != DocumentKind.group) return false;
-  if (root == 'position') return steps.length > 1 && steps[1] == 'pitch';
-  if (root == 'modules') return steps.length > 1 && steps[1] is String && !tabModules.contains(steps[1]);
-  return _npcAdvanced.contains(root) || !npcLaidOut.contains(root);
-}
-
-/// [diagnostic] as the mode shows it, without naming a field Simple does
-/// not show.
-String problemSentence(Diagnostic diagnostic, DocumentKind kind, {required bool advanced, String? field}) {
-  if (!advanced && simpleHides(kind, diagnostic.path)) return 'A setting Simple does not show needs a fix.';
-  return diagnosticSentenceIn(diagnostic, advanced: advanced, field: field);
 }
 
 /// Where a file that is not a JSON object stops being one, for its page.

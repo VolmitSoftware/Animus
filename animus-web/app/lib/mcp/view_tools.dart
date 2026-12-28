@@ -32,7 +32,6 @@ final class ViewTools {
       'shows': _editor.place.name,
       'list': _view.side.name,
       if (_view.list case final LibraryList list when _view.side == SideTab.library) 'kind': list.kind.wireName,
-      'mode': _view.mode.name,
       if (entry != null) 'file': entry.path,
       if (entry != null && file != null) ...<String, Object?>{
         'code': open!.view == ViewMode.code,

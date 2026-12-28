@@ -96,8 +96,6 @@ class _CastPanelState extends State<CastPanel> {
     } else if (_picks) {
       _picks = _checks = false;
     }
-    // Simple has no picks, so those of Advanced end with it.
-    if (!now.advanced && now.picked.isNotEmpty) editor.window.afterBuild(() => editor.actions.pick(const <String>{}));
     return StyledBox(styles: const <BoxStyle>[
       _fill
     ], children: <Widget>[
@@ -105,7 +103,7 @@ class _CastPanelState extends State<CastPanel> {
       // With nothing left, the list itself says so and clears.
       if (rows.shown > 0 && (state.filtered || state.query.trim().isNotEmpty)) ListHint('${rows.shown} of ${rows.total}', act: 'Clear', onAct: () => editor.view.change(state.clear)),
       // The page of several NPCs has its own count and way out.
-      if (now.advanced && (now.phone ? _checks || now.picked.length > 1 : _checks && now.picked.length < 2)) _picksLine(editor, now),
+      if (now.phone ? _checks || now.picked.length > 1 : _checks && now.picked.length < 2) _picksLine(editor, now),
       if (now.town case final int people when people > 0) _town(editor, now, people),
       _list(editor, now, state, rows),
       if (_moving case final List<String> ids) MoveDialog.npcs(ids, onClose: () => setState(() => _moving = null)),
@@ -171,17 +169,16 @@ class _CastPanelState extends State<CastPanel> {
     if (now.waits) return const WorkLoading('Loading NPCs');
     if (rows.rows.isEmpty) return _nothing(editor, now, state, rows);
     final CastPicks picks = CastPicks(_items, rows.rows);
-    final Set<String>? selected = now.advanced ? picks.keysOf(now.picked) : null;
-    final ValueChanged<Set<String>>? onSelected = now.advanced ? (Set<String> next) => editor.actions.pick(picks.after(editor.view.picked, next)) : null;
+    final Set<String> selected = picks.keysOf(now.picked);
+    void onSelected(Set<String> next) => editor.actions.pick(picks.after(editor.view.picked, next));
     bool onKey(KeyPress press, String key) => _key(editor, press, rows.byKey[key]);
-    final void Function(List<String> from, String? onto)? onDrop = now.advanced ? (List<String> from, String? onto) => _drop(editor, from, onto) : null;
-    final bool Function(List<String> from, String? onto)? canDrop = now.advanced ? _canDrop : null;
+    void onDrop(List<String> from, String? onto) => _drop(editor, from, onto);
     if (rows.rows.length > plainRows) {
       return StyledBox(id: castListId, styles: const <BoxStyle>[
         _fill,
         _pad
       ], children: <Widget>[
-        WorkLongList(label: 'NPCs', ids: rows.keys, place: state.place, selected: selected, onSelected: onSelected, checks: _checks, onKey: onKey, onDrop: onDrop, canDrop: canDrop, row: (int at) => _row(editor, now, rows.rows[at])),
+        WorkLongList(label: 'NPCs', ids: rows.keys, place: state.place, selected: selected, onSelected: onSelected, checks: _checks, onKey: onKey, onDrop: onDrop, canDrop: _canDrop, row: (int at) => _row(editor, now, rows.rows[at])),
       ]);
     }
     return WorkScroll(
@@ -189,7 +186,7 @@ class _CastPanelState extends State<CastPanel> {
       child: StyledBox(id: castListId, styles: const <BoxStyle>[
         _pad
       ], children: <Widget>[
-        WorkList(label: 'NPCs', selected: selected, onSelected: onSelected, checks: _checks, onKey: onKey, onDrop: onDrop, canDrop: canDrop, children: <Widget>[for (final CastRow each in rows.rows) _row(editor, now, each)]),
+        WorkList(label: 'NPCs', selected: selected, onSelected: onSelected, checks: _checks, onKey: onKey, onDrop: onDrop, canDrop: _canDrop, children: <Widget>[for (final CastRow each in rows.rows) _row(editor, now, each)]),
       ]),
     );
   }
@@ -224,15 +221,13 @@ class _CastPanelState extends State<CastPanel> {
       expanded: row.open,
       onTap: turn,
       marks: <Widget>[WorkCount(row.count, label: countOf(row.count, 'NPC'))],
-      onRename: now.advanced && real ? (String name) => unawaited(_renameFolder(editor, row.path, name)) : null,
+      onRename: real ? (String name) => unawaited(_renameFolder(editor, row.path, name)) : null,
       renameLabel: 'Folder',
       menu: <ArcaneMenuItem>[
-        if (now.advanced) ...<ArcaneMenuItem>[
-          MenuItemAction(label: 'New NPC here', icon: ArcaneIcon.plus(size: IconSize.sm), onSelect: () => editor.actions.newFile(NewFile(kind: DocumentKind.npc, folder: row.path))),
-          if (real) ...<ArcaneMenuItem>[
-            const WorkRenameItem(),
-            MenuItemAction(label: 'Move folder', icon: ArcaneIcon.folderInput(size: IconSize.sm), onSelect: () => setState(() => _movingFolder = row.path)),
-          ],
+        MenuItemAction(label: 'New NPC here', icon: ArcaneIcon.plus(size: IconSize.sm), onSelect: () => editor.actions.newFile(NewFile(kind: DocumentKind.npc, folder: row.path))),
+        if (real) ...<ArcaneMenuItem>[
+          const WorkRenameItem(),
+          MenuItemAction(label: 'Move folder', icon: ArcaneIcon.folderInput(size: IconSize.sm), onSelect: () => setState(() => _movingFolder = row.path)),
         ],
       ],
     );
@@ -248,7 +243,7 @@ class _CastPanelState extends State<CastPanel> {
   WorkRow _npc(Editor editor, _Facts now, NpcRow row) {
     final LibraryEntry entry = row.entry;
     final bool unnamed = needsPath(entry.kind, entry.name);
-    final String about = <String>[?npcLine(entry.summary, place: unnamed), if (now.advanced) entry.id].join(', ');
+    final String about = <String>[?npcLine(entry.summary, place: unnamed), entry.id].join(', ');
     return WorkRow(
       id: row.key,
       name: entry.name,
@@ -290,14 +285,13 @@ class _CastPanelState extends State<CastPanel> {
     return fileRowMenu(editor, entry, more: <ArcaneMenuItem>[
       if (!gone) ...<ArcaneMenuItem>[
         MenuItemAction(label: 'Move to folder', icon: ArcaneIcon.folderInput(size: IconSize.sm), onSelect: () => setState(() => _moving = _together(entry.id))),
-        if (now.advanced)
-          MenuItemAction(
-              label: 'Select',
-              icon: ArcaneIcon.squareCheck(size: IconSize.sm),
-              onSelect: () {
-                setState(() => _checks = true);
-                editor.actions.pick(<String>{...editor.view.picked, entry.id});
-              }),
+        MenuItemAction(
+            label: 'Select',
+            icon: ArcaneIcon.squareCheck(size: IconSize.sm),
+            onSelect: () {
+              setState(() => _checks = true);
+              editor.actions.pick(<String>{...editor.view.picked, entry.id});
+            }),
         if (now.spawns && entry.draft != DraftState.created)
           entry.summary.spawned == true
               ? MenuItemAction(label: 'Despawn now', icon: ArcaneIcon.square(size: IconSize.sm), onSelect: () => unawaited(work.spawn(_together(entry.id), spawn: false)))
@@ -365,8 +359,7 @@ class _NameWith extends StatelessWidget {
 /// What the panel has to follow.
 final class _Facts {
   _Facts(Editor editor)
-      : advanced = editor.advanced,
-        open = editor.marked?.kind == DocumentKind.npc ? editor.marked!.documentId : null,
+      : open = editor.marked?.kind == DocumentKind.npc ? editor.marked!.documentId : null,
         waits = _waits(editor.session, editor),
         failed = editor.session?.catalogProblem?.text,
         spawns = CastWork(editor).canSpawn,
@@ -380,7 +373,7 @@ final class _Facts {
 
   static bool _waits(LiveSession? session, Editor editor) => session != null && !session.catalogLoaded && session.catalogProblem == null && editor.store.library(DocumentKind.npc).isEmpty;
 
-  final bool advanced, waits, spawns, phone, focuses, inTown;
+  final bool waits, spawns, phone, focuses, inTown;
   final int town;
   final String? open, failed;
   final Object revision, stamp;
@@ -389,7 +382,6 @@ final class _Facts {
   @override
   bool operator ==(Object other) =>
       other is _Facts &&
-      other.advanced == advanced &&
       other.open == open &&
       other.waits == waits &&
       other.failed == failed &&
@@ -404,5 +396,5 @@ final class _Facts {
       other.picked.containsAll(picked);
 
   @override
-  int get hashCode => Object.hash(advanced, open, waits, failed, spawns, phone, inTown, town, revision, stamp, picked.length);
+  int get hashCode => Object.hash(open, waits, failed, spawns, phone, inTown, town, revision, stamp, picked.length);
 }

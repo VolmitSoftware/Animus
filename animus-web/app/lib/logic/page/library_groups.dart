@@ -3,6 +3,27 @@ library;
 
 import '../../model/document_kind.dart';
 
+/// Kinds in the order search shows them.
+const List<DocumentKind> listedKinds = <DocumentKind>[
+  DocumentKind.npc,
+  DocumentKind.group,
+  DocumentKind.behavior,
+  DocumentKind.pack,
+  DocumentKind.shop,
+  DocumentKind.quest,
+  DocumentKind.inventory,
+  DocumentKind.menu,
+  DocumentKind.hologram,
+  DocumentKind.rig,
+  DocumentKind.animation,
+  DocumentKind.route,
+  DocumentKind.recording,
+  DocumentKind.skin,
+  DocumentKind.textAnimation,
+  DocumentKind.presets,
+  DocumentKind.serverBehaviors,
+];
+
 /// One row of the Library: a kind, or the conversations among the behaviors.
 typedef LibraryRowKind = ({DocumentKind kind, bool conversations});
 

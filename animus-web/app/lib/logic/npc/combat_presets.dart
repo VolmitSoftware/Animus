@@ -1,13 +1,12 @@
-/// The Combat tab's Simple part: whether the NPC fights, who it fights as a
-/// preset, whether it can be hurt; and the settings Simple does not show,
-/// which it counts ("n advanced settings"). Every edit here keeps the keys
-/// it does not own.
+/// The first rows of the Combat tab: whether the NPC fights, who it fights as
+/// a preset, and whether it can be hurt. Every edit here keeps the keys it
+/// does not own.
 library;
 
 import '../gui/gui_json.dart';
 import '../inspect/typed_values.dart' show removeEntry;
 
-/// Who the NPC fights, as Simple offers it. [custom] is any other rule set.
+/// Who the NPC fights, as one choice. [custom] is any other rule set.
 enum CombatPreset {
   attackers('Attackers only'),
   monsters('Monsters'),

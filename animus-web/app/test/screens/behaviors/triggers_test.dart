@@ -34,7 +34,6 @@ void main() {
             files: filesOf(<String, Object?>{'behaviors/town/guard.json': guard(), 'behaviors/town/asking.json': _asking()}),
             at: '/behavior/${Uri.encodeComponent(id)}',
             width: width,
-            advanced: true,
           );
 
       tearDown(() async {

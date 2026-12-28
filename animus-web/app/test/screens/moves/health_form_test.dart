@@ -11,9 +11,9 @@ import 'moves.dart';
 const String health = 'animus:health';
 
 /// An NPC of the folder with everything set.
-Future<TestPage> openHealth(String npc, {bool advanced = true, double width = 1440, JsonMap Function(JsonMap json)? change}) {
+Future<TestPage> openHealth(String npc, {double width = 1440, JsonMap Function(JsonMap json)? change}) {
   final JsonMap json = asMap(jsonDecode(File('test/fixtures/health_part/npcs/town/$npc.json').readAsStringSync()));
-  return TestPage.open(files: filesOf(<String, Object?>{'npcs/town/$npc.json': change?.call(json) ?? json}), at: '/npc/town%2F$npc?tab=combat', advanced: advanced, width: width);
+  return TestPage.open(files: filesOf(<String, Object?>{'npcs/town/$npc.json': change?.call(json) ?? json}), at: '/npc/town%2F$npc?tab=combat', width: width);
 }
 
 JsonMap healthOf(TestPage page, String npc) => asMap(asMap(asMap(page.json(DocumentKind.npc, 'town/$npc'))['modules'])[health]);
@@ -117,8 +117,8 @@ void main() {
     await page.close();
   });
 
-  test('Simple leaves every key alone that it does not show', () async {
-    final TestPage page = await openHealth('sentry', advanced: false);
+  test('an edit leaves every other key alone', () async {
+    final TestPage page = await openHealth('sentry');
     final JsonMap before = healthOf(page, 'sentry');
     await typeIn(page, 'Max health', '64');
     expect(healthOf(page, 'sentry'), <String, Object?>{...before, 'maximumHealth': 64});

@@ -20,8 +20,8 @@ void main() {
     await page.settle();
   }
 
-  Future<void> open({String at = greeter, bool advanced = false}) async {
-    page = await TestPage.open(at: at, editorOf: demoEditors, advanced: advanced);
+  Future<void> open({String at = greeter}) async {
+    page = await TestPage.open(at: at, editorOf: demoEditors);
     page.driver.button('Search files and settings').tap();
     await page.settle();
   }
@@ -56,7 +56,7 @@ void main() {
   });
 
   test('should lead to a setting of the open file by one of its words', () async {
-    await open(advanced: true);
+    await open();
     await type('chase');
     page.driver.press('Enter');
     await page.settle();
@@ -64,7 +64,7 @@ void main() {
   });
 
   test('should find actions by what people call them', () async {
-    await open(advanced: true);
+    await open();
     for (final (String words, String action) in <(String, String)>[
       ('connect', 'Pair a server'),
       ('blockbench', 'Import .bbmodel'),
@@ -90,13 +90,8 @@ void main() {
     search().text('No matches').mustExist();
   });
 
-  test('should turn the mode and the theme, and open the lists', () async {
+  test('should turn the theme, and open the lists', () async {
     await open();
-    await type('Switch to Advanced');
-    page.driver.press('Enter');
-    await page.settle();
-    expect(page.editor.advanced, isTrue);
-    page.driver.press('Mod+k');
     await type('Light theme');
     page.driver.press('Enter');
     await page.settle();

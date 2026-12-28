@@ -3,10 +3,8 @@ import 'dart:math' as math;
 import 'package:arcane_ui/arcane_ui.dart';
 import 'package:arcane_ui/workbench.dart';
 
-import '../../logic/page/editor_mode.dart';
 import '../../logic/page/file_facts.dart';
 import '../../logic/page/file_names.dart';
-import '../../logic/page/hidden_kinds.dart';
 import '../../logic/page/list_query.dart';
 import '../../logic/page/kind_words.dart' show kindNoun, kindPlural;
 import '../../model/document_kind.dart';
@@ -63,7 +61,6 @@ class FileList extends StatelessWidget {
             _fill
           ], children: <Widget>[
             _Top(editor, spec, state, all),
-            if (!kindShown(spec.kind, now.mode)) ListHint('${spec.label} are in Advanced', act: 'Switch to Advanced', onAct: () => editor.view.setMode(EditorMode.advanced)),
             // With nothing left, the list itself says so and clears.
             if (all.shown.length + more > 0 && (state.filtered || state.query.trim().isNotEmpty))
               ListHint('${all.shown.length + more} of ${math.max(all.total, all.shown.length + more)}', act: 'Clear', onAct: () => editor.view.change(state.clear)),
@@ -259,25 +256,23 @@ class ListHint extends StatelessWidget {
 /// What the list has to follow.
 final class _Facts {
   _Facts(Editor editor, ListSpec spec)
-      : mode = editor.view.mode,
-        open = editor.marked == null ? null : documentKey(editor.marked!.kind, editor.marked!.documentId),
+      : open = editor.marked == null ? null : documentKey(editor.marked!.kind, editor.marked!.documentId),
         waits = editor.session != null && !editor.session!.catalogLoaded && editor.session!.catalogProblem == null && editor.store.library(spec.kind).isEmpty,
         failed = editor.session?.catalogProblem?.text,
         // Facts such as "Worn by 3" are read from the NPCs and the animations.
         revisions = Object.hash(editor.store.libraryRevisionOf(spec.kind), editor.store.libraryRevisionOf(DocumentKind.npc), spec.kind == DocumentKind.rig ? editor.store.libraryRevisionOf(DocumentKind.animation) : 0),
         stamp = editor.view.listState(spec.id).stamp;
 
-  final EditorMode mode;
   final String? open, failed;
   final bool waits;
   final Object revisions, stamp;
 
   @override
   bool operator ==(Object other) =>
-      other is _Facts && other.mode == mode && other.open == open && other.waits == waits && other.failed == failed && other.revisions == revisions && other.stamp == stamp;
+      other is _Facts && other.open == open && other.waits == waits && other.failed == failed && other.revisions == revisions && other.stamp == stamp;
 
   @override
-  int get hashCode => Object.hash(mode, open, waits, failed, revisions, stamp);
+  int get hashCode => Object.hash(open, waits, failed, revisions, stamp);
 }
 
 /// The entries of a list after search, filter and order.
@@ -312,7 +307,7 @@ final class _Rows {
       key: row.key,
       title: row.title,
       meta: spec.note(editor, entry),
-      advancedMeta: row.advancedMeta,
+      path: row.path,
       tags: <String>{...row.tags, for (final ListFilter each in spec.filters) if (each.takes(editor, entry)) each.id},
       keywords: row.keywords,
     );

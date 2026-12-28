@@ -1,6 +1,5 @@
 import 'package:animus_editor/logic/gui/gui_json.dart';
 import 'package:animus_editor/logic/inspect/behavior_edit.dart';
-import 'package:animus_editor/logic/inspect/behavior_outline.dart';
 import 'package:animus_editor/logic/inspect/argument_choices.dart';
 import 'package:animus_editor/logic/inspect/behavior_steps.dart';
 import 'package:animus_editor/logic/inspect/behavior_summary.dart';
@@ -340,16 +339,6 @@ void main() {
       for (final String event in catalog.triggers.keys) {
         expect(triggerSentence(<String, Object?>{'event': event}), startsWith('Starts '), reason: event);
       }
-      final List<OutlinePart> parts = behaviorOutline(_behavior(<String, Object?>{
-        'main': <String, Object?>{'type': 'call', 'routine': 'warn-off'},
-        'warn-off': <String, Object?>{'type': 'wait', 'ticks': 20},
-      })
-        ..['triggers'] = <Object?>[
-          <String, Object?>{'id': 'click', 'event': 'interaction'},
-          <String, Object?>{'id': 'tick', 'event': 'timer', 'intervalTicks': 200},
-        ]);
-      expect(parts.first.runs, 'Starts when a player clicks, or every 10 seconds');
-      expect(parts.first.lines.single.text, 'Call routine Warn off');
     });
   });
 

@@ -25,17 +25,17 @@ const String _rides = 'Rides on', _seats = 'Seat for players';
 final String _mount = modulePath(mountModuleKey), _seat = modulePath(seatModuleKey), _riding = modulePath(ridingModuleKey);
 
 List<SettingEntry> rideSettings(String mount, String seat, String riding, String tab) => <SettingEntry>[
-      SettingEntry(mount, 'Vehicle', tab: tab, group: _rides, advanced: true, words: const <String>['mount', 'vehicle', 'horse', 'boat', 'minecart'], docs: Docs.mounts),
-      SettingEntry('$mount.vehicle', 'NPC', tab: tab, group: _rides, module: mountModuleKey, advanced: true, words: const <String>['vehicle'], tip: 'It follows wherever that NPC goes.', docs: Docs.mounts),
-      SettingEntry('$mount.entity', 'Entity', tab: tab, group: _rides, module: mountModuleKey, advanced: true, words: const <String>['horse', 'boat', 'uuid'], tip: 'A type rides the nearest one within range; a UUID rides that one entity.', docs: Docs.mountEntities),
-      SettingEntry('$mount.range', 'Range', tab: tab, group: _rides, module: mountModuleKey, advanced: true, tip: 'How far from the NPC to look for one.'),
-      SettingEntry('$mount.enabled', 'Rides now', tab: tab, group: _rides, module: mountModuleKey, advanced: true, tip: 'Off keeps the setting, but the NPC walks on its own.'),
-      SettingEntry(seat, 'Players sit', tab: tab, group: _seats, advanced: true, words: const <String>['seat', 'chair', 'gsit'], tip: 'Players click the NPC to sit on top of it and sneak to get off.', docs: Docs.seats),
-      SettingEntry('$seat.click', 'Click', tab: tab, group: _seats, module: seatModuleKey, advanced: true, words: const <String>['sneak', 'right-click'], tip: 'Sneak right-click leaves a plain right-click for riding, talking and shops.'),
-      SettingEntry('$seat.permission', 'Permission', tab: tab, group: _seats, module: seatModuleKey, advanced: true, tip: 'What a player needs to sit.'),
-      SettingEntry('$seat.stack', 'Stack', tab: tab, group: _seats, module: seatModuleKey, advanced: true, words: const <String>['tower'], tip: 'How many players can sit, each on the one below.'),
-      SettingEntry('$seat.emptyHand', 'Empty hand', tab: tab, group: _seats, module: seatModuleKey, advanced: true, tip: 'Only a player with nothing in the main hand sits.'),
-      SettingEntry(riding, 'Players can ride it', tab: tab, group: _seats, advanced: true, words: const <String>['ride', 'steer', 'saddle'], docs: Docs.riding),
+      SettingEntry(mount, 'Vehicle', tab: tab, group: _rides, words: const <String>['mount', 'vehicle', 'horse', 'boat', 'minecart'], docs: Docs.mounts),
+      SettingEntry('$mount.vehicle', 'NPC', tab: tab, group: _rides, module: mountModuleKey, words: const <String>['vehicle'], tip: 'It follows wherever that NPC goes.', docs: Docs.mounts),
+      SettingEntry('$mount.entity', 'Entity', tab: tab, group: _rides, module: mountModuleKey, words: const <String>['horse', 'boat', 'uuid'], tip: 'A type rides the nearest one within range; a UUID rides that one entity.', docs: Docs.mountEntities),
+      SettingEntry('$mount.range', 'Range', tab: tab, group: _rides, module: mountModuleKey, tip: 'How far from the NPC to look for one.'),
+      SettingEntry('$mount.enabled', 'Rides now', tab: tab, group: _rides, module: mountModuleKey, tip: 'Off keeps the setting, but the NPC walks on its own.'),
+      SettingEntry(seat, 'Players sit', tab: tab, group: _seats, words: const <String>['seat', 'chair', 'gsit'], tip: 'Players click the NPC to sit on top of it and sneak to get off.', docs: Docs.seats),
+      SettingEntry('$seat.click', 'Click', tab: tab, group: _seats, module: seatModuleKey, words: const <String>['sneak', 'right-click'], tip: 'Sneak right-click leaves a plain right-click for riding, talking and shops.'),
+      SettingEntry('$seat.permission', 'Permission', tab: tab, group: _seats, module: seatModuleKey, tip: 'What a player needs to sit.'),
+      SettingEntry('$seat.stack', 'Stack', tab: tab, group: _seats, module: seatModuleKey, words: const <String>['tower'], tip: 'How many players can sit, each on the one below.'),
+      SettingEntry('$seat.emptyHand', 'Empty hand', tab: tab, group: _seats, module: seatModuleKey, tip: 'Only a player with nothing in the main hand sits.'),
+      SettingEntry(riding, 'Players can ride it', tab: tab, group: _seats, words: const <String>['ride', 'steer', 'saddle'], docs: Docs.riding),
     ];
 
 /// What the NPC itself sits on: another NPC or an entity near it.

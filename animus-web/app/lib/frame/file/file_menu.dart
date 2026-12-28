@@ -38,10 +38,10 @@ class FileMenu extends StatelessWidget {
     final List<ArcaneMenuItem> own = editor.editorOf(file.kind).menu(file);
     return <ArcaneMenuItem>[
       if (canDuplicate(file.kind)) MenuItemAction(label: 'Duplicate', icon: ArcaneIcon.copy(size: IconSize.sm), onSelect: () => actions.duplicate(file.latest.document)),
-      if (editor.advanced && canChangeId(file.kind)) MenuItemAction(label: 'Change id', icon: ArcaneIcon.pencil(size: IconSize.sm), onSelect: onChangeId),
-      if (editor.advanced) MenuItemAction(label: 'Copy id', icon: ArcaneIcon.clipboard(size: IconSize.sm), onSelect: () => unawaited(actions.copyText(file.id, 'Copied ${file.id}'))),
+      if (canChangeId(file.kind)) MenuItemAction(label: 'Change id', icon: ArcaneIcon.pencil(size: IconSize.sm), onSelect: onChangeId),
+      MenuItemAction(label: 'Copy id', icon: ArcaneIcon.clipboard(size: IconSize.sm), onSelect: () => unawaited(actions.copyText(file.id, 'Copied ${file.id}'))),
       ...own,
-      if (editor.advanced && beside)
+      if (beside)
         MenuItemCheckbox(
           label: 'Code beside the form',
           checked: split,

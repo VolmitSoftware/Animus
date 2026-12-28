@@ -15,7 +15,6 @@ final class SettingEntry {
     required this.group,
     this.words = const <String>[],
     this.module,
-    this.advanced = false,
     this.tip,
     this.docs,
     this.counts,
@@ -35,7 +34,6 @@ final class SettingEntry {
 
   /// The module that has to be on for it.
   final String? module;
-  final bool advanced;
   final String? tip;
   final DocLink? docs;
 
@@ -124,13 +122,6 @@ String placeOf(SettingEntry entry, Object? json) => valuesAt(json, entry.path).f
 
 /// Whether [json] holds a value of [entry]'s own.
 bool isSet(SettingEntry entry, Object? json) => valuesAt(json, entry.path).any(((String, Object?) each) => each.$2 != null && (entry.counts?.call(each.$2) ?? true));
-
-/// The advanced settings that [json] sets, for Simple's "3 advanced settings
-/// are set".
-List<SettingEntry> advancedSet(List<SettingEntry> entries, Object? json) => <SettingEntry>[
-      for (final SettingEntry entry in entries)
-        if (entry.advanced && isSet(entry, json)) entry,
-    ];
 
 /// The entries that every word of [query] fits: in the label, the group, an
 /// everyday word, the tip, the module or the key. The best come first.

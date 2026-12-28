@@ -1,7 +1,6 @@
 import 'package:arcane_ui/arcane_ui.dart';
 import 'package:arcane_ui/workbench.dart';
 
-import '../../frame/editor_scope.dart';
 import '../../logic/gui/gui_json.dart';
 import '../../logic/inspect/named_ids.dart' show idName;
 import '../../logic/npc/item_slots.dart';
@@ -283,64 +282,59 @@ class _SlotRow extends StatelessWidget {
   static const BoxStyle _pick = BoxStyle(grow: 1, shrink: 1, basis: Length.px(160), minWidth: Length.zero);
 
   @override
-  Widget build(BuildContext context) => Watch<(bool,)>(
-        read: (Editor editor) => (editor.advanced,),
-        // The callbacks are new on every build, so nothing here may be kept.
-        also: this,
-        builder: (BuildContext context, Editor editor, (bool,) now) {
-          final JsonMap? item = cell.item;
-          final String? control = id == null ? null : '$id-field';
-          return WorkProperties(children: <Widget>[
-            WorkProperty(
-              id: id,
-              controlId: control,
-              label: cell.name,
-              problem: cell.problem,
-              warning: cell.problem == null ? cell.warning : null,
-              note: cell.from == null ? null : 'Taken from ${cell.from}',
-              tools: <Widget>[
-                if (cell._canEmpty) IconButton(icon: ArcaneIcon.x(size: IconSize.sm), tooltip: 'Empty ${cell.name.toLowerCase()}', size: ButtonSize.iconSm, onPressed: () => onPut(null)),
-              ],
-              control: FaultsBelow(
-                child: StyledBox(styles: const <BoxStyle>[
-                  _line
-                ], children: <Widget>[
-                  StyledBox(styles: const <BoxStyle>[
-                    _pick
-                  ], children: <Widget>[
-                    ItemPicker(id: control, value: asString(item?['id']), label: 'Change ${cell.name}', first: cell.first, required: true, onChanged: (String next) => onPut(next.isEmpty ? null : <String, Object?>{...?item, 'id': next})),
-                  ]),
-                  if (item != null)
-                    NumberField(
-                      label: '${cell.name}, amount',
-                      value: itemCount(item).toDouble(),
-                      min: 1,
-                      max: maxStack.toDouble(),
-                      whole: true,
-                      required: true,
-                      width: 92,
-                      onChanged: (double? count) {
-                        if (count != null) onPut(withCount(item, count.toInt()));
-                      },
-                    ),
-                ]),
+  Widget build(BuildContext context) {
+    final JsonMap? item = cell.item;
+    final String? control = id == null ? null : '$id-field';
+    return WorkProperties(children: <Widget>[
+      WorkProperty(
+        id: id,
+        controlId: control,
+        label: cell.name,
+        problem: cell.problem,
+        warning: cell.problem == null ? cell.warning : null,
+        note: cell.from == null ? null : 'Taken from ${cell.from}',
+        tools: <Widget>[
+          if (cell._canEmpty) IconButton(icon: ArcaneIcon.x(size: IconSize.sm), tooltip: 'Empty ${cell.name.toLowerCase()}', size: ButtonSize.iconSm, onPressed: () => onPut(null)),
+        ],
+        control: FaultsBelow(
+          child: StyledBox(styles: const <BoxStyle>[
+            _line
+          ], children: <Widget>[
+            StyledBox(styles: const <BoxStyle>[
+              _pick
+            ], children: <Widget>[
+              ItemPicker(id: control, value: asString(item?['id']), label: 'Change ${cell.name}', first: cell.first, required: true, onChanged: (String next) => onPut(next.isEmpty ? null : <String, Object?>{...?item, 'id': next})),
+            ]),
+            if (item != null)
+              NumberField(
+                label: '${cell.name}, amount',
+                value: itemCount(item).toDouble(),
+                min: 1,
+                max: maxStack.toDouble(),
+                whole: true,
+                required: true,
+                width: 92,
+                onChanged: (double? count) {
+                  if (count != null) onPut(withCount(item, count.toInt()));
+                },
               ),
-            ),
-            if (item != null && now.$1)
-              WorkProperty(
-                label: 'Components',
-                tip: GiveComponents.tip,
-                control: GiveComponents(
-                  label: '${cell.name}, components',
-                  value: item['components'],
-                  onChanged: (String? next) => onPut(<String, Object?>{
-                    for (final MapEntry<String, Object?> each in item.entries)
-                      if (each.key != 'components') each.key: each.value,
-                    'components': ?next,
-                  }),
-                ),
-              ),
-          ]);
-        },
-      );
+          ]),
+        ),
+      ),
+      if (item != null)
+        WorkProperty(
+          label: 'Components',
+          tip: GiveComponents.tip,
+          control: GiveComponents(
+            label: '${cell.name}, components',
+            value: item['components'],
+            onChanged: (String? next) => onPut(<String, Object?>{
+              for (final MapEntry<String, Object?> each in item.entries)
+                if (each.key != 'components') each.key: each.value,
+              'components': ?next,
+            }),
+          ),
+        ),
+    ]);
+  }
 }

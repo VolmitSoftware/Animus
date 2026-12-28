@@ -108,7 +108,7 @@ void main() {
     List<(String?, String)> lines(JsonMap step) {
       final JsonMap behavior = _behavior(<JsonMap>[step]);
       return <(String?, String)>[
-        for (final DryRunStep each in dryRun(behavior, asked, plain: true).runs.single.steps)
+        for (final DryRunStep each in dryRun(behavior, asked).runs.single.steps)
           if (stepLine(each, behavior, _name, said: (String words) => '<Tom> $words') case (
             :final String? label,
             :final String words,
@@ -125,7 +125,7 @@ void main() {
     expect(lines(_act('say', const <String, Object?>{'text': 'Hi', 'chat': false, 'bubbleTicks': 20})), <(String?, String)>[('Bubble', 'Hi')]);
     expect(lines(_act('title', const <String, Object?>{'title': 'Hi'})), <(String?, String)>[('Title', 'Hi')]);
     expect(lines(_act('give-item', const <String, Object?>{'item': 'minecraft:bread', 'amount': 2, 'name': 'Loaf'})), <(String?, String)>[
-      (null, 'On the server only: Gives the player items: 2 bread named Loaf'),
+      (null, 'On the server only: Gives the player items: 2 minecraft:bread named Loaf'),
     ]);
     expect(lines(_act('teleport', const <String, Object?>{'target': 'npc', 'x': 1, 'y': 64, 'z': 2, 'yaw': 90})), <(String?, String)>[
       (null, 'Teleports the NPC to 1, 64, 2, facing 90'),

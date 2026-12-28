@@ -1,5 +1,5 @@
 // The North Guard's combat: Who it fights becomes Monsters and players, then
-// in Advanced its Avoidance gets a range and a return point dragged on the map.
+// and its Avoidance gets a range and a return point dragged on the map.
 // Fake server data: --data=../../qa/demo/editor/fixtures/town-deep (from animus-web/app/).
 module.exports = async (L) => {
   const {film: f, page, h} = await L.pairedSession('26-npc-combat-locations');
@@ -12,7 +12,6 @@ module.exports = async (L) => {
   const panel = page.getByRole('tabpanel', {name: 'Combat'});
   await h.pick(panel.getByRole('combobox', {name: 'Who it fights'}), 'Monsters and players', {after: 900});
   await h.result(1500);
-  await h.mode('advanced');
   await h.click(panel.getByRole('button', {name: /^Avoidance/}), {ox: 0.3, after: 900});
   await h.type(panel.getByRole('spinbutton', {name: 'Range', exact: true}), '12', {clear: true, after: 300});
   await h.click(panel.getByRole('button', {name: 'Set return point'}), {after: 1000});

@@ -22,13 +22,12 @@ void main() {
   tearDown(() => server.detach());
 
   /// Opens the walker, and then its server is there.
-  Future<TestPage> open({double width = 1440, bool advanced = false, List<String> scopes = const <String>['read', 'terrain'], void Function(TerrainServer server)? before}) async {
+  Future<TestPage> open({double width = 1440, List<String> scopes = const <String>['read', 'terrain'], void Function(TerrainServer server)? before}) async {
     final Map<String, Object> pack = await smallPack();
     final TestPage page = await TestPage.open(
       files: townOf('terrain_view'),
       at: '/npc/town%2Fwalker',
       width: width,
-      advanced: advanced,
       slots: drawn.slots,
       hostOf: (String address, WorkspaceRecords records) => MemoryHost(address: address, records: records, folder: siteFolder, files: pack),
     );
@@ -43,9 +42,9 @@ void main() {
 
   bool grass() => drawn.stage(_walker).land == null;
 
-  for (final (String name, double width, bool advanced) in pages) {
+  for (final (String name, double width) in pages) {
     test('The ground of the server takes the place of the grass, at $name', () async {
-      final TestPage page = await open(width: width, advanced: advanced);
+      final TestPage page = await open(width: width);
       await page.driver.until(() => !grass());
       await page.openMenu('More for the view');
       page.driver.mustBeSound();

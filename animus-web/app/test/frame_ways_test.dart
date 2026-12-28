@@ -16,9 +16,8 @@ void main() {
 
   tearDown(() => page.close());
 
-  Future<void> open(String at, {bool advanced = false}) async => page = await TestPage.open(
+  Future<void> open(String at, ) async => page = await TestPage.open(
         at: at,
-        advanced: advanced,
         files: filesOf(<String, Object?>{
           for (final (String folder, String id) in const <(String, String)>[('harbor', 'dockhand'), ('harbor', 'ferryman'), ('town', 'baker'), ('town', 'guard')]) 'npcs/$folder/$id.json': npcOf(id, folder: folder),
           'shops/town/bakery.json': <String, Object?>{'schemaVersion': 1, 'id': 'town:bakery', 'title': 'Bakery', 'offers': <Object?>[]},
@@ -100,7 +99,7 @@ void main() {
   });
 
   test('should mark no tab of the form while the code stands in its place', () async {
-    await open('/npc/town%2Fbaker?view=code', advanced: true);
+    await open('/npc/town%2Fbaker?view=code');
     expect(page.driver.role('tablist', RegExp('^Parts of')).tab().all.where((PageFind each) => each.isSelected), isEmpty);
   });
 

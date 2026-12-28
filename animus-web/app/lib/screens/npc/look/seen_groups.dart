@@ -222,7 +222,7 @@ class _PlayersRow extends StatelessWidget implements SettingPlace {
         label: 'Players',
         chips: <ValueChip>[
           for (final String player in players)
-            ValueChip(names[player] ?? unknownPersonLabel(PersonKind.player, player, advanced: true), note: player, onRemove: () => put(<String>[...jsonStrings(file.latest.at(_path))]..remove(player), 'remove player')),
+            ValueChip(names[player] ?? player, note: player, onRemove: () => put(<String>[...jsonStrings(file.latest.at(_path))]..remove(player), 'remove player')),
         ],
         add: players.length >= 256
             ? null

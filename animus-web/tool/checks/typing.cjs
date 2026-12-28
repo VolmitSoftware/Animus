@@ -16,7 +16,7 @@ const keysFor = ({number, word}) => number ? '12' : word === 'Id' ? 'abc' : 'a b
 const skins = url => url.hostname === 'textures.minecraft.net' ? {body: skinPicture([20, 160, 90]), headers: {'content-type': 'image/png'}} : null;
 
 (async () => {
-  const {browser, page, problems} = await open({api: skins, hosted: true, height: 1000, width: 1600, storage: {'animus.mode': 'advanced'}});
+  const {browser, page, problems} = await open({api: skins, hosted: true, height: 1000, width: 1600});
   const main = page.getByRole('main');
   const faults = [];
   let count = 0;

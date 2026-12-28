@@ -12,8 +12,7 @@ import 'pick_field.dart';
 final RegExp _uuid = RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$');
 
 /// A player or an NPC by the name that people know. It writes the UUID.
-/// Simple never shows one; Advanced takes one that is typed as well, for
-/// somebody the lists do not hold.
+/// It takes one that is typed as well, for somebody the lists do not hold.
 class PersonPicker extends StatelessWidget {
   const PersonPicker({required this.kind, required this.value, required this.onChanged, required this.label, this.id, this.knownName, this.exclude = const <String>{}, this.required = false, this.disabled = false, this.adds = false, super.key});
 
@@ -36,22 +35,22 @@ class PersonPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final String? current = value == null || value!.trim().isEmpty ? null : value!.trim();
-    return Watch<(CompletionSources, bool)>(
-      read: (Editor editor) => (editor.names.sources, editor.advanced),
+    return Watch<CompletionSources>(
+      read: (Editor editor) => editor.names.sources,
       also: (current, knownName, exclude, disabled, label),
-      builder: (BuildContext context, Editor editor, (CompletionSources, bool) now) {
-        final Map<String, String> names = personNames(now.$1, kind);
+      builder: (BuildContext context, Editor editor, CompletionSources sources) {
+        final Map<String, String> names = personNames(sources, kind);
         return PickField<String>(
           id: id,
           label: label,
           value: current,
-          shown: current == null ? null : names[current] ?? (knownName?.trim().isNotEmpty ?? false ? knownName!.trim() : unknownPersonLabel(kind, current, advanced: now.$2)),
+          shown: current == null ? null : names[current] ?? (knownName?.trim().isNotEmpty ?? false ? knownName!.trim() : current),
           placeholder: 'None',
           disabled: disabled,
           adds: adds,
           nothing: names.isNotEmpty ? 'Nobody is called that' : (kind == PersonKind.player ? 'Players show here once a paired server has seen them' : 'NPCs with a UUID show here'),
-          picks: () => _picks(editor, names, current, advanced: now.$2),
-          typed: now.$2 ? (String text) => _uuid.hasMatch(text.toLowerCase()) ? text.toLowerCase() : null : null,
+          picks: () => _picks(editor, names, current),
+          typed: (String text) => _uuid.hasMatch(text.toLowerCase()) ? text.toLowerCase() : null,
           onPicked: onChanged,
           onCleared: required || adds ? null : () => onChanged(null),
         );
@@ -59,7 +58,7 @@ class PersonPicker extends StatelessWidget {
     );
   }
 
-  List<Pick<String>> _picks(Editor editor, Map<String, String> names, String? current, {required bool advanced}) {
+  List<Pick<String>> _picks(Editor editor, Map<String, String> names, String? current) {
     final Map<String, LibraryEntry> npcs = <String, LibraryEntry>{
       if (kind == PersonKind.npc)
         for (final LibraryEntry entry in editor.store.library(DocumentKind.npc))
@@ -68,7 +67,7 @@ class PersonPicker extends StatelessWidget {
     final List<String> uuids = <String>[for (final String uuid in names.keys) if (uuid == current || !exclude.contains(uuid)) uuid]
       ..sort((String a, String b) => names[a]!.toLowerCase().compareTo(names[b]!.toLowerCase()));
     return <Pick<String>>[
-      for (final String uuid in uuids) Pick<String>(uuid, names[uuid]!, words: <String>[uuid], leading: npcs[uuid] == null ? null : Face.npc(npcs[uuid]!), detail: advanced ? uuid.substring(0, 8) : null),
+      for (final String uuid in uuids) Pick<String>(uuid, names[uuid]!, words: <String>[uuid], leading: npcs[uuid] == null ? null : Face.npc(npcs[uuid]!), detail: uuid.substring(0, 8)),
     ];
   }
 }

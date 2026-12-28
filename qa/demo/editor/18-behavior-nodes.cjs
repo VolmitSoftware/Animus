@@ -1,6 +1,5 @@
-// The behavior editor: the greeter reads as plain sentences in Simple, Edit in
-// Advanced shows its steps, a step opens and folds on its line, and a new Say
-// step is added to the end of Main.
+// The behavior editor: a step of the greeter opens and folds on its line, and a
+// new Say step is added to the end of Main.
 // Offline: no fake server needed. The example workspace is made before filming.
 module.exports = async (L) => {
   const f = await L.session({id: '18-behavior-nodes'});
@@ -13,10 +12,6 @@ module.exports = async (L) => {
   f.mark();
   await h.pause(300);
   await h.click(L.file(page, 'Greeter'), {after: 1400});
-  const plain = page.getByRole('region', {name: 'What it does'});
-  await h.moveTo(plain.getByRole('listitem').filter({hasText: 'Look at the player'}).first(), {ox: 0.6});
-  await h.pause(1400);
-  await h.click(plain.getByRole('button', {name: 'Edit in Advanced', exact: true}), {after: 1400});
   const steps = page.getByRole('group', {name: 'Steps of Main', exact: true});
   const look = steps.getByRole('button', {name: 'Look at the player', exact: true});
   await h.click(look, {ox: 0.4, after: 900});

@@ -12,7 +12,7 @@ void main() {
 
   tearDown(() => page.close());
 
-  Future<void> open({String at = '/npc/town%2Fbaker', bool advanced = false, double width = 1440}) async => page = await TestPage.open(files: folderOf('npc_browser'), at: at, advanced: advanced, width: width);
+  Future<void> open({String at = '/npc/town%2Fbaker', double width = 1440}) async => page = await TestPage.open(files: folderOf('npc_browser'), at: at, width: width);
 
   test('should list every NPC under its folder, and open one', () async {
     await open();
@@ -62,19 +62,18 @@ void main() {
     expect(page.driver.focused.name, 'Dockhand');
   });
 
-  test('should filter by body and world, and offer tags in Advanced only', () async {
+  test('should filter by body and world', () async {
     await open();
     await page.press('Filter');
     page.driver.role('combobox', 'Body').choose('Villager');
     await page.settle();
     page.cast.link('Unnamed NPC').mustExist();
     page.cast.link('Baker').mustBeGone();
-    page.driver.button('Add tag').mustBeGone();
     page.driver.mustBeSound();
   });
 
   test('should show the NPCs that have any of the tags picked', () async {
-    await open(advanced: true);
+    await open();
     await page.press('Filter');
     Future<void> add(String tag) async {
       page.driver.button('Add tag').first.tap();
@@ -108,7 +107,7 @@ void main() {
   });
 
   test('should rename in the row, but lead to the field for a name with colors', () async {
-    await open(advanced: true);
+    await open();
     page.cast.link('Baker')
       ..focus()
       ..press('F2');
@@ -126,20 +125,10 @@ void main() {
   });
 
   test('should make a new NPC in the folder of the open one', () async {
-    await open(advanced: true);
+    await open();
     page.driver.button('New NPC').first.tap();
     await page.settle();
     expect(page.driver.dialog().words, contains('town'));
-  });
-
-  test('should offer no picking in Simple', () async {
-    await open();
-    page.cast.link('Baker').tap(control: true);
-    await page.settle();
-    expect(page.editor.view.picked, isEmpty);
-    page.cast.link('Baker').secondaryTap();
-    page.driver.menuItem('Select').mustBeGone();
-    page.driver.menuItem('Move to folder').mustExist();
   });
 
   test('should move an NPC to a folder that is typed, and take it back', () async {
@@ -156,7 +145,7 @@ void main() {
   });
 
   test('should rename a folder with everything in it', () async {
-    await open(advanced: true);
+    await open();
     page.cast.button(RegExp('^market'))
       ..focus()
       ..press('F2');
@@ -169,7 +158,7 @@ void main() {
   });
 
   test('should refuse a folder name that is no folder', () async {
-    await open(advanced: true);
+    await open();
     page.cast.button(RegExp('^market'))
       ..focus()
       ..press('F2');
@@ -194,7 +183,7 @@ void main() {
   });
 
   test('should drop an NPC on a folder', () async {
-    await open(advanced: true);
+    await open();
     page.cast.role('group', 'NPCs').place(const BoxArea(0, 100, 280, 600));
     page.driver.place('npc:town/baker-row', const BoxArea(0, 200, 280, 28));
     page.driver.place('npc:town/baker', const BoxArea(0, 200, 280, 28));
@@ -213,7 +202,7 @@ void main() {
   });
 
   test('should be the page of the NPCs on a phone, with checks after Select', () async {
-    await open(at: '/npcs', advanced: true, width: 390);
+    await open(at: '/npcs', width: 390);
     page.cast.button('More, Baker').tap();
     await page.settle();
     page.driver.menuItem('Select').tap();

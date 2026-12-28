@@ -39,7 +39,7 @@ void main() {
     group('the test at $width px', () {
       late TestPage page;
 
-      Future<void> show({bool advanced = false, int? bubble}) async {
+      Future<void> show({int? bubble}) async {
         page = await TestPage.open(
           files: filesOf(<String, Object?>{
             'behaviors/town/baker-talk.json': _talk(bubble),
@@ -47,7 +47,6 @@ void main() {
           }),
           at: '/behavior/town%3Abaker-talk',
           width: width,
-          advanced: advanced,
         );
         if (width < 760) {
           page.driver.tab('Test').tap();

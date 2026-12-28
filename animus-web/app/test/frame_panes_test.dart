@@ -60,13 +60,13 @@ void main() {
     page.driver.tab('Library').mustBeGone();
     page.driver.button('Export zip').mustBeGone();
     page.driver.button('More').tap();
-    for (final String name in <String>['Undo', 'Redo', 'Advanced', 'Theme', 'Shortcuts', 'Export zip']) {
+    for (final String name in <String>['Undo', 'Redo', 'Theme', 'Shortcuts', 'Export zip']) {
       page.driver.menuItem(RegExp('^$name')).mustExist();
     }
   });
 
   test('should leave the code on a phone for a tab of the dock', () async {
-    page = await TestPage.open(at: '$greeter?view=code', width: 390, height: 844, advanced: true);
+    page = await TestPage.open(at: '$greeter?view=code', width: 390, height: 844);
     page.driver.role('contentinfo').button(RegExp('problems')).tap();
     await page.settle();
     expect(page.address, '$greeter?tab=problems');
@@ -153,15 +153,5 @@ void main() {
     page.driver.run(() => page.host.page.report(dark: false));
     await page.settle();
     expect(page.editor.view.theme, ThemeChoice.system);
-  });
-
-  test('should turn between Simple and Advanced, and keep the choice', () async {
-    page = await TestPage.open(at: greeter);
-    page.driver.button('Code').mustBeGone();
-    page.driver.tab('More').mustBeGone();
-    page.driver.role('radio', 'Advanced').tap();
-    await page.settle();
-    page.driver.tab('More').mustExist();
-    expect(EditorView(page.host.settings, () {}).advanced, isTrue);
   });
 }

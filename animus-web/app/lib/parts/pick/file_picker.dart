@@ -21,13 +21,13 @@ import '../form/setting_row.dart';
 import 'pick_field.dart';
 
 /// Says that no file of [kinds] has the [id] that a setting names; null when
-/// one has. The field shows its name, so Advanced hears the id here.
+/// one has. The field shows its name, so the id stands here.
 String? missingFile(Editor editor, List<DocumentKind> kinds, String? id) => id == null || id.isEmpty || kinds.any((DocumentKind each) => editor.store.libraryEntry(each, id) != null)
     ? null
-    : (editor.advanced && kinds.first != DocumentKind.npc ? '$id is not in this workspace' : 'Not in this workspace');
+    : (kinds.first != DocumentKind.npc ? '$id is not in this workspace' : 'Not in this workspace');
 
 /// A file of the workspace by its name, with the way to make a new one, to
-/// see all of them and to open the picked one. Advanced takes the id of a
+/// see all of them and to open the picked one. It also takes the id of a
 /// file that only the server has.
 class FilePicker extends StatelessWidget {
   const FilePicker({
@@ -39,7 +39,6 @@ class FilePicker extends StatelessWidget {
     this.kinds = const <DocumentKind>[],
     this.where,
     this.whereKey,
-    this.conversations = false,
     this.required = false,
     this.disabled = false,
     this.opens = true,
@@ -67,8 +66,6 @@ class FilePicker extends StatelessWidget {
   final bool Function(LibraryEntry entry)? where;
   final Object? whereKey;
 
-  /// Offers a new conversation in place of a new behavior.
-  final bool conversations;
   final bool required, disabled;
 
   /// Shows the button that opens the picked file.
@@ -91,10 +88,10 @@ class FilePicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Watch<(LibraryEntry?, bool)>(
-      read: (Editor editor) => (value == null ? null : _entry(editor, value!), editor.advanced),
+    return Watch<(LibraryEntry?,)>(
+      read: (Editor editor) => (value == null ? null : _entry(editor, value!),),
       also: (value, disabled, because, label, whereKey),
-      builder: (BuildContext context, Editor editor, (LibraryEntry?, bool) now) {
+      builder: (BuildContext context, Editor editor, (LibraryEntry?,) now) {
         final LibraryEntry? entry = now.$1;
         final String? id = value;
         return StyledBox(styles: const <BoxStyle>[
@@ -115,7 +112,7 @@ class FilePicker extends StatelessWidget {
               disabled: disabled,
               nothing: 'No ${kindNoun(kind)} here',
               picks: () => _picks(editor),
-              typed: typed && editor.advanced ? (String text) => _typed(editor, text) : null,
+              typed: typed ? (String text) => _typed(editor, text) : null,
               onPicked: ((DocumentKind, String) picked) => onChanged(picked.$2),
               onCleared: required || adds ? null : () => onChanged(null),
               acts: (String query) => _acts(editor, query),
@@ -149,20 +146,15 @@ class FilePicker extends StatelessWidget {
                 (each, entry.id),
                 entry.name,
                 leading: FileFace(entry, size: 20),
-                detail: editor.advanced ? entry.id : _folder(entry.id),
+                detail: entry.id,
                 group: kinds.isEmpty ? null : each.label,
                 words: <String>[entry.id],
               ),
       ];
 
-  static String? _folder(String id) {
-    final int slash = id.lastIndexOf('/');
-    return slash > 0 ? id.substring(0, slash) : null;
-  }
-
   List<PickAct> _acts(Editor editor, String query) {
     final (DocumentKind, String)? here = editor.file == null ? null : (editor.file!.kind, editor.file!.documentId);
-    final String noun = conversations ? 'conversation' : kindNoun(kind);
+    final String noun = kindNoun(kind);
     return <PickAct>[
       if (makes && kind == DocumentKind.recording)
         PickAct('Record in game', ArcaneIcon.circleDot, () {
@@ -175,13 +167,12 @@ class FilePicker extends StatelessWidget {
           ArcaneIcon.plus,
           () => editor.actions.newFile(NewFile(
             kind: kind,
-            conversation: conversations,
             name: query.isEmpty ? null : query,
             folder: here == null ? null : folderFor(here.$1, here.$2, kind),
             onCreated: (DocumentKind _, String id) => onChanged(id),
           )),
         ),
-      PickAct('Show all ${conversations ? 'conversations' : kindPlural(kind)}', ArcaneIcon.layoutList, () => editor.actions.showSide(kind == DocumentKind.npc ? SideTab.npcs : SideTab.library, list: kind == DocumentKind.npc ? null : (kind: kind, conversations: conversations))),
+      PickAct('Show all ${kindPlural(kind)}', ArcaneIcon.layoutList, () => editor.actions.showSide(kind == DocumentKind.npc ? SideTab.npcs : SideTab.library, list: kind == DocumentKind.npc ? null : (kind: kind, conversations: false))),
     ];
   }
 
@@ -208,7 +199,6 @@ class FileRow extends StatelessWidget implements SettingPlace {
     this.required = false,
     this.where,
     this.whereKey,
-    this.conversations = false,
     this.placeholder = 'None',
     this.tools = const <Widget>[],
     this.note,
@@ -229,7 +219,6 @@ class FileRow extends StatelessWidget implements SettingPlace {
   final bool required;
   final bool Function(LibraryEntry entry)? where;
   final Object? whereKey;
-  final bool conversations;
   final String placeholder;
   final List<Widget> tools;
   final String? note, warning;
@@ -267,7 +256,6 @@ class FileRow extends StatelessWidget implements SettingPlace {
         required: required,
         where: where,
         whereKey: whereKey,
-        conversations: conversations,
         placeholder: placeholder,
         disabled: stored == null && from != null,
         onChanged: (String? next) => file.latest.edit(path, next, step: step ?? changeStep(name)),

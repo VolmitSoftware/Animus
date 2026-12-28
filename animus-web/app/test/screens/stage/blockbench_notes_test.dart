@@ -16,7 +16,7 @@ void main() {
   final List<String> warnings = importBbmodel(robot, rigId: 'imported:robot').warnings;
 
   Future<TestPage> import(String name, Uint8List bytes, {double width = 1440}) async {
-    final TestPage page = await TestPage.open(files: townOf('rig_editor'), at: '/rig/town:golem', width: width, advanced: true);
+    final TestPage page = await TestPage.open(files: townOf('rig_editor'), at: '/rig/town:golem', width: width);
     page.driver.desk.picks.add(<PageFile>[PageFile.memory(name, bytes)]);
     await page.openMenu('More for this file');
     await page.pick('Import .bbmodel');

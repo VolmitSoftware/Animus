@@ -66,13 +66,12 @@ void main() {
 
   tearDown(() => page.close());
 
-  Future<void> open({String address = '/citizens', double width = 1440, bool advanced = false, bool paired = false, List<String> scopes = const <String>['read', 'import']}) async {
+  Future<void> open({String address = '/citizens', double width = 1440, bool paired = false, List<String> scopes = const <String>['read', 'import']}) async {
     server = ImportServer();
     network = FakeNetwork(serverHandler(rest: server.answer));
     page = await TestPage.open(
       address: address,
       width: width,
-      advanced: advanced,
       hostOf: (String address, WorkspaceRecords records) {
         final MemoryHost host = MemoryHost(address: address, records: records, folder: siteFolder, transports: (ConnectionPath path, String url, String fingerprint) => network.open(path, url));
         if (paired) {
@@ -128,8 +127,8 @@ void main() {
     expect(page.editor.view.openImport, isNull);
   });
 
-  test('should say in Advanced what became of the fields, and give the bundle', () async {
-    await open(advanced: true);
+  test('should say what became of the fields, and give the bundle', () async {
+    await open();
     await convertCitizens();
     for (final String table in <String>['Counts', 'Fields by status', 'Traits', 'Body types']) {
       page.driver.button(table).mustExist();
@@ -273,8 +272,8 @@ void main() {
     page.driver.mustBeSound();
   });
 
-  test('should send files and world names, and in Advanced what to do with an earlier import', () async {
-    await open(paired: true, advanced: true);
+  test('should send files, world names and what to do with an earlier import', () async {
+    await open(paired: true);
     await tap(page.driver.button(RegExp('^dtlTraders')));
     await page.driver.until(() => page.editor.hub.connection(profile.id).status.online);
     await page.settle();

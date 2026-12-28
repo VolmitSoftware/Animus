@@ -60,7 +60,7 @@ class OfferForm extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final String type = offer.type;
-    final bool chests = isContainerShop(_shop), advanced = file.advanced;
+    final bool chests = isContainerShop(_shop);
     final bool money = type == 'buy' || type == 'sell' || type == 'command' || type == 'trade' && !chests;
     // The trade of a book shop names its book in place of what it gives, which
     // stays on screen for as long as the file has it.
@@ -71,17 +71,15 @@ class OfferForm extends StatelessWidget {
         ...goodsRows(file, _at('needs'), label: 'Takes', noun: 'takes', blank: 'minecraft:emerald'),
         if (copies) TextRow(file, _at('book'), label: 'Book title'),
         if (!copies || offer.entry.containsKey('gives')) ...goodsRows(file, _at('gives'), label: 'Gives', noun: 'gives', blank: 'minecraft:bread', optional: copies, icon: _at('item.id')),
-        if (!chests && (advanced || _iconDiffers)) _icon(),
+        if (!chests) _icon(),
       ] else
         _item(type),
       if (money) ..._price(type),
       if (type == 'command') _commands(),
       _display(type),
-      if (advanced) ...<Widget>[
-        if (type != 'static') _rules(type, chests),
-        _details(type),
-        _placement(),
-      ],
+      if (type != 'static') _rules(type, chests),
+      _details(type),
+      _placement(),
     ];
     return StyledBox(children: <Widget>[
       if (!file.finding)
@@ -117,12 +115,6 @@ class OfferForm extends StatelessWidget {
     ];
     editShop(file, (JsonMap shop) => setOfferKind(shop, offer.ref, kind), step: 'change the kind of an offer', opens: row);
     if (gone.isNotEmpty) file.editor.toasts.undoable('Dropped ${namesLine(gone)}');
-  }
-
-  /// Whether the menu shows another item than the first that a trade gives.
-  bool get _iconDiffers {
-    final Object? given = asMap(asMap(asList(offer.entry['gives']).firstOrNull)['item'])['id'];
-    return given != null && asMap(offer.entry['item'])['id'] != given;
   }
 
   /// What the menu shows of a trade.
@@ -188,28 +180,26 @@ class OfferForm extends StatelessWidget {
         min: 0,
         placeholder: type == 'trade' ? 'None' : '0',
       ),
-      if (file.advanced) ...<Widget>[
-        if (type != 'sell') NumberRow(file, _at('levels'), whole: true, min: 0, placeholder: 'None'),
-        SettingRow(
-          file,
-          _at('discount.price'),
-          label: 'Sale price',
-          beside: <String>[_at('discount')],
-          control: (String id) => NumberField(
-            id: id,
-            value: asDouble(file.at(_at('discount.price'))),
-            min: 0,
-            placeholder: 'None',
-            // A sale is nothing without its price.
-            onChanged: (double? next) => next == null
-                ? file.latest.edit(_at('discount'), null, step: 'end the sale', coalesce: _at('discount.price'))
-                : file.latest.edit(_at('discount.price'), jsonNumber(next), step: 'change the sale price', coalesce: _at('discount.price')),
-          ),
+      if (type != 'sell') NumberRow(file, _at('levels'), whole: true, min: 0, placeholder: 'None'),
+      SettingRow(
+        file,
+        _at('discount.price'),
+        label: 'Sale price',
+        beside: <String>[_at('discount')],
+        control: (String id) => NumberField(
+          id: id,
+          value: asDouble(file.at(_at('discount.price'))),
+          min: 0,
+          placeholder: 'None',
+          // A sale is nothing without its price.
+          onChanged: (double? next) => next == null
+              ? file.latest.edit(_at('discount'), null, step: 'end the sale', coalesce: _at('discount.price'))
+              : file.latest.edit(_at('discount.price'), jsonNumber(next), step: 'change the sale price', coalesce: _at('discount.price')),
         ),
-        if (asMap(offer.entry['discount']).isNotEmpty) ...<Widget>[
-          TextRow(sale, _at('discount.start'), label: 'Sale starts', placeholder: '2026-12-20T00:00:00Z'),
-          TextRow(sale, _at('discount.end'), label: 'Sale ends', placeholder: '2026-12-27T00:00:00Z'),
-        ],
+      ),
+      if (asMap(offer.entry['discount']).isNotEmpty) ...<Widget>[
+        TextRow(sale, _at('discount.start'), label: 'Sale starts', placeholder: '2026-12-20T00:00:00Z'),
+        TextRow(sale, _at('discount.end'), label: 'Sale ends', placeholder: '2026-12-27T00:00:00Z'),
       ],
     ];
   }
@@ -272,7 +262,7 @@ class OfferForm extends StatelessWidget {
       () => <Widget>[
         GuiTextRow(tidy, below(path, 'name'), label: 'Name', item: true),
         GuiLinesRow(tidy, below(path, 'lore'), label: 'Lore'),
-        if (file.advanced && type != 'static') ...<Widget>[
+        if (type != 'static') ...<Widget>[
           SwitchRow(tidy, below(path, 'showPrice'), label: 'Price line', standard: true),
           SwitchRow(tidy, below(path, 'showLimit'), label: 'Limit line', standard: true),
         ],

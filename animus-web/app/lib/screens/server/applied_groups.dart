@@ -18,7 +18,7 @@ const String _state = 'server';
 
 /// What was applied last, each with its way back, and what the session said.
 class AppliedGroups extends StatelessWidget {
-  const AppliedGroups({required this.session, required this.ready, required this.leads, required this.activity, super.key});
+  const AppliedGroups({required this.session, required this.ready, required this.leads, super.key});
 
   final LiveSession session;
 
@@ -27,9 +27,6 @@ class AppliedGroups extends StatelessWidget {
 
   /// Nothing waits above it, so what was applied stands open.
   final bool leads;
-
-  /// Shows what the session said as well.
-  final bool activity;
 
   static const int _applies = 10, _lines = 30;
   static const BoxStyle _rows = BoxStyle(padding: Insets.symmetric(horizontal: Length.px(6), vertical: Length.px(4)));
@@ -44,7 +41,7 @@ class AppliedGroups extends StatelessWidget {
           final Map<String, bool> open = editor.view.fileState(_state).open;
           return (open['applied'], open['activity'] ?? false, session.log.length, session.binding?.history);
         },
-        also: (session, ready, leads, activity),
+        also: (session, ready, leads),
         builder: (BuildContext context, Editor editor, (bool?, bool, int, Object?) now) {
           final List<AppliedChange> history = (session.binding?.history ?? const <AppliedChange>[]).reversed.take(_applies).toList();
           return StyledBox(children: <Widget>[
@@ -60,7 +57,7 @@ class AppliedGroups extends StatelessWidget {
                   WorkList(label: 'Applied', children: <Widget>[for (final AppliedChange each in history) _applied(editor, each)]),
                 ]),
               ),
-            if (activity && session.log.isNotEmpty)
+            if (session.log.isNotEmpty)
               FoldGroup(
                 label: 'Activity',
                 open: now.$2,

@@ -93,10 +93,10 @@ final class TestRun {
   TestPlay play(String? npc) {
     final Object? files = _editor.store.workspace;
     final AnimusDocument? document = behavior == null ? null : _editor.store.shown(DocumentKind.behavior, behavior!);
-    final Object now = (document, inputs, _editor.advanced, files, npc);
+    final Object now = (document, inputs, files, npc);
     if (_play case final TestPlay play when now == _for) return play;
     _for = now;
-    return _play = TestPlay(document, inputs, subject: npc == null && document != null && asMap(document.json)['server'] != true ? _nobody : _subjectOf(npc), find: windowsOf(_editor), names: _editor.actions.nameOf, plain: !_editor.advanced);
+    return _play = TestPlay(document, inputs, subject: npc == null && document != null && asMap(document.json)['server'] != true ? _nobody : _subjectOf(npc), find: windowsOf(_editor), names: _editor.actions.nameOf);
   }
 
   /// Stands in for the NPC of a behavior that none runs yet.

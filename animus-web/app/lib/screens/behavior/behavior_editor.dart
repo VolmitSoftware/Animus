@@ -15,7 +15,7 @@ final class BehaviorEditor extends FileEditor {
 
   @override
   List<FileTab> tabs(FileContext file) => switch (conversationIn(file.document)) {
-        ConversationFits() => const <FileTab>[_script, FileTab('steps', 'Steps', advanced: true)],
+        ConversationFits() => const <FileTab>[_script, FileTab('steps', 'Steps')],
         ConversationMisfit() => const <FileTab>[FileTab('steps', 'Steps')],
       };
 
@@ -33,7 +33,7 @@ final class BehaviorEditor extends FileEditor {
   @override
   List<ArcaneMenuItem> menu(FileContext file) => switch (conversationIn(file.document)) {
         // Somebody who looks for the script hears why there is none.
-        ConversationMisfit(:final String reason) when file.advanced => <ArcaneMenuItem>[MenuItemAction(label: 'Open as conversation', description: reason, disabled: true, onSelect: () {})],
-        _ => const <ArcaneMenuItem>[],
+        ConversationMisfit(:final String reason) => <ArcaneMenuItem>[MenuItemAction(label: 'Open as conversation', description: reason, disabled: true, onSelect: () {})],
+        ConversationFits() => const <ArcaneMenuItem>[],
       };
 }

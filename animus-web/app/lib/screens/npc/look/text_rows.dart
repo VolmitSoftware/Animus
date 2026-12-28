@@ -109,7 +109,7 @@ class _Empty extends StatelessWidget {
   Widget build(BuildContext context) => StyledBox.text('Empty line', tag: BoxTag.span, styles: <BoxStyle>[BoxStyle(color: WorkColors.of(context).muted)]);
 }
 
-/// The text of a line, and the room around it where the file has some.
+/// The text of a line, and the room around it.
 class _Line extends StatelessWidget {
   const _Line(this.file, this.index);
 
@@ -120,13 +120,12 @@ class _Line extends StatelessWidget {
   Widget build(BuildContext context) {
     final String path = indexPath(_lines, index);
     final Object? line = file.at(path);
-    final bool roomy = line is JsonMap;
     return WorkProperties(depth: 1, children: <Widget>[
       SettingRow(
         file,
         path,
         label: 'Text',
-        own: roomy,
+        own: line is JsonMap,
         control: (String id) => RichTextField(
           id: id,
           label: 'Line ${index + 1}',
@@ -135,10 +134,8 @@ class _Line extends StatelessWidget {
           onChanged: (String text) => file.edit(_lines, setHologramLineText(asList(file.latest.at(_lines)), index, text), step: 'change line', coalesce: path),
         ),
       ),
-      if (roomy || file.advanced) ...<Widget>[
-        _MarginRow(file, index, 'marginTop', 'Space above'),
-        _MarginRow(file, index, 'marginBottom', 'Space below'),
-      ],
+      _MarginRow(file, index, 'marginTop', 'Space above'),
+      _MarginRow(file, index, 'marginBottom', 'Space below'),
     ]);
   }
 }

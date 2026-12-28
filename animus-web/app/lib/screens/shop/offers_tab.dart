@@ -143,7 +143,7 @@ class OffersTab extends StatelessWidget {
           ),
         ]),
       const StyledBox(semantics: BoxSemantics.decoration, styles: <BoxStyle>[_space]),
-      if (file.advanced && count > 1) Button.ghost(label: 'Select', size: ButtonSize.sm, onPressed: () => editor.view.change(() => work.picking = true)),
+      if (count > 1) Button.ghost(label: 'Select', size: ButtonSize.sm, onPressed: () => editor.view.change(() => work.picking = true)),
     ]);
   }
 

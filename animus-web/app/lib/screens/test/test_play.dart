@@ -25,14 +25,13 @@ final class TestPlay {
     required NpcSubject? subject,
     required JsonMap? Function(DocumentKind kind, String id) find,
     required DocumentNames names,
-    required bool plain,
   }) {
     final KnownWays? ways = subject == null ? null : KnownWays(subject.json, find: find, patrol: subject.route);
     return TestPlay._(
       behavior,
       behavior == null || inputs == null
           ? null
-          : dryRun(asMap(behavior.json), inputs, plain: plain, names: names, around: ways?.around ?? const DryRunAround()),
+          : dryRun(asMap(behavior.json), inputs, names: names, around: ways?.around ?? const DryRunAround()),
       subject,
       ways,
       names,

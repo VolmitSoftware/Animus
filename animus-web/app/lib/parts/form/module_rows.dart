@@ -48,7 +48,7 @@ JsonMap moduleStarter(FileContext file, String key) {
 /// One module of an NPC or a trait group: Add while the file does not have
 /// it, else its switch and its settings under it.
 class ModuleRows extends StatelessWidget implements SettingPlace {
-  const ModuleRows(this.file, this.module, {this.label, this.tip, this.docs, this.rows, this.starter, this.from, this.inherited, this.onAdded, this.skip = const <String>{}, this.depth = 0, super.key});
+  const ModuleRows(this.file, this.module, {this.label, this.tip, this.docs, this.rows, this.starter, this.from, this.inherited, this.onAdded, this.depth = 0, super.key});
 
   final FileContext file;
 
@@ -68,9 +68,6 @@ class ModuleRows extends StatelessWidget implements SettingPlace {
   final String? from;
   final Object? inherited;
   final VoidCallback? onAdded;
-
-  /// Fields that another part of the form shows.
-  final Set<String> skip;
   final int depth;
 
   @override
@@ -84,7 +81,7 @@ class ModuleRows extends StatelessWidget implements SettingPlace {
   @override
   Widget build(BuildContext context) => Watch<bool>(
         read: (Editor editor) => file.state.open[_json] ?? false,
-        also: (file.key, file.part(_path), file.problemsAt(_path).map((Diagnostic each) => '${each.path} ${each.message}').join('\n'), file.advanced, file.found, from, JsonPart(inherited), file.editor.names.schemas),
+        also: (file.key, file.part(_path), file.problemsAt(_path).map((Diagnostic each) => '${each.path} ${each.message}').join('\n'), file.found, from, JsonPart(inherited), file.editor.names.schemas),
         builder: (BuildContext context, Editor editor, bool asJson) => _module(asJson: asJson),
       );
 
@@ -93,7 +90,7 @@ class ModuleRows extends StatelessWidget implements SettingPlace {
     final String name = label ?? file.entry(_path)?.label ?? moduleName(module);
     final FieldSpec? spec = moduleSpec(file, module);
     final String about = tip ?? moduleDescription(module) ?? spec?.description ?? '';
-    final String? said = file.advanced ? <String>[if (about.isNotEmpty) about, 'Key: $module'].join(' ') : (about.isEmpty ? null : about);
+    final String said = <String>[if (about.isNotEmpty) about, 'Key: $module'].join(' ');
     final Object? counts = value ?? (from == null ? null : inherited);
     if (counts == null) {
       return SettingRow(
@@ -155,7 +152,7 @@ class ModuleRows extends StatelessWidget implements SettingPlace {
                   : JsonField(value: value, label: '$name as JSON', onChanged: (Object? next) => writeValue(file, _path, next, step: changeStep(name), coalesce: _path)),
             )
           else
-            ...shownRows(file, rows?.call() ?? SchemaForm.rows(file, _path, view: view, node: spec.schema, skip: <String>{'enabled', ...skip}, depth: depth + 2)),
+            ...shownRows(file, rows?.call() ?? SchemaForm.rows(file, _path, view: view, node: spec.schema, skip: const <String>{'enabled'}, depth: depth + 2)),
         ]),
     ]);
   }
@@ -165,7 +162,7 @@ class ModuleRows extends StatelessWidget implements SettingPlace {
         menuLabel: name,
         trigger: IconButton(icon: ArcaneIcon.ellipsis(size: IconSize.sm), semanticLabel: 'More for $name', tooltip: 'More', size: ButtonSize.iconSm),
         items: <ArcaneMenuItem>[
-          if (canType && file.advanced) MenuItemAction(label: asJson ? 'As fields' : 'As JSON', onSelect: () => file.editor.view.change(() => file.state.open[_json] = !asJson)),
+          if (canType) MenuItemAction(label: asJson ? 'As fields' : 'As JSON', onSelect: () => file.editor.view.change(() => file.state.open[_json] = !asJson)),
           MenuItemAction(label: 'Remove', destructive: true, onSelect: () => file.remove(_path, step: 'remove ${inSentence(name)}', toast: moduleSettingCount(file.latest.at(_path)) > 1 ? 'Removed $name' : null)),
         ],
       );

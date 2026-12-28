@@ -6,11 +6,10 @@ import 'package:test/test.dart';
 import '../../support/page.dart';
 import 'moves.dart';
 
-Future<TestPage> openRecording({JsonMap more = const <String, Object?>{}, JsonMap files = const <String, Object?>{}, bool advanced = false, double width = 1440}) async {
+Future<TestPage> openRecording({JsonMap more = const <String, Object?>{}, JsonMap files = const <String, Object?>{}, double width = 1440}) async {
   final TestPage page = await TestPage.open(
     files: filesOf(<String, Object?>{'recordings/loop.json': recordingOf('loop', more: more), ...files}),
     at: '/recording/loop',
-    advanced: advanced,
     width: width,
   );
   await page.placeMap('recording-map');
@@ -192,14 +191,11 @@ void main() {
     await page.close();
   });
 
-  test('facts say more in Advanced', () async {
+  test('facts say how long it is and how far its frames are apart', () async {
     final TestPage page = await openRecording();
     page.driver.button(RegExp('^Facts')).tap();
     await page.settle();
     page.driver.text('Length').mustExist();
-    page.driver.text('Frame gap').mustBeGone();
-    page.driver.role('radiogroup', 'Mode').choose('Advanced');
-    await page.settle();
     page.driver.text('Frame gap').mustExist();
     page.driver.mustBeSound();
     await page.close();

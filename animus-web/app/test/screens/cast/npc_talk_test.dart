@@ -32,8 +32,8 @@ void main() {
 
   tearDown(() => page.close());
 
-  Future<void> talk({JsonMap more = const <String, Object?>{}, JsonMap files = const <String, Object?>{}, bool advanced = true, double width = 1440}) async =>
-      page = await openGuard(more: more, files: <String, Object?>{..._town, ...files}, tab: 'talk-and-trade', advanced: advanced, width: width);
+  Future<void> talk({JsonMap more = const <String, Object?>{}, JsonMap files = const <String, Object?>{}, double width = 1440}) async =>
+      page = await openGuard(more: more, files: <String, Object?>{..._town, ...files}, tab: 'talk-and-trade', width: width);
 
   JsonMap module(String key) => asMap(asMap(page.guard['modules'])[key]);
 
@@ -62,7 +62,7 @@ void main() {
   });
 
   test('should make a conversation and give it to the NPC', () async {
-    await talk(advanced: false);
+    await talk();
     await page.press('New conversation');
     final String title = page.driver.dialog().name;
     expect(title, isNotEmpty);
@@ -150,11 +150,9 @@ void main() {
     expect(asMap(page.guard['inventory'])['size'], 9);
   });
 
-  test('should show less in Simple, and fit a phone', () async {
-    await talk(advanced: false, width: 390);
+  test('should fit a phone', () async {
+    await talk(width: 390);
     page.driver.button(RegExp('^Shop, ')).mustExist();
-    page.driver.button('Add Can be hired').mustBeGone();
-    page.driver.button(RegExp('^Stored items')).mustBeGone();
     page.driver.mustBeSound();
   });
 }

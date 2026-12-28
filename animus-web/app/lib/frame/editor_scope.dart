@@ -111,7 +111,6 @@ final class Editor {
   LiveSession? get session => services.session;
 
   EditorRoute get route => router.current;
-  bool get advanced => view.advanced;
 
   /// The page is as wide as a phone: no column stands beside the work.
   bool get phone => window.width <= phoneWidth;

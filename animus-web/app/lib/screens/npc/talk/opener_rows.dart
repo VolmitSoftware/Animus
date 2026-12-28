@@ -30,7 +30,6 @@ final String guiOpenPath = '$guiPath.open', guiHologramPath = '$guiPath.hologram
 
 const List<Pick<String>> clickPicks = <Pick<String>>[Pick<String>('right', 'Right click'), Pick<String>('left', 'Left click'), Pick<String>('both', 'Either click')];
 
-
 /// The shop that a click opens, and what of it is meant for this NPC.
 List<Widget> shopRows(FileContext file, NpcValues values, {required String? clash}) {
   const String shopKey = 'modules.$shopModuleKey.shop';
@@ -40,7 +39,7 @@ List<Widget> shopRows(FileContext file, NpcValues values, {required String? clas
     if (shop != null) ...<Widget>[
       PresetRow(file, '$shopPath.openOn', values, at: const <String>['modules', shopModuleKey, 'openOn'], standard: 'right', options: clickPicks),
       if (values.from(shopKey) == null && moduleSpec(file, shopModuleKey) != null)
-        ...SchemaForm.rows(file, shopPath, view: file.schema, node: moduleSpec(file, shopModuleKey)!.schema, skip: <String>{'shop', 'openOn', if (!asMap(file.at(shopPath)).containsKey('imported')) 'imported'}, only: file.advanced ? null : asMap(file.at(shopPath)).keys.toSet(), depth: 1),
+        ...SchemaForm.rows(file, shopPath, view: file.schema, node: moduleSpec(file, shopModuleKey)!.schema, skip: <String>{'shop', 'openOn', if (!asMap(file.at(shopPath)).containsKey('imported')) 'imported'}, depth: 1),
     ],
   ];
 }
@@ -91,12 +90,11 @@ List<Widget> guiRows(FileContext file, NpcValues values, {required String? clash
   const String signKey = 'modules.$guiModuleKey.hologram.id';
   final FileContext tidy = file.tidy(guiPath);
   final bool opens = values.at(const <String>['modules', guiModuleKey, 'open']) is JsonMap;
-  final bool sign = values.at(const <String>['modules', guiModuleKey, 'hologram']) is JsonMap;
   return <Widget>[
     _GuiRow(tidy, values, clash: clash),
     if (opens)
       PresetRow(file, '$guiOpenPath.openOn', values, at: const <String>['modules', guiModuleKey, 'open', 'openOn'], standard: 'right', options: clickPicks),
-    if (file.advanced || sign) _HologramRow(tidy, from: values.from(signKey), inherited: asString(values.inherited(signKey))),
+    _HologramRow(tidy, from: values.from(signKey), inherited: asString(values.inherited(signKey))),
     if (file.at(guiHologramPath) is JsonMap) _OffsetRow(file),
   ];
 }
@@ -149,7 +147,7 @@ class _GuiRow extends StatelessWidget implements SettingPlace {
         picks: () => <Pick<(String, String)>>[
           for (final MapEntry<String, DocumentKind> each in _windows.entries)
             for (final LibraryEntry file in editor.store.library(each.value))
-              if (file.draft != DraftState.deleted) Pick<(String, String)>((each.key, file.id), file.name, leading: FileFace(file, size: 20), detail: editor.advanced ? file.id : null, group: each.value.label, words: <String>[file.id]),
+              if (file.draft != DraftState.deleted) Pick<(String, String)>((each.key, file.id), file.name, leading: FileFace(file, size: 20), detail: file.id, group: each.value.label, words: <String>[file.id]),
         ],
         onPicked: ((String, String) picked) => _put(picked.$1, picked.$2),
         onCleared: () => file.latest.edit(guiOpenPath, null, step: 'open no GUI'),
@@ -159,7 +157,7 @@ class _GuiRow extends StatelessWidget implements SettingPlace {
             ArcaneIcon.plus,
             () => editor.actions.newFile(NewFile(kind: DocumentKind.inventory, name: query.isEmpty ? null : query, folder: folderFor(file.kind, file.id, DocumentKind.inventory), onCreated: (DocumentKind _, String id) => _put('inventory', id))),
           ),
-          if (editor.advanced && _glossPath.hasMatch(query)) PickAct('Gloss menu "$query"', ArcaneIcon.layoutList, () => _put('gloss', query)),
+          if (_glossPath.hasMatch(query)) PickAct('Gloss menu "$query"', ArcaneIcon.layoutList, () => _put('gloss', query)),
           PickAct('Show all ${kindPlural(DocumentKind.inventory)}', ArcaneIcon.layoutList, () => editor.actions.showSide(SideTab.library, list: (kind: DocumentKind.inventory, conversations: false))),
         ],
       ),

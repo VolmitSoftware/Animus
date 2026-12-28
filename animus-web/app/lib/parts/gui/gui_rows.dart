@@ -136,7 +136,7 @@ class GuiLinesRow extends StatelessWidget implements SettingPlace {
     for (final Diagnostic each in file.problemsAt(path)) {
       final String rest = each.path.substring(file.full(path).length);
       final int? at = int.tryParse(RegExp(r'^\[(\d+)\]$').firstMatch(rest)?.group(1) ?? '');
-      if (at != null) faults.putIfAbsent(at, () => rowSentence(each, advanced: file.advanced));
+      if (at != null) faults.putIfAbsent(at, () => rowSentence(each));
     }
     return SettingRow(
       file,

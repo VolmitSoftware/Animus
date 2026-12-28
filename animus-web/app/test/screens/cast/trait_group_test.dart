@@ -11,7 +11,7 @@ void main() {
 
   tearDown(() => page.close());
 
-  Future<void> watch({JsonMap values = const <String, Object?>{'glowing': true}, String tab = 'members', bool advanced = false, double width = 1440}) async => page = await TestPage.open(
+  Future<void> watch({JsonMap values = const <String, Object?>{'glowing': true}, String tab = 'members', double width = 1440}) async => page = await TestPage.open(
         files: filesOf(<String, Object?>{
           'groups/watch.json': <String, Object?>{'schemaVersion': 2, 'revision': 1, 'id': 'watch', 'values': values},
           'npcs/town/guard.json': npcOf('guard', more: <String, Object?>{'groups': <Object?>['watch']}),
@@ -19,7 +19,6 @@ void main() {
           'npcs/town/smith.json': npcOf('smith'),
         }),
         at: '/group/watch?tab=$tab',
-        advanced: advanced,
         width: width,
       );
 
@@ -101,7 +100,7 @@ void main() {
   });
 
   test('should take settings of a body that no member has, and say so', () async {
-    await watch(tab: 'look', advanced: true);
+    await watch(tab: 'look');
     await page.pick('Add settings of a body', 'villager');
     page.driver.text('No member is a villager').mustExist();
     page.driver.button(RegExp('^Villager')).mustExist();
@@ -114,7 +113,7 @@ void main() {
   });
 
   test('should fit a phone', () async {
-    await watch(width: 390, advanced: true);
+    await watch(width: 390);
     await page.press('Add members');
     page.driver.dialog('Add members').mustExist();
     await page.press('Done');

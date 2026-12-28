@@ -30,7 +30,7 @@ final class SkinEditor extends FileEditor {
       ];
 
   @override
-  Widget body(FileContext file, String tab) => TabColumn(<Widget>[
+  Widget body(FileContext file, String tab) => TabColumn(file, <Widget>[
         SkinForm(file, key: ValueKey<String>('skin ${file.id}')),
         if (!file.finding) SkinWearers(file.id, key: ValueKey<String>('wearers ${file.id}')),
       ]);

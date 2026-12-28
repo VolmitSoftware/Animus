@@ -1,5 +1,5 @@
 // Health and death on the Combat tab: makes the Town Crier killable with 40
-// health, then in Advanced gives it armor, regeneration and a respawn delay.
+// health, then gives it armor, regeneration and a respawn delay.
 // Fake server data: --data=../../qa/demo/editor/fixtures/town-deep (from animus-web/app/).
 module.exports = async (L) => {
   const {film: f, page, h} = await L.pairedSession('25-npc-health');
@@ -14,7 +14,6 @@ module.exports = async (L) => {
   await h.type(panel.getByRole('spinbutton', {name: 'Max health'}), '40', {clear: true, after: 300});
   await h.moveTo(panel.getByText('20 hearts'), {ox: 1.2});
   await h.result(1600);
-  await h.mode('advanced');
   await h.click(panel.getByRole('button', {name: /^Damage/}), {ox: 0.3, after: 900});
   await h.type(panel.getByRole('spinbutton', {name: 'Armor', exact: true}), '0.3', {after: 300});
   await h.turn(panel.getByRole('radiogroup', {name: 'Regenerates'}), 'On', {after: 900});

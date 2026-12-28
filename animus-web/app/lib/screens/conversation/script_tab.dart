@@ -124,7 +124,7 @@ class _ScriptTabState extends State<ScriptTab> {
         ),
       ),
       if (near && trigger != null) NumberRow(file, '$path.radius', label: 'Radius', min: .5, max: 64, step: .5, unit: 'blocks', required: true),
-      if (start.kind == ConversationStartKind.manual && file.advanced) _command(scope),
+      if (start.kind == ConversationStartKind.manual) _command(scope),
     ];
   }
 

@@ -3,8 +3,6 @@ import 'dart:async';
 import 'package:arcane_ui/arcane_ui.dart';
 
 import '../../logic/item_mentions.dart';
-import '../../logic/page/editor_mode.dart';
-import '../../logic/page/hidden_kinds.dart';
 import '../../logic/page/library_groups.dart';
 import '../../logic/page/kind_words.dart' show kindNoun;
 import '../../logic/page/search_items.dart';
@@ -54,7 +52,7 @@ final class SearchSources {
       if (_common.contains(each.label)) each,
   ];
 
-  static const Set<String> _common = <String>{'New file', 'Apply changes', 'Go to Overview', 'Import', 'Pair a server', 'Open folder', 'Switch to Advanced', 'Keyboard shortcuts'};
+  static const Set<String> _common = <String>{'New file', 'Apply changes', 'Go to Overview', 'Import', 'Pair a server', 'Open folder', 'Keyboard shortcuts'};
 
   final Map<String, SearchItem> _byKey = <String, SearchItem>{};
 
@@ -126,7 +124,7 @@ final class SearchSources {
     final AnimusDocument? document = _store.document(kind, id);
     final Map<String, String> tabs = <String, String>{
       if (document != null)
-        for (final FileTab tab in editor.tabs(FileContext(editor: _editor, document: document, report: _editor.reports.of(document), settings: editor.settings, advanced: true))) tab.slug: tab.label,
+        for (final FileTab tab in editor.tabs(FileContext(editor: _editor, document: document, report: _editor.reports.of(document), settings: editor.settings))) tab.slug: tab.label,
     };
     final String? owner = named ? _actions.nameOf(kind, id) : null;
     for (final SettingEntry entry in editor.settings) {
@@ -147,14 +145,14 @@ final class SearchSources {
   // Actions.
 
   List<SearchItem> _commands() {
-    final bool inside = _editor.inWorkspace, advanced = _editor.advanced;
+    final bool inside = _editor.inWorkspace;
     final bool server = inside && ServerHub.isServerWorkspace(_store.workspace!.id);
     return <SearchItem>[
       if (inside) ...<SearchItem>[
         _act('Go to NPCs', ArcaneIcon.users, _actions.focusCast, keys: PageKey.npcs.keys),
         for (final (String _, List<LibraryRowKind> rows) in libraryGroups)
           for (final LibraryRowKind row in rows)
-            if (kindShown(row.kind, _editor.view.mode)) _act('Go to ${libraryLabel(row)}', kindIcon(row.kind, conversation: row.conversations), () => _list(row)),
+            _act('Go to ${libraryLabel(row)}', kindIcon(row.kind, conversation: row.conversations), () => _list(row)),
         _act('Go to Server', ArcaneIcon.server, _actions.showServer, words: const <String>['review', 'compare', 'conflicts', 'apply']),
         _act('Go to Overview', ArcaneIcon.layoutDashboard, _actions.overview, words: const <String>['problems', 'plugins', 'connection']),
         _act('New file', ArcaneIcon.plus, _actions.newFile, keys: PageKey.newFile.keys, words: const <String>['create', 'add']),
@@ -162,11 +160,9 @@ final class SearchSources {
         if (_store.canRedo) _act('Redo: ${capital(_store.redoLabel ?? '')}', ArcaneIcon.redo2, () => unawaited(_actions.redo()), keys: PageKey.redo.keys),
         if (server && _editor.session!.drafts.isNotEmpty) _act('Apply changes', ArcaneIcon.upload, () => unawaited(_actions.apply()), keys: PageKey.save.keys, words: const <String>['save', 'upload', 'send']),
         _act('Export zip', ArcaneIcon.download, () => unawaited(_actions.exportZip()), words: const <String>['download', 'backup']),
-        if (advanced) ...<SearchItem>[
-          _act('Export Gloss bundle', ArcaneIcon.fileOutput, () => unawaited(_actions.exportGloss()), words: const <String>['download']),
-          _act('Import Gloss bundle', ArcaneIcon.fileInput, () => unawaited(_actions.importGloss())),
-          _act('Import .bbmodel', ArcaneIcon.box, () => unawaited(_actions.importModel()), words: const <String>['blockbench', 'model', 'rig']),
-        ],
+        _act('Export Gloss bundle', ArcaneIcon.fileOutput, () => unawaited(_actions.exportGloss()), words: const <String>['download']),
+        _act('Import Gloss bundle', ArcaneIcon.fileInput, () => unawaited(_actions.importGloss())),
+        _act('Import .bbmodel', ArcaneIcon.box, () => unawaited(_actions.importModel()), words: const <String>['blockbench', 'model', 'rig']),
       ],
       for (final ContinueRow row in continueRows(_editor.hub.servers, _store.workspaces))
         if (!row.orphan && !(inside && (row.workspace?.id ?? ServerHub.workspaceIdOf(row.server!.id)) == _store.workspace!.id))
@@ -176,7 +172,6 @@ final class SearchSources {
       _act('Import', ArcaneIcon.fileInput, () => _editor.go(CitizensRoute(workspaceId: inside ? _store.workspace!.id : null)), words: const <String>['citizens', 'shopkeepers', 'denizen', 'plugins']),
       _act('Open folder', ArcaneIcon.folderOpen, () => unawaited(_actions.openFolder()), words: const <String>['plugins/animus']),
       _act('Open zip', ArcaneIcon.archive, () => unawaited(_actions.openZip())),
-      _act(advanced ? 'Switch to Simple' : 'Switch to Advanced', ArcaneIcon.slidersHorizontal, () => _editor.view.setMode(advanced ? EditorMode.simple : EditorMode.advanced), words: const <String>['mode', 'simple', 'advanced', 'settings']),
       for (final ThemeChoice each in ThemeChoice.values)
         if (each != _editor.view.theme)
           _act(each == ThemeChoice.system ? 'Match the theme of the system' : '${each.label} theme', each == ThemeChoice.dark ? ArcaneIcon.moon : ArcaneIcon.sun, () => _editor.view.setTheme(each), words: const <String>['theme', 'colors', 'settings']),

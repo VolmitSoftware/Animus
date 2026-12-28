@@ -29,7 +29,7 @@ class PackTab extends StatelessWidget {
   static const String _modules = r'$.modules';
 
   @override
-  Widget build(BuildContext context) => TabColumn(<Widget>[
+  Widget build(BuildContext context) => TabColumn(file, <Widget>[
         LooseRows(file, group: packGroup, paths: const <String>[r'$'], rows: () => SchemaForm.rows(file, r'$', view: file.schema, node: file.schema.root, skip: const <String>{'modules', 'schemaVersion', 'id'})),
         SettingGroup(
           file,

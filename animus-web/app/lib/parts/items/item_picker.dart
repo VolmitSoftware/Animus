@@ -42,19 +42,19 @@ class ItemPicker extends StatelessWidget {
     final Editor editor = EditorScope.of(context);
     final String current = value ?? '';
     final String full = current.isEmpty ? current : withNamespace(current);
-    return Watch<(List<String>, bool, bool, bool, String?)>(
-      read: (Editor editor) => (_ids(editor), editor.names.loading, editor.names.failed, editor.advanced, _unknown(editor, full)),
+    return Watch<(List<String>, bool, bool, String?)>(
+      read: (Editor editor) => (_ids(editor), editor.names.loading, editor.names.failed, _unknown(editor, full)),
       also: (current, disabled, label),
-      builder: (BuildContext context, Editor _, (List<String>, bool, bool, bool, String?) now) {
+      builder: (BuildContext context, Editor _, (List<String>, bool, bool, String?) now) {
         final Widget field = _field(editor, current, full, now);
-        return now.$5 == null ? field : StyledBox(styles: const <BoxStyle>[_under], children: <Widget>[field, FaultLine(now.$5!, tone: WorkTone.warning)]);
+        return now.$4 == null ? field : StyledBox(styles: const <BoxStyle>[_under], children: <Widget>[field, FaultLine(now.$4!, tone: WorkTone.warning)]);
       },
     );
   }
 
   static const BoxStyle _under = BoxStyle(display: BoxDisplay.flex, direction: FlexDirection.column, rowGap: Length.px(3), minWidth: Length.zero);
 
-  Widget _field(Editor editor, String current, String full, (List<String>, bool, bool, bool, String?) now) => PickField<String>(
+  Widget _field(Editor editor, String current, String full, (List<String>, bool, bool, String?) now) => PickField<String>(
         id: id,
         label: label,
         value: full,
@@ -67,10 +67,9 @@ class ItemPicker extends StatelessWidget {
         onRetry: editor.names.retry,
         nothing: blocks ? 'No block is called that' : 'No item is called that',
         picks: () => <Pick<String>>[
-          for (final String each in <String>{...first, ...now.$1}) Pick<String>(each, idName(each), leading: ItemIcon(each), words: <String>[each], detail: now.$4 ? each.replaceFirst('minecraft:', '') : null),
+          for (final String each in <String>{...first, ...now.$1}) Pick<String>(each, idName(each), leading: ItemIcon(each), words: <String>[each], detail: each.replaceFirst('minecraft:', '')),
         ],
-        // Simple writes what is in the list, or an id with a namespace.
-        typed: (String text) => _itemId.hasMatch(text) && (now.$4 || text.contains(':')) ? withNamespace(text) : null,
+        typed: (String text) => _itemId.hasMatch(text) ? withNamespace(text) : null,
         onPicked: onChanged,
         onCleared: required || adds ? null : () => onChanged(''),
       );

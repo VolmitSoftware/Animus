@@ -111,7 +111,7 @@ class ComponentsTab extends StatelessWidget {
         );
     Widget one(String key, String label, {required double standard, double? min, double? max, String? unit, String? tip}) {
       final bool words = motion[key] is String;
-      final List<Widget> tools = <Widget>[if (words || file.advanced) turn(<String>[key], label, words: words)];
+      final List<Widget> tools = <Widget>[turn(<String>[key], label, words: words)];
       return words
           ? GuiTextRow(tidy, at(key), label: label, tip: tip, mode: GuiTextMode.expression, names: scope.names, required: true, tools: tools)
           : NumberRow(tidy, at(key), label: label, tip: tip, standard: standard, min: min, max: max, step: unit == 'ticks' ? 1 : .1, whole: unit == 'ticks', unit: unit, tools: tools);
@@ -126,7 +126,7 @@ class ComponentsTab extends StatelessWidget {
         if (axes.any((String each) => motion[each] is String))
           for (final String each in axes) one(each, 'Shift ${each.toUpperCase()}', standard: 0, unit: 'blocks')
         else
-          PartsRow(tidy, <String>[for (final String each in axes) at(each)], label: 'Shift', tip: 'Blocks from its position.', standards: const <double>[0, 0, 0], tools: <Widget>[if (file.advanced) turn(axes, 'Shift', words: false)]),
+          PartsRow(tidy, <String>[for (final String each in axes) at(each)], label: 'Shift', tip: 'Blocks from its position.', standards: const <double>[0, 0, 0], tools: <Widget>[turn(axes, 'Shift', words: false)]),
         one('scale', 'Scale', standard: 1, min: 0),
         one('ticks', 'Time', standard: 3, min: 0, max: 59, unit: 'ticks', tip: 'How long it takes to a new place or size.'),
       ],

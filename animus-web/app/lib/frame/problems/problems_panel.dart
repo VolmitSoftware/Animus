@@ -49,7 +49,7 @@ class _ProblemsPanelState extends State<ProblemsPanel> {
   @override
   Widget build(BuildContext context) => Watch<List<LibraryEntry>>(
         read: (Editor editor) => editor.store.libraryAttention(),
-        also: (identityHashCode(widget.file.report), widget.file.advanced, widget.file.phone, widget.file.store.hasCodeDraft(widget.file.kind, widget.file.id)),
+        also: (identityHashCode(widget.file.report), widget.file.phone, widget.file.store.hasCodeDraft(widget.file.kind, widget.file.id)),
         builder: (BuildContext context, Editor editor, List<LibraryEntry> all) {
           final FileContext file = widget.file;
           final List<Diagnostic> problems = file.report.problems;

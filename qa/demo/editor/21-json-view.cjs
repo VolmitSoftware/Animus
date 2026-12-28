@@ -1,9 +1,8 @@
-// The code of an NPC (Advanced): its name is edited in the JSON, Use this code
+// The code of an NPC: its name is edited in the JSON, Use this code
 // takes it in, and the field and the preview's name tag follow.
 // Offline: no fake server needed. The examples workspace is made before filming.
 module.exports = async (L) => {
   const f = await L.session({id: '21-json-view'});
-  await f.context.addInitScript(() => { try { localStorage.setItem('animus.mode', 'advanced'); } catch (e) {} });
   const ws = await L.examplesWorkspace(f.setup);
   const page = await f.start(`${L.SITE}/${ws}/npc/examples%2Finnkeeper`);
   const h = L.human(f);

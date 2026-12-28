@@ -9,10 +9,8 @@ import '../../model/server_binding.dart';
 import '../../state/editor_store.dart';
 import '../change_sets.dart';
 import '../gui/gui_json.dart';
-import '../gui/gui_text.dart';
 import '../json_merge.dart' show MergeConflict, absentValue, isAbsent, jsonPathOf;
 import '../offline/sync_plan.dart' show differingFields;
-import '../words.dart';
 
 /// Top-level document keys in the words the editor shows for them.
 const Map<String, String> fieldWords = <String, String>{
@@ -81,33 +79,11 @@ List<DocumentChange>? discardOf(DraftChange draft, ServerBinding binding) {
   }
 }
 
-/// A value as Advanced shows it: the JSON, cut at 120 characters.
+/// A value as the file holds it: the JSON, cut at 120 characters.
 String shortJson(Object? value) {
   if (isAbsent(value)) return 'not set';
   final String text = jsonEncode(value);
   return text.length > 120 ? '${text.substring(0, 117)}...' : text;
-}
-
-final RegExp _vanillaId = RegExp(r'^minecraft:[a-z0-9_./]+$');
-
-/// A value as Simple shows it: text as it reads in game (no quotes, no
-/// colour codes), a vanilla id as words (`minecraft:iron_golem` reads "iron
-/// golem"), numbers and switches as they are, a list of plain values joined,
-/// any other list or object by its size.
-String plainValue(Object? value) {
-  if (isAbsent(value)) return 'not set';
-  if (value is String) return _vanillaId.hasMatch(value) ? value.substring('minecraft:'.length).replaceAll('_', ' ') : guiPlainText(value);
-  if (value is num || value is bool) return '$value';
-  if (value is List<Object?>) {
-    if (value.isEmpty) return 'none';
-    if (value.every((Object? item) => item is String || item is num || item is bool)) {
-      final String joined = value.map(plainValue).join(', ');
-      return joined.length > 120 ? '${joined.substring(0, 117)}...' : joined;
-    }
-    return value.length == 1 ? '1 item' : '${value.length} items';
-  }
-  if (value is Map<String, Object?>) return value.length == 1 ? '1 setting' : '${value.length} settings';
-  return shortJson(value);
 }
 
 /// One field that differs between two copies of a file.
@@ -161,12 +137,6 @@ void _walk(List<String> at, Object? before, Object? after, List<FieldChange> cha
   changes.add(FieldChange(List<String>.unmodifiable(at), before, after));
 }
 
-/// Keys Simple leaves out of the list: they hold ids, not settings.
-const Set<String> _simpleSkips = <String>{'uuid', 'id'};
-
-/// Whether Simple lists [change] at all.
-bool shownInSimple(FieldChange change) => !_simpleSkips.contains(change.segments.first);
-
 /// The server's copy a change is compared with: [absentValue] for a new
 /// file, the copy at the old id for a move, null when the server's copy is
 /// not stored here.
@@ -197,13 +167,4 @@ bool _related(List<String> a, List<String> b) {
     server: <FieldChange>[for (final FieldChange change in theirs) if (free(change) && !both(change, yours)) change],
     mine: <FieldChange>[for (final FieldChange change in yours) if (free(change) && !both(change, theirs)) change],
   );
-}
-
-/// A field as people read it: `$.position.x` reads "position x".
-String fieldPath(List<String> segments) => segments.map(fieldWord).join(' ');
-
-/// [fieldPath] as a label: "Position x", "Name".
-String fieldLabel(List<String> segments) {
-  final String words = fieldPath(segments);
-  return capital(words);
 }

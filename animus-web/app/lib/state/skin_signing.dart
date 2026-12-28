@@ -101,6 +101,10 @@ SkinSigner? serverSigner(LiveSession? session) => session == null
     : ({Uint8List? png, String? url, String? player, String? mineskin, required bool slim, String? label, void Function(String state)? progress}) =>
         signSkin(session.connection.request, png: png, url: url, player: player, mineskin: mineskin, slim: slim, label: label, progress: progress);
 
+/// Whether the server with [capabilities] looks skins up itself, by player
+/// name or MineSkin link. One whose capabilities are not read yet is asked.
+bool findsSkins(JsonMap? capabilities) => capabilities == null || asMap(asMap(capabilities['features'])['skins.find'])['available'] == true;
+
 /// One line for a signing that did not work: the server's or MineSkin's own
 /// reason, or why the server could not be asked.
 String signFailureText(Object failure) => switch (failure) {

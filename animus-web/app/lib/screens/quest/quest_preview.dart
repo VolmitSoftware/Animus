@@ -168,9 +168,7 @@ class _QuestPreviewState extends State<QuestPreview> {
     final int end = stages + 1;
     return WorkProperty(
       label: 'Stage',
-      tip: widget.file.advanced
-          ? 'Behaviors read the stage with ${questStageExpression(widget.file.id)}: 0 before it starts, 1 to $stages while a stage runs, ${stages + 1} once finished.'
-          : null,
+      tip: 'Behaviors read the stage with ${questStageExpression(widget.file.id)}: 0 before it starts, 1 to $stages while a stage runs, ${stages + 1} once finished.',
       control: ChoiceField<int>(
         label: 'Stage',
         beside: false,

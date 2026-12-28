@@ -43,7 +43,7 @@ module.exports = async (L) => {
   await h.click(test.getByRole('button', {name: 'Run', exact: true}), {after: 1200});
   await h.click(test.getByRole('group', {name: 'Answers'}).getByRole('button', {name: 'Ferry', exact: true}), {after: 900});
   await h.result(2000);
-  await h.pick(script.getByRole('button', {name: 'Add NPC', exact: true}), 'Fishmonger');
+  await h.pick(script.getByRole('button', {name: 'Add NPC or trait group', exact: true}), 'Fishmonger');
   await h.result(2000);
   return L.finish(f, {closing: 'A question with two answers, said by the fishmonger'});
 };

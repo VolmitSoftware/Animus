@@ -19,7 +19,7 @@ void main() {
   JsonMap json([String id = 'town:wave']) => page.json(DocumentKind.textAnimation, id)! as JsonMap;
   List<Object?> frames() => asList(json()['frames']);
   Future<void> open(List<String> frames, {String at = wave, double width = 1440, Map<String, Object?> more = const <String, Object?>{}}) async =>
-      page = await TestPage.open(at: at, files: townFiles(_wave(frames, more: more)), advanced: true, width: width);
+      page = await TestPage.open(at: at, files: townFiles(_wave(frames, more: more)), width: width);
   Future<void> tap(Pattern button) async {
     page.driver.button(button).tap();
     await page.settle();

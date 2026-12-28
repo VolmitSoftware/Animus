@@ -6,44 +6,32 @@ import 'package:test/test.dart';
 import '../../support/page.dart';
 import 'cast.dart';
 
-/// The form of an NPC as a whole: its tabs, what Simple leaves out and what
-/// the tab More has.
+/// The form of an NPC as a whole: its tabs and what the tab More has.
 void main() {
   late TestPage page;
 
   tearDown(() => page.close());
 
-  Future<void> king({String tab = 'basics', bool advanced = false, double width = 1440}) async =>
-      page = await TestPage.open(files: folderOf('npc_tabs'), at: '/npc/court%2Fking?tab=$tab', advanced: advanced, width: width);
+  Future<void> king({String tab = 'basics', double width = 1440}) async =>
+      page = await TestPage.open(files: folderOf('npc_tabs'), at: '/npc/court%2Fking?tab=$tab', width: width);
 
-  Future<void> more(JsonMap values, {JsonMap files = const <String, Object?>{}}) async => page = await openGuard(more: values, files: files, tab: 'modules', advanced: true);
+  Future<void> more(JsonMap values, {JsonMap files = const <String, Object?>{}}) async => page = await openGuard(more: values, files: files, tab: 'modules');
 
-  group('In Simple', () {
-    test('should show five tabs and say what it leaves out', () async {
-      await king();
-      expect(<String>[for (final PageFind each in page.driver.role('tablist', RegExp('^Parts of')).tab().all) each.name], <String>['Basics', 'Look', 'Movement', 'Talk and trade', 'Combat']);
-      page.driver.text(RegExp(r'^\d+ advanced settings are set$')).mustExist();
-      await page.press('Show advanced settings');
-      expect(<String>[for (final PageFind each in page.driver.role('tablist', RegExp('^Parts of')).tab().all) each.name], contains('More'));
-      page.driver.field('Head tilt').mustExist();
-    });
+  test('should show six tabs', () async {
+    await king();
+    expect(<String>[for (final PageFind each in page.driver.role('tablist', RegExp('^Parts of')).tab().all) each.name], <String>['Basics', 'Look', 'Movement', 'Talk and trade', 'Combat', 'More']);
+  });
 
-    test('should keep every advanced key through an edit', () async {
-      await king();
-      final JsonMap before = asMap(deepCopy(page.npc('court/king')));
-      await page.typeIn('Name', '&6Old King');
-      expect(page.npc('court/king'), <String, Object?>{...before, 'name': '&6Old King'});
-      expect(page.npc('court/king').keys, before.keys, reason: 'and their order');
-    });
-
-    test('should count nothing for a plain NPC', () async {
-      page = await openGuard(more: <String, Object?>{'modules': <String, Object?>{'citizens:review': <String, Object?>{'note': 'x'}}});
-      page.driver.text(RegExp('advanced setting')).mustBeGone();
-    });
+  test('should keep every other key through an edit', () async {
+    await king();
+    final JsonMap before = asMap(deepCopy(page.npc('court/king')));
+    await page.typeIn('Name', '&6Old King');
+    expect(page.npc('court/king'), <String, Object?>{...before, 'name': '&6Old King'});
+    expect(page.npc('court/king').keys, before.keys, reason: 'and their order');
   });
 
   test('should lead to the tab of a setting that is looked for', () async {
-    await king(advanced: true);
+    await king();
     await page.typeIn('Find a setting', 'boss bar', enter: false);
     page.driver.field('Title').mustExist();
     page.driver.field('Name').mustBeGone();
@@ -52,7 +40,7 @@ void main() {
 
   test('should show its tabs on a phone', () async {
     for (final String tab in <String>['basics', 'look', 'talk-and-trade', 'modules']) {
-      await king(tab: tab, advanced: true, width: 390);
+      await king(tab: tab, width: 390);
       page.driver.mustBeSound();
       if (tab != 'modules') await page.close();
     }
@@ -117,7 +105,7 @@ void main() {
   });
 
   test('should open the group of a problem from Problems', () async {
-    page = await openGuard(more: <String, Object?>{'tags': <Object?>['Not a tag']}, advanced: true, tab: 'look');
+    page = await openGuard(more: <String, Object?>{'tags': <Object?>['Not a tag']}, tab: 'look');
     page.driver.tab(RegExp('^Problems')).tap();
     await page.settle();
     page.driver.role('complementary').button(RegExp('ag')).first.tap();

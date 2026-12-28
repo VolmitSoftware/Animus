@@ -58,7 +58,6 @@ class BehaviorRows extends StatelessWidget implements SettingPlace {
             value: null,
             label: 'Add behavior',
             adds: true,
-            conversations: !file.advanced,
             whereKey: (own.join('\n'), given.join('\n')),
             where: (LibraryEntry entry) => !own.contains(entry.id) && !given.contains(entry.id) && !_serverWide(entry.id),
             onChanged: (String? id) {

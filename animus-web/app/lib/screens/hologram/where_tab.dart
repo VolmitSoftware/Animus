@@ -43,7 +43,7 @@ class WhereTab extends StatelessWidget {
               NumberRow(file, r'$.viewDistance', unit: 'blocks', min: 1, standard: 48),
               GuiTextRow.condition(file, r'$.show', names: names),
             ]),
-        if (file.advanced) _refresh(),
+        _refresh(),
       ]);
 
   /// Copied from a player it has many digits. The field shows two of them.
@@ -104,7 +104,7 @@ class AboveNpc extends StatelessWidget {
               value: now?.id,
               shown: now?.name,
               leading: now == null ? null : FileFace(entryOf(now)),
-              picks: () => <Pick<String>>[for (final NpcPlace each in places) Pick<String>(each.id, each.name, leading: FileFace(entryOf(each)), detail: file.advanced ? each.id : null, words: <String>[each.id])],
+              picks: () => <Pick<String>>[for (final NpcPlace each in places) Pick<String>(each.id, each.name, leading: FileFace(entryOf(each)), detail: each.id, words: <String>[each.id])],
               onPicked: (String id) {
                 final NpcPlace place = places.firstWhere((NpcPlace each) => each.id == id);
                 final FileContext latest = file.latest;

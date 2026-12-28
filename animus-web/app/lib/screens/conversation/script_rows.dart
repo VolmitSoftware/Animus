@@ -144,7 +144,7 @@ class ScriptStepRow extends StatelessWidget {
     return WorkMemo(
       inputs: (
         (row, at.key, _said(here), open ? scope.file : null, problems.join('\n'), scope.lit(_nodes.main)),
-        (drag.held == row, scope.file.phone, scope.file.advanced, acts.up, acts.down, acts.last, inner, WorkColors.of(context)),
+        (drag.held == row, scope.file.phone, acts.up, acts.down, acts.last, inner, WorkColors.of(context)),
       ),
       builder: () => ScriptLine(
         id: row,
@@ -232,5 +232,5 @@ void leaveRow(ScriptScope scope, String row) {
 /// The parts of a conversation by what they are called.
 List<Pick<String>> partPicks(ScriptScope scope) => <Pick<String>>[
       for (final String name in scope.conversation.blocks.keys)
-        Pick<String>(name, partTitle(scope.conversation, name), detail: scope.file.advanced ? name : null, words: <String>[name]),
+        Pick<String>(name, partTitle(scope.conversation, name), detail: name, words: <String>[name]),
     ];

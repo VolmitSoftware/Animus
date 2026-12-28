@@ -35,7 +35,7 @@ final class NpcEditor extends FileEditor {
         FileTab('movement', 'Movement'),
         FileTab('talk-and-trade', 'Talk and trade'),
         FileTab('combat', 'Combat'),
-        FileTab('modules', 'More', advanced: true),
+        FileTab('modules', 'More'),
       ];
 
   @override

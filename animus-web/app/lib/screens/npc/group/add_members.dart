@@ -38,10 +38,10 @@ class _AddMembersState extends State<AddMembers> {
   static const BoxStyle _list = BoxStyle(display: BoxDisplay.flex, direction: FlexDirection.column, grow: 1, minHeight: Length.zero);
 
   @override
-  Widget build(BuildContext context) => Watch<(Object?, bool)>(
-        read: (Editor editor) => (editor.store.workspace?.documents, editor.advanced),
+  Widget build(BuildContext context) => Watch<(Object?,)>(
+        read: (Editor editor) => (editor.store.workspace?.documents,),
         also: (widget.group, _query, _picked),
-        builder: (BuildContext context, Editor editor, (Object?, bool) now) => _dialog(editor),
+        builder: (BuildContext context, Editor editor, (Object?,) now) => _dialog(editor),
       );
 
   void _add(Editor editor, List<String> ids) {
@@ -105,7 +105,7 @@ class _AddMembersState extends State<AddMembers> {
                 id: shown[at].id,
                 name: shown[at].name,
                 leading: FileFace(shown[at], size: 20),
-                marks: <Widget>[RowFact(<String>[?npcLine(shown[at].summary), if (editor.advanced) shown[at].id].join(', '))],
+                marks: <Widget>[RowFact(<String>[?npcLine(shown[at].summary), shown[at].id].join(', '))],
                 onTap: () => _add(editor, <String>[shown[at].id]),
               ),
             ),

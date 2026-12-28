@@ -20,7 +20,7 @@ class LibraryRow {
     required this.key,
     required this.title,
     this.meta,
-    this.advancedMeta,
+    this.path,
     this.badges = const <LibraryBadge>[],
     this.tags = const <String>{},
     this.href,
@@ -35,8 +35,8 @@ class LibraryRow {
   /// One plain line under the title.
   final String? meta;
 
-  /// Ids and paths, shown in Advanced only.
-  final String? advancedMeta;
+  /// The id or path, which the search also finds.
+  final String? path;
   final List<LibraryBadge> badges;
 
   /// The [LibraryFilter] ids this row matches.
@@ -51,7 +51,7 @@ class LibraryRow {
   /// A value per [LibrarySort] id; rows without one sort by title.
   final Map<String, String> sortValues;
 
-  String get searchText => '$title ${meta ?? ''} ${advancedMeta ?? ''} $keywords'.toLowerCase();
+  String get searchText => '$title ${meta ?? ''} ${path ?? ''} $keywords'.toLowerCase();
 }
 
 /// A chip above the list. Rows carrying its id in [LibraryRow.tags] match.
@@ -100,7 +100,7 @@ List<LibraryRow> queryRows(List<LibraryRow> rows, {String search = '', Set<Strin
 /// part of its id ("citizens-60" finds world/citizens-60 before citizens-600).
 bool _exact(LibraryRow row, String search) {
   if (row.title.toLowerCase() == search) return true;
-  final String? meta = row.advancedMeta?.toLowerCase();
+  final String? meta = row.path?.toLowerCase();
   if (meta == null) return false;
   for (final String id in meta.split(RegExp(r' \u00b7 |, | '))) {
     if (id == search || id.endsWith('/$search') || id.endsWith(':$search')) return true;

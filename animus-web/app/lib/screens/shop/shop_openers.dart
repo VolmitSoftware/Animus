@@ -38,7 +38,7 @@ class ShopOpeners extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Watch<(Object?, int, String)>(
         read: (Editor editor) => (_shared(editor), editor.store.libraryRevisionOf(DocumentKind.npc), file.state.open.entries.where((MapEntry<String, bool> each) => each.value && each.key.startsWith('opener ')).map((MapEntry<String, bool> each) => each.key).join('\n')),
-        also: (file.id, file.advanced),
+        also: file.id,
         builder: (BuildContext context, Editor editor, (Object?, int, String) _) {
           final List<AnimusDocument> users = shopUsers(editor.store.workspace?.documents ?? const <AnimusDocument>[], file.id);
           return WorkProperties(children: <Widget>[
@@ -61,13 +61,13 @@ class ShopOpeners extends StatelessWidget {
   static const BoxStyle _words = BoxStyle(padding: Insets.symmetric(vertical: Length.px(4)));
 
   Widget _add(List<AnimusDocument> users) => PickField<(DocumentKind, String)>(
-        label: file.advanced ? 'Add NPC or trait group' : 'Add NPC',
+        label: 'Add NPC or trait group',
         adds: true,
         nothing: 'No other NPC here',
         picks: () {
           final Set<String> taken = <String>{for (final AnimusDocument each in users) documentKey(each.kind, each.id)};
           return <Pick<(DocumentKind, String)>>[
-            for (final DocumentKind kind in <DocumentKind>[DocumentKind.npc, if (file.advanced) DocumentKind.group])
+            for (final DocumentKind kind in <DocumentKind>[DocumentKind.npc, DocumentKind.group])
               for (final LibraryEntry entry in _editor.store.library(kind))
                 if (entry.draft != DraftState.deleted && !taken.contains(entry.key))
                   Pick<(DocumentKind, String)>(
@@ -75,8 +75,8 @@ class ShopOpeners extends StatelessWidget {
                     entry.name,
                     leading: FileFace(entry),
                     note: switch (asString(shopModuleIn(kind, _editor.store.document(kind, entry.id)?.json)['shop'])) { null => null, final String other => 'Opens ${_editor.actions.nameOf(DocumentKind.shop, other)}' },
-                    detail: _editor.advanced ? entry.id : null,
-                    group: file.advanced ? kind.label : null,
+                    detail: entry.id,
+                    group: kind.label,
                     words: <String>[entry.id],
                   ),
           ];
@@ -104,7 +104,7 @@ class ShopOpeners extends StatelessWidget {
   WorkOrderItem _user(AnimusDocument user) {
     final String key = _key(user.kind, user.id), name = _editor.actions.nameOf(user.kind, user.id);
     final LibraryEntry? entry = _editor.store.libraryEntry(user.kind, user.id);
-    final bool open = file.advanced && (file.state.open[key] ?? false);
+    final bool open = file.state.open[key] ?? false;
     void detach() {
       _change(user.kind, user.id, (JsonMap _) => null, 'take the shop off $name');
       _editor.toasts.undoable('$name does not open it any more');
@@ -116,11 +116,11 @@ class ShopOpeners extends StatelessWidget {
         id: key,
         name: name,
         leading: entry == null ? null : FileFace(entry),
-        expanded: file.advanced ? open : null,
-        onTap: file.advanced ? () => _editor.view.change(() => file.state.open[key] = !open) : visit,
+        expanded: open,
+        onTap: () => _editor.view.change(() => file.state.open[key] = !open),
         marks: <Widget>[if (user.kind == DocumentKind.group) const RowFact('Trait group')],
         tools: <Widget>[
-          if (file.advanced) IconButton(icon: ArcaneIcon.arrowUpRight(size: IconSize.sm), tooltip: 'Open $name', size: ButtonSize.iconSm, onPressed: visit),
+          IconButton(icon: ArcaneIcon.arrowUpRight(size: IconSize.sm), tooltip: 'Open $name', size: ButtonSize.iconSm, onPressed: visit),
           IconButton(icon: ArcaneIcon.x(size: IconSize.sm), tooltip: 'Take the shop off $name', size: ButtonSize.iconSm, onPressed: detach),
         ],
         keepsTools: true,

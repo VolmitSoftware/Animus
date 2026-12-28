@@ -1,5 +1,5 @@
 // Builds a shop with a trade and an offer that buys, shows it as a chest window
-// and as the trading screen (Advanced), and gives it to an NPC in Settings.
+// and as the trading screen, and gives it to an NPC in Settings.
 // The fishmonger is used because the baker already opens a shop.
 // Fake server data: --data=test/fixtures/npc_browser (from animus-web/app/).
 module.exports = async (L) => {
@@ -27,7 +27,6 @@ module.exports = async (L) => {
   await add('Buys');
   await h.type(offers.getByRole('spinbutton', {name: 'Pays'}), '25', {clear: true, after: 300});
   await h.result(1500);
-  await h.mode('advanced');
   const shown = page.getByRole('tabpanel', {name: 'Preview'}).getByRole('combobox', {name: 'Shown as'});
   await h.pick(shown, 'Trading screen', {after: 900});
   await h.result(2000);

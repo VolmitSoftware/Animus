@@ -4,13 +4,11 @@ import 'package:arcane_ui/workbench.dart';
 import '../../frame/editor_scope.dart';
 import '../../frame/editor_view.dart';
 import '../../logic/page/connection_words.dart';
-import '../../logic/page/editor_mode.dart';
-import '../../logic/page/hidden_kinds.dart';
-import '../../logic/plural.dart';
 import '../../model/document_kind.dart';
 import '../../services/server/connection_status.dart';
 import '../../services/server/scope_words.dart';
 import '../../state/editor_store.dart' show StoreLibrary;
+import '../../state/library.dart';
 import '../../state/live_session.dart';
 import '../../state/server_hub.dart';
 import '../../state/workspace_repository.dart';
@@ -41,14 +39,17 @@ class OverviewScreen extends StatelessWidget {
               const PageBar('Overview'),
               WorkScroll(
                 id: 'overview',
-                maxWidth: 760,
                 child: StyledBox(styles: const <BoxStyle>[
                   _fill
                 ], children: <Widget>[
-                  if (now.own) const WorkspaceRows(),
-                  const ProblemFiles(),
-                  if (!now.own) const ServerRows(),
-                  if (now.state != _Files.shown) _state(editor, now) else const FileLists(),
+                  // A part without anything in it would leave its column empty.
+                  WorkColumns(children: <Widget>[
+                    if (now.own) const WorkspaceRows(),
+                    if (now.problems) const ProblemFiles(),
+                    if (!now.own) const ServerRows(),
+                    if (now.lists) const FileLists(),
+                  ]),
+                  if (now.state != _Files.shown) _state(editor, now),
                 ]),
               ),
             ]),
@@ -66,31 +67,19 @@ class OverviewScreen extends StatelessWidget {
             Button.primary(label: 'New NPC', size: ButtonSize.sm, onPressed: () => editor.actions.newFile(const NewFile(kind: DocumentKind.npc))),
             Button.outline(label: 'Import', size: ButtonSize.sm, onPressed: () => editor.go(CitizensRoute(workspaceId: now.workspaceId))),
           ]),
-        _Files.advanced => WorkEmpty(title: '${countOf(now.hidden, 'file')} in Advanced', icon: ArcaneIcon.files, actions: <Widget>[
-            Button.primary(label: 'Switch to Advanced', size: ButtonSize.sm, onPressed: () => _toAdvanced(editor)),
-          ]),
         _Files.shown => const StyledBox(),
       };
-
-  static void _toAdvanced(Editor editor) {
-    final String? workspaceId = editor.store.workspace?.id;
-    final EditorRoute? landing = workspaceId == null ? null : hiddenLanding(workspaceId, editor.store.libraryCounts());
-    editor.view.setMode(EditorMode.advanced);
-    if (landing != null) editor.go(landing);
-  }
 
   static _Facts _read(Editor editor) {
     final Absence? absence = editor.absence;
     final String? id = editor.route.workspaceIdOrNull;
     final WorkspaceSnapshot? open = editor.store.workspace;
     final LiveSession? session = editor.session;
-    if (absence != null || open == null) return (absence: absence, workspaceId: id, name: '', own: true, state: _Files.shown, reason: null, away: null, hidden: 0);
-    final Map<DocumentKind, int> counts = editor.store.libraryCounts();
-    final bool any = counts.values.any((int count) => count > 0);
-    final int hidden = editor.advanced ? 0 : hiddenOnly(counts);
+    if (absence != null || open == null) return (absence: absence, workspaceId: id, name: '', own: true, problems: false, lists: false, state: _Files.shown, reason: null, away: null);
+    final bool any = editor.store.libraryCounts().values.any((int count) => count > 0);
     final ConnectionStatus? status = session == null ? null : editor.hub.link(session.serverId);
     final _Files state = any
-        ? (hidden > 0 ? _Files.advanced : _Files.shown)
+        ? _Files.shown
         : session == null || session.catalogLoaded
             ? _Files.none
             : session.catalogProblem != null
@@ -105,18 +94,19 @@ class OverviewScreen extends StatelessWidget {
       workspaceId: open.id,
       name: open.name,
       own: !ServerHub.isServerWorkspace(open.id),
+      problems: editor.store.libraryAttention().any((LibraryEntry each) => each.problems > 0),
+      lists: editor.store.ignored.isNotEmpty || editor.store.upgraded.isNotEmpty,
       state: state,
       reason: state == _Files.failed ? session?.catalogProblem?.text : null,
       away: state == _Files.away ? awayLine(open.name, status!) : null,
-      hidden: hidden,
     );
   }
 }
 
 /// What stands in the place of the files.
-enum _Files { shown, none, advanced, loading, failed, away, unpaired }
+enum _Files { shown, none, loading, failed, away, unpaired }
 
-typedef _Facts = ({Absence? absence, String? workspaceId, String name, bool own, _Files state, String? reason, String? away, int hidden});
+typedef _Facts = ({Absence? absence, String? workspaceId, String name, bool own, bool problems, bool lists, _Files state, String? reason, String? away});
 
 /// The workspace of a server that this browser has no pairing for.
 class _Unpaired extends StatelessWidget {

@@ -44,13 +44,12 @@ final class NewFileFields {
   final void Function(DocumentKind kind, void Function(String id) take) onFirst;
   final CaretControl name;
 
-  bool get _advanced => _editor.advanced;
   bool get _copies => _draft.copyOf != null;
 
   List<Widget> rows() => <Widget>[
         ..._fields(),
-        if (_advanced && _draft.hasFolder) _folder(),
-        if (_advanced && _draft.only == null) _text('Id', _draft.id, _draft.typeId, field: 'id', code: true, problem: _draft.typedId == null ? null : _draft.idProblem),
+        if (_draft.hasFolder) _folder(),
+        if (_draft.only == null) _text('Id', _draft.id, _draft.typeId, field: 'id', code: true, problem: _draft.typedId == null ? null : _draft.idProblem),
       ];
 
   // The kinds of rows.
@@ -69,8 +68,6 @@ final class NewFileFields {
 
   Widget _text(String label, String value, void Function(String next) write, {String field = 'name', String? placeholder, bool code = false, String? problem, String? tip}) {
     final String id = 'new-$field';
-    // In Simple there is no field for the id, so its problem stands here.
-    final bool takes = field == 'name' && fault?.field == 'id' && !_advanced;
     return _row(
       label,
       WorkText(
@@ -86,7 +83,7 @@ final class NewFileFields {
       id: id,
       field: field,
       tip: tip,
-      problem: takes ? fault!.words : problem,
+      problem: problem,
     );
   }
 
@@ -226,10 +223,7 @@ final class NewFileFields {
           'Start from',
           'new-start-from',
           _draft.template,
-          <Pick<BehaviorTemplate>>[
-            for (final BehaviorTemplate each in BehaviorTemplate.values)
-              if (_advanced || !each.advancedOnly) Pick<BehaviorTemplate>(each, each.label),
-          ],
+          <Pick<BehaviorTemplate>>[for (final BehaviorTemplate each in BehaviorTemplate.values) Pick<BehaviorTemplate>(each, each.label)],
           (BehaviorTemplate next) => _draft.template = next,
         ),
         if (_draft.template == BehaviorTemplate.shop) _first(DocumentKind.shop, 'Shop', _draft.shop, (String? next) => _draft.shop = next),

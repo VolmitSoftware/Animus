@@ -1,6 +1,6 @@
 /// A recording in words people read: times in seconds, facts with plain
 /// labels (the engine's sample ticks, flag changes, revision and origin
-/// only in Advanced, renamed), events as short sentences.
+/// renamed), events as short sentences.
 library;
 
 import '../../model/animus_document.dart';
@@ -54,13 +54,10 @@ String lengthText(int ticks) {
 
 /// One line of the facts list.
 class RecordingFact {
-  const RecordingFact(this.label, this.value, {this.advanced = false, this.tip});
+  const RecordingFact(this.label, this.value, {this.tip});
 
   final String label;
   final String value;
-
-  /// Shown in Advanced only.
-  final bool advanced;
   final String? tip;
 }
 
@@ -78,7 +75,7 @@ String eventCounts(Map<String, int> byType) {
   return parts.isEmpty ? 'None' : parts.join(', ');
 }
 
-/// The facts of [recording], Simple ones first.
+/// The facts of [recording].
 List<RecordingFact> recordingFacts(Recording recording, RecordingSummary summary) {
   final RecordingOrigin origin = recording.origin;
   final List<RecordingFrame> changes = recording.flagChanges();
@@ -86,23 +83,21 @@ List<RecordingFact> recordingFacts(Recording recording, RecordingSummary summary
     RecordingFact('Length', lengthText(summary.durationTicks)),
     RecordingFact('Events', eventCounts(summary.eventsByType)),
     RecordingFact('World', recording.world ?? 'Not set'),
-    RecordingFact('Frames', '${summary.frames}', advanced: true),
-    RecordingFact('Frame gap', recording.sampleTicks == null ? 'Not set' : lengthText(recording.sampleTicks!), advanced: true, tip: 'Time between two saved frames. Playback moves smoothly between them.'),
+    RecordingFact('Frames', '${summary.frames}'),
+    RecordingFact('Frame gap', recording.sampleTicks == null ? 'Not set' : lengthText(recording.sampleTicks!), tip: 'Time between two saved frames. Playback moves smoothly between them.'),
     RecordingFact(
       'Starts at',
       '${numberText(origin.x)}, ${numberText(origin.y)}, ${numberText(origin.z)}, facing ${numberText(origin.yaw)}',
-      advanced: true,
       tip: 'Where the recording began. Every frame is stored as an offset from here.',
     ),
     RecordingFact(
       'Pose changes',
       changes.isEmpty ? 'None' : '${changes.length}, at ${changes.take(12).map((RecordingFrame frame) => lengthText(frame.tick)).join(', ')}${changes.length > 12 ? ', ...' : ''}',
-      advanced: true,
       tip: 'Moments the recorder started or stopped sneaking, sprinting, swimming, gliding or jumping.',
     ),
-    RecordingFact('Recorded by', recording.recordedBy ?? 'Unknown', advanced: true),
-    RecordingFact('Size', formatRecordingSize(summary.bytes), advanced: true),
-    RecordingFact('Version', recording.revision == null ? 'Not set' : '${recording.revision}', advanced: true, tip: 'Goes up by one each time the file is saved.'),
+    RecordingFact('Recorded by', recording.recordedBy ?? 'Unknown'),
+    RecordingFact('Size', formatRecordingSize(summary.bytes)),
+    RecordingFact('Version', recording.revision == null ? 'Not set' : '${recording.revision}', tip: 'Goes up by one each time the file is saved.'),
   ];
 }
 

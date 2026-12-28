@@ -37,7 +37,6 @@ final class RigOpen {
         document: document,
         report: editor.reports.of(document),
         settings: rigSettings,
-        advanced: file.advanced,
         phone: file.phone,
       ),
   };

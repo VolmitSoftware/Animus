@@ -72,7 +72,7 @@ class _SkinPoolState extends State<_SkinPool> {
           final String id = value is String ? value : '';
           final LibraryEntry? entry = file.store.libraryEntry(DocumentKind.skin, id);
           return OrderedItem(
-            entry?.name ?? (file.advanced ? '${id.length > 12 ? id.substring(0, 12) : id}, not in this workspace' : 'A skin that is not in this workspace'),
+            entry?.name ?? '${id.length > 12 ? id.substring(0, 12) : id}, not in this workspace',
             leading: Face.skin(id, texture: entry?.summary.texture),
             tools: <Widget>[
               if (entry != null) IconButton(icon: ArcaneIcon.arrowUpRight(size: IconSize.sm), tooltip: 'Open ${entry.name}', size: ButtonSize.iconSm, onPressed: () => file.open(DocumentKind.skin, id)),

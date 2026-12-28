@@ -14,7 +14,7 @@ void main() {
   tearDown(() => page.close());
 
   Future<void> open(String at, {double width = 1440, double height = 900, Map<String, Object?> more = const <String, Object?>{}}) async =>
-      page = await TestPage.open(at: at, files: townFiles(more), advanced: true, width: width, height: height);
+      page = await TestPage.open(at: at, files: townFiles(more), width: width, height: height);
   Future<void> tap(Pattern button) async {
     page.driver.button(button).tap();
     await page.settle();

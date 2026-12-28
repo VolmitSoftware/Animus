@@ -80,7 +80,7 @@ class _FileHeaderState extends State<FileHeader> {
         label: 'File',
         start: tabs == null || line ? back : <Widget>[StyledBox(styles: const <BoxStyle>[_lead], children: <Widget>[...back, name])],
         middle: tabs == null || line ? name : tabs,
-        end: <Widget>[...editor.editorOf(file.kind).headerTools(file), if (editor.advanced) _code(file), FileMenu(file, beside: widget.beside, onChangeId: () => setState(() => _edits = _Edits.id))],
+        end: <Widget>[...editor.editorOf(file.kind).headerTools(file), _code(file), FileMenu(file, beside: widget.beside, onChangeId: () => setState(() => _edits = _Edits.id))],
       ),
       if (line) WorkBar.header(middle: tabs),
     ]);
@@ -147,7 +147,7 @@ class _FileHeaderState extends State<FileHeader> {
     final List<PhoneTab> all = file.phone ? phoneTabs(file) : <PhoneTab>[for (final FileTab tab in formTabs(file)) (form: tab, dock: null)];
     if (all.length < 2) return null;
     // Code in place of the form is no page of a tab.
-    final bool code = editor.advanced && (route.view == ViewMode.code || route.view == ViewMode.split && !widget.beside);
+    final bool code = route.view == ViewMode.code || route.view == ViewMode.split && !widget.beside;
     final Map<String, int> errors = <String, int>{};
     for (final Diagnostic each in file.report.problems) {
       if (each.severity != DiagnosticSeverity.error) continue;

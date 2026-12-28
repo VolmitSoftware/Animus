@@ -11,8 +11,8 @@ import 'moves.dart';
 
 const String map = 'route-map-route';
 
-Future<TestPage> openRoute(JsonMap route, {JsonMap npcs = const <String, Object?>{}, bool advanced = false, double width = 1440}) async {
-  final TestPage page = await TestPage.open(files: filesOf(<String, Object?>{'routes/market.json': route, ...npcs}), at: '/route/market', advanced: advanced, width: width);
+Future<TestPage> openRoute(JsonMap route, {JsonMap npcs = const <String, Object?>{}, double width = 1440}) async {
+  final TestPage page = await TestPage.open(files: filesOf(<String, Object?>{'routes/market.json': route, ...npcs}), at: '/route/market', width: width);
   await page.placeMap(map, width: 640, height: 360);
   return page;
 }
@@ -260,15 +260,14 @@ void main() {
         ],
       },
       npcs: <String, Object?>{'recordings/round.json': recordingOf('round', more: const <String, Object?>{'description': 'Past the well'})},
-      advanced: true,
     );
     page.driver.text('then 2 or 3').mustExist();
     page.driver.button('Step 3, Past the well, 1 s to 3 s').mustExist();
     await page.close();
   });
 
-  test('guides are for a random order in the advanced form', () async {
-    final TestPage page = await openRoute(routeOf(3, more: <String, Object?>{'order': 'random'}), advanced: true);
+  test('guides are for a random order', () async {
+    final TestPage page = await openRoute(routeOf(3, more: <String, Object?>{'order': 'random'}));
     await page.press('Add guides');
     page.driver.byId(map).tap();
     await page.settle();
@@ -277,9 +276,9 @@ void main() {
     await page.close();
   });
 
-  for (final (double width, bool advanced) in <(double, bool)>[(1440, false), (1440, true), (390, false), (390, true)]) {
-    test('every control has a name at ${width.round()} px${advanced ? ', advanced' : ''}', () async {
-      final TestPage page = await openRoute(routeOf(3), advanced: advanced, width: width);
+  for (final double width in <double>[1440, 390]) {
+    test('every control has a name at ${width.round()} px', () async {
+      final TestPage page = await openRoute(routeOf(3), width: width);
       page.driver.byId('$map-points-1').tap();
       await page.settle();
       page.driver.mustBeSound();

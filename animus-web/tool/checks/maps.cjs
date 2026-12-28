@@ -37,7 +37,7 @@ const near = (actual, wanted, by, what) => assert(Math.abs(actual - wanted) <= b
 
 async function check({dark, width}) {
   const phone = width < 760, name = `${dark ? 'dark' : 'light'}, ${width} px`;
-  const {browser, page, problems} = await open({hosted: true, dark, width, height: phone ? 844 : 900, coarse: phone, storage: {'animus.mode': 'advanced'}});
+  const {browser, page, problems} = await open({hosted: true, dark, width, height: phone ? 844 : 900, coarse: phone});
   const go = at => page.evaluate(to => { location.hash = /^#\/workspace\/[^/?]+/.exec(location.hash)[0] + to; }, at);
   const fits = async () => assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name}: the page is wider than the window`);
   const row = text => page.getByRole('button', {name: text}).last();

@@ -3,7 +3,6 @@
 // Offline: no fake server needed. The example workspace is made before filming.
 module.exports = async (L) => {
   const f = await L.session({id: '19-typed-values'});
-  await f.context.addInitScript(() => { try { localStorage.setItem('animus.mode', 'advanced'); } catch (e) {} });
   const ws = await L.examplesWorkspace(f.setup);
   const page = await f.start(`${L.SITE}/${ws}/behavior/greeter%3Agreeter`);
   const h = L.human(f);

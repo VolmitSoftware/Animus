@@ -90,7 +90,7 @@ void main() {
     live.server.put(DocumentKind.npc, 'town/guard', npcJson('guard', 'Sentinel'));
     page().driver.press('Mod+s');
     await page().settle();
-    page().driver.text('Not applied. Watchman changed on the server too').mustExist();
+    page().driver.text('Watchman changed on the server too.').mustExist();
     expect((live.server.documents['npc:town/guard']!['source']! as Map<String, Object?>)['name'], 'Sentinel');
     page().driver.button('Compare').first.tap();
     await page().settle();

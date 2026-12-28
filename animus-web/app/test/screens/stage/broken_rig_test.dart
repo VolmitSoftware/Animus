@@ -49,7 +49,7 @@ void main() {
   for (final MapEntry<String, Map<String, Uint8List> Function()> each in _broken.entries) {
     test('The pages of a rig stand with ${each.key}', () async {
       final DrawnStages drawn = DrawnStages();
-      final TestPage page = await TestPage.open(files: each.value(), at: '/rig/town:golem', advanced: true, slots: drawn.slots);
+      final TestPage page = await TestPage.open(files: each.value(), at: '/rig/town:golem', slots: drawn.slots);
       page.driver.byId('file-name').mustExist();
       for (final String at in const <String>['/animation/town:golem%2Fwalk', '/npc/town%2Fwearer', '/rig/town:golem']) {
         await page.go(at);

@@ -48,19 +48,21 @@ class ShopSettings extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bool chests = isContainerShop(_shop), advanced = file.advanced;
+    final bool chests = isContainerShop(_shop);
     return StyledBox(children: <Widget>[
       if (chests && !file.finding) ChestShopLine(file),
       openGroup(file, 'Shop', const <String>[r'$.title', r'$.kind', r'$.owner', r'$.closed'], () => <Widget>[
             GuiTextRow(file, r'$.title', placeholder: '&6Bakery'),
             if (chests || _shop.containsKey('kind')) _kind(),
             _owner(),
-            if (advanced && _shop.containsKey('owner')) TextRow(file.tidy(r'$.owner'), r'$.owner.name'),
+            if (_shop.containsKey('owner')) TextRow(file.tidy(r'$.owner'), r'$.owner.name'),
             ..._status(),
           ]),
       if (!file.finding) ShopOpeners(file),
-      if (advanced) ...<Widget>[_window(), _rules(), _pages()],
-      if (advanced || chests) _chests(),
+      _window(),
+      _rules(),
+      _pages(),
+      _chests(),
     ]);
   }
 

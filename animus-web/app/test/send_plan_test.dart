@@ -4,8 +4,6 @@ import 'package:animus_editor/logic/data_folder.dart';
 import 'package:animus_editor/logic/gui/gui_json.dart';
 import 'package:animus_editor/logic/offline/new_documents.dart';
 import 'package:animus_editor/logic/offline/sync_plan.dart';
-import 'package:animus_editor/logic/page/editor_mode.dart';
-import 'package:animus_editor/logic/page/new_file_kinds.dart';
 import 'package:animus_editor/logic/page/send_plan.dart';
 import 'package:animus_editor/logic/shared_schemas.dart';
 import 'package:animus_editor/model/animus_document.dart';
@@ -56,17 +54,5 @@ void main() {
       expect(plainSyncProblem('The push went out but its answer did not arrive (lost). Press Check the earlier push once connected.'),
           'The changes went out but the answer did not arrive (lost). Check it once connected.');
     });
-  });
-
-  group('new page kinds', () {
-    test('should offer the Simple kinds in Simple and every creatable kind in Advanced', () {
-      expect(newPageKinds(EditorMode.simple), simpleNewKinds);
-      expect(newPageKinds(EditorMode.advanced), creatableKinds);
-    });
-
-    test('should keep a kind the address names that the mode does not list', () {
-      expect(newPageKinds(EditorMode.simple, current: DocumentKind.rig), <DocumentKind>[...simpleNewKinds, DocumentKind.rig]);
-    });
-
   });
 }

@@ -146,7 +146,7 @@ void main() {
   });
 
   test('should fit a phone', () async {
-    final LivePage live = await LivePage.open(advanced: true, width: 390);
+    final LivePage live = await LivePage.open(width: 390);
     page = live.page;
     await tap(main().button('Details'));
     page.driver.mustBeSound();

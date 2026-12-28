@@ -1,7 +1,6 @@
-// The kit's pure parts: the Mode value, natural ordering, the library
+// The kit's pure parts: natural ordering, the library
 // list's search, filters, sort and windowing at real scale, Recent, and
 // every save bar state.
-import 'package:animus_editor/logic/page/editor_mode.dart';
 import 'package:animus_editor/logic/page/list_query.dart';
 import 'package:animus_editor/logic/page/natural_order.dart';
 import 'package:animus_editor/logic/page/recent.dart';
@@ -20,18 +19,6 @@ List<LibraryRow> manyRows(int count) => <LibraryRow>[
     ];
 
 void main() {
-  group('Mode', () {
-    test('should default to Simple and read only a stored Advanced', () {
-      expect(parseMode(null), EditorMode.simple);
-      expect(parseMode('advanced'), EditorMode.advanced);
-      expect(parseMode('simple'), EditorMode.simple);
-      expect(parseMode('Advanced'), EditorMode.simple);
-      expect(parseMode('expert'), EditorMode.simple);
-      expect(modeStorageKey, 'animus.mode');
-      expect(EditorMode.values.map((EditorMode mode) => mode.label), <String>['Simple', 'Advanced']);
-    });
-  });
-
   group('natural order', () {
     test('should sort numbered names by their numbers', () {
       final List<String> names = <String>['Courier 19', 'Courier 4', 'Courier 14', 'Courier 9']..sort(naturalCompare);

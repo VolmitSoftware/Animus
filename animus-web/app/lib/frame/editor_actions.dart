@@ -403,8 +403,7 @@ final class EditorActions with WorkspaceActions {
   }
 
   /// Sends every change to the server as one, with the change note of the
-  /// Server tab. In Simple the server checks them first. What stops it opens
-  /// the Server tab.
+  /// Server tab. What stops it opens the Server tab.
   Future<void> apply() async {
     final String note = _view.changeNote.trim();
     final String? message = note.isEmpty ? null : note;
@@ -424,11 +423,7 @@ final class EditorActions with WorkspaceActions {
       return;
     }
     toasts.dismiss();
-    if (_view.advanced) {
-      await session.apply(message: message);
-    } else if (await applyChecked(session, message: message) == ApplyOutcome.blocked) {
-      _notApplied(session);
-    }
+    await session.apply(message: message);
     // The button that was pressed rests until the next change.
     editor.restFocus();
     final SaveState state = session.saveState;

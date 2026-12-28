@@ -4,7 +4,6 @@ import 'package:arcane_ui/arcane_ui.dart';
 import 'package:arcane_ui/workbench.dart';
 
 import '../../frame/editor_scope.dart';
-import '../../logic/conversation/conversation_json.dart' show ConversationFits;
 import '../../logic/gui/gui_json.dart';
 import '../../logic/inspect/behavior_eval.dart' show displayValue;
 import '../../logic/offline/dry_run.dart';
@@ -19,7 +18,6 @@ import '../../parts/pick/pick_field.dart';
 import '../../state/editor_store.dart';
 import '../../state/live_session.dart';
 import '../conversation/said_by.dart' show runnersOf;
-import '../conversation/script_outline.dart' show conversationIn;
 import 'test_chat.dart';
 import 'test_plan.dart';
 import 'test_play.dart';
@@ -166,7 +164,6 @@ class _TestPanelState extends State<TestPanel> {
               editor.store.libraryRevisionOf(DocumentKind.npc),
               editor.store.libraryRevisionOf(DocumentKind.shop),
               editor.store.libraryRevisionOf(DocumentKind.serverBehaviors),
-              editor.advanced,
               editor.phone,
             ),
         also: (widget, _run.inputs, _run.start, _run.npc),
@@ -252,8 +249,6 @@ class _TestPanelState extends State<TestPanel> {
           if (step.assumption != null || step.sample != null) step.path: step,
     };
     final int server = session.serverOnly.length;
-    // Simple shows no step that is not a line of a conversation.
-    final bool shows = editor.advanced || conversationIn(behavior) is ConversationFits;
     final DryRunStep? question = session.unanswered;
     return <Widget>[
       TestChat(
@@ -262,10 +257,10 @@ class _TestPanelState extends State<TestPanel> {
         phone: editor.phone,
         skips: (DryRunStep step) => endsTalk(behavior, step),
         onAnswer: _answer,
-        onShow: !shows ? null : (DryRunStep step) => editor.actions.openAt(DocumentKind.behavior, behavior.id, step.path),
+        onShow: (DryRunStep step) => editor.actions.openAt(DocumentKind.behavior, behavior.id, step.path),
       ),
       if (server > 0) StyledBox(styles: const <BoxStyle>[_notes], children: <Widget>[MutedLine('${countOf(server, 'step')} ${server == 1 ? 'runs' : 'run'} on the server only')]),
-      if (editor.advanced && question == null) ...<Widget>[
+      if (question == null) ...<Widget>[
         const WorkHeading('Run next'),
         StyledBox(styles: const <BoxStyle>[
           _acts
@@ -280,7 +275,7 @@ class _TestPanelState extends State<TestPanel> {
           _Assumed(summary(step), value: value, onChanged: (bool on) => setState(() => run.put(run.inputs!.withAssumption(step.path, on))))
         else
           _Sample(step, summary(step), onChanged: (JsonMap next) => setState(() => run.put(run.inputs!.withSample(step.path, next)))),
-      if (editor.advanced && session.state.isNotEmpty) ...<Widget>[
+      if (session.state.isNotEmpty) ...<Widget>[
         const WorkHeading('State after the test'),
         WorkProperties(children: <Widget>[for (final MapEntry<String, Object?> each in session.state.entries) WorkProperty(label: each.key, control: StyledBox.text('${each.value}', styles: const <BoxStyle>[_value]))]),
       ],

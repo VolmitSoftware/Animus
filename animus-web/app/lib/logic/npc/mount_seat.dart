@@ -20,7 +20,7 @@ enum MountKind { none, npc, entity }
 /// `MountDeclaration.UUID_FORM`.
 final RegExp _uuid = RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
 
-/// Real vehicles offered by name; Advanced takes any entity type or a UUID.
+/// Real vehicles offered by name; any other entity type or a UUID is typed.
 const List<String> commonVehicles = <String>[
   'minecraft:horse',
   'minecraft:donkey',

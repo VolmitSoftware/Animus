@@ -10,7 +10,7 @@ import '../../support/page.dart';
 import 'moves.dart';
 
 /// The quest of the examples, with its healer and its farmer.
-Future<TestPage> openQuest({String tab = 'quest', bool advanced = true, double width = 1440, JsonMap Function(JsonMap json)? change, Map<String, Object?> files = const <String, Object?>{}}) {
+Future<TestPage> openQuest({String tab = 'quest', double width = 1440, JsonMap Function(JsonMap json)? change, Map<String, Object?> files = const <String, Object?>{}}) {
   final JsonMap json = asMap(jsonDecode(File('../../examples/quests/town/herbs.json').readAsStringSync()));
   return TestPage.open(
     files: filesOf(<String, Object?>{
@@ -20,7 +20,6 @@ Future<TestPage> openQuest({String tab = 'quest', bool advanced = true, double w
       ...files,
     }),
     at: '/quest/town%3Aherbs?tab=$tab',
-    advanced: advanced,
     width: width,
   );
 }
@@ -59,15 +58,6 @@ void main() {
       });
     }
   }
-
-  test('Simple shows what most quests need', () async {
-    final TestPage page = await openQuest(advanced: false);
-    page.driver.field('Title').mustExist();
-    page.driver.field('Turn in').mustBeGone();
-    page.driver.button(RegExp('^Messages')).mustBeGone();
-    page.driver.text(RegExp('advanced settings are set')).mustExist();
-    await page.close();
-  });
 
   test('givers are NPCs by their id, added and removed', () async {
     final TestPage page = await openQuest();

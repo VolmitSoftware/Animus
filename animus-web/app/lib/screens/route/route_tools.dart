@@ -19,14 +19,14 @@ class RouteTools extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Watch<RouteTool>(
         read: (Editor editor) => RouteWork.of(file).tool(RouteSpec(asMap(file.at(r'$')))),
-        also: (file.key, file.part(r'$'), file.advanced, file.phone),
+        also: (file.key, file.part(r'$'), file.phone),
         builder: (BuildContext context, Editor editor, RouteTool tool) => _bar(tool),
       );
 
   Widget _bar(RouteTool tool) {
     final RouteEdits edits = RouteEdits(file);
     final RouteSpec spec = RouteSpec(asMap(file.at(r'$')));
-    final bool random = spec.order == 'random', guides = random && file.advanced;
+    final bool random = spec.order == 'random', guides = random;
     final String? full = RouteEdits.full(spec);
     WorkTool kind(RouteTool each, String label, IconData icon) => WorkTool(label, icon: icon, pressed: tool == each, words: !file.phone, priority: 6, onPressed: () => edits.work.use(each));
     return WorkBar(

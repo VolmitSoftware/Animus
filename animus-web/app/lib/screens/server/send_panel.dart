@@ -8,7 +8,7 @@ import '../../frame/editor_scope.dart';
 import '../../frame/editor_view.dart';
 import '../../frame/library/list_filter.dart';
 import '../../frame/same.dart';
-import '../../logic/diagnostic_text.dart' show problemSentence;
+import '../../logic/diagnostic_text.dart' show diagnosticSentence;
 import '../../logic/offline/sync_plan.dart';
 import '../../logic/page/connection_words.dart';
 import '../../logic/page/file_facts.dart' show kindTitle;
@@ -157,7 +157,7 @@ class _SendPanelState extends State<SendPanel> {
     final bool sends = desk.side == DeskSide.send, idle = desk.busy == null && now.link!.online;
     final int count = desk.ticked.length;
     return StyledBox(children: <Widget>[
-      if (desk.plan!.where(SyncState.conflict).isNotEmpty || sends && editor.advanced)
+      if (desk.plan!.where(SyncState.conflict).isNotEmpty || sends)
         WorkProperties(children: <Widget>[
           if (desk.plan!.where(SyncState.conflict).isNotEmpty)
             WorkProperty(
@@ -172,7 +172,7 @@ class _SendPanelState extends State<SendPanel> {
                 onChanged: (bool next) => desk.overwrites = next,
               ),
             ),
-          if (sends && editor.advanced)
+          if (sends)
             WorkProperty(label: 'Change note', controlId: 'send-note', control: WorkText(id: 'send-note', value: desk.note, disabled: desk.busy != null, onChanged: desk.write)),
         ]),
       StyledBox(styles: const <BoxStyle>[
@@ -180,7 +180,7 @@ class _SendPanelState extends State<SendPanel> {
         _end
       ], children: <Widget>[
         Button.ghost(label: 'Compare again', loadingLabel: 'Comparing', loading: desk.busy == 'Comparing', size: ButtonSize.sm, disabled: !idle, onPressed: () => unawaited(desk.compare())),
-        if (sends && editor.advanced) Button.outline(label: 'Check', size: ButtonSize.sm, disabled: !idle || count == 0, onPressed: () => unawaited(desk.check())),
+        if (sends) Button.outline(label: 'Check', size: ButtonSize.sm, disabled: !idle || count == 0, onPressed: () => unawaited(desk.check())),
         Button.primary(
           id: 'desk-go',
           label: '${sends ? 'Send' : 'Get'}${count == 0 ? '' : ' $count'}',
@@ -195,7 +195,7 @@ class _SendPanelState extends State<SendPanel> {
   }
 
   static _Facts _read(Editor editor) {
-    if (editor.store.workspace == null) return (desk: 0, link: null, shown: null, servers: const Same(<Object?>[]), advanced: false);
+    if (editor.store.workspace == null) return (desk: 0, link: null, shown: null, servers: const Same(<Object?>[]));
     final SyncDesk desk = SyncDesk.of(editor);
     final ServerProfile? server = desk.server;
     return (
@@ -203,14 +203,13 @@ class _SendPanelState extends State<SendPanel> {
       link: desk.link,
       shown: server == null ? null : editor.hub.link(server.id),
       servers: Same(<Object?>[for (final ServerProfile each in editor.hub.servers) ...<Object?>[each.id, each.name]]),
-      advanced: editor.advanced,
     );
   }
 }
 
-typedef _Facts = ({int desk, ConnectionStatus? link, ConnectionStatus? shown, Same servers, bool advanced});
+typedef _Facts = ({int desk, ConnectionStatus? link, ConnectionStatus? shown, Same servers});
 
-/// The files that differ, with ticks in Advanced.
+/// The files that differ, with ticks.
 class DeskList extends StatelessWidget {
   const DeskList(this.desk, {super.key});
 
@@ -224,16 +223,16 @@ class DeskList extends StatelessWidget {
   static const BoxStyle _rows = BoxStyle(padding: Insets.symmetric(horizontal: Length.px(6), vertical: Length.px(4)));
 
   @override
-  Widget build(BuildContext context) => Watch<(Object, int, bool, String?, Same)>(
-        read: (Editor editor) => (editor.view.listState('desk').stamp, desk.revision, editor.advanced, editor.comparing, Same(<Object?>[for (final MapEntry<String, List<Diagnostic>> each in desk.problems.entries) ...<Object?>[each.key, each.value]])),
+  Widget build(BuildContext context) => Watch<(Object, int, String?, Same)>(
+        read: (Editor editor) => (editor.view.listState('desk').stamp, desk.revision, editor.comparing, Same(<Object?>[for (final MapEntry<String, List<Diagnostic>> each in desk.problems.entries) ...<Object?>[each.key, each.value]])),
         also: desk,
-        builder: (BuildContext context, Editor editor, (Object, int, bool, String?, Same) now) {
+        builder: (BuildContext context, Editor editor, (Object, int, String?, Same) now) {
           final ListState state = editor.view.listState('desk');
           final Map<String, List<Diagnostic>> problems = <String, List<Diagnostic>>{
             for (final MapEntry<String, List<Diagnostic>> each in desk.problems.entries)
               if (each.value.where((Diagnostic each) => each.severity == DiagnosticSeverity.error).toList() case final List<Diagnostic> errors when errors.isNotEmpty) each.key: errors,
           };
-          final List<DeskRow> all = desk.rows, shown = _shown(state, all, problems, advanced: now.$3);
+          final List<DeskRow> all = desk.rows, shown = _shown(state, all, problems);
           return StyledBox(styles: const <BoxStyle>[
             _fill
           ], children: <Widget>[
@@ -246,30 +245,30 @@ class DeskList extends StatelessWidget {
                 state: state,
                 onChanged: editor.changed,
                 shows: <FilterOption>[
-                  if (now.$3) (id: 'same', label: 'Same files'),
+                  (id: 'same', label: 'Same files'),
                   if (problems.isNotEmpty) (id: 'problems', label: 'Has problems'),
                 ],
                 choices: <FilterChoice>[(id: 'kind', label: 'Kind', options: <FilterOption>[for (final DocumentKind kind in <DocumentKind>{for (final DeskRow each in all) each.kind}) (id: kind.wireName, label: kindTitle(kind))])],
               ),
             ]),
-            _list(editor, state, shown, all, problems, advanced: now.$3, compare: now.$4),
+            _list(editor, state, shown, all, problems, compare: now.$3),
           ]);
         },
       );
 
-  List<DeskRow> _shown(ListState state, List<DeskRow> all, Map<String, List<Diagnostic>> problems, {required bool advanced}) {
+  List<DeskRow> _shown(ListState state, List<DeskRow> all, Map<String, List<Diagnostic>> problems) {
     final String query = state.query.trim().toLowerCase();
     final String? kind = state.choices['kind'];
     return <DeskRow>[
       for (final DeskRow each in all)
-        if (each.state != SyncState.same || advanced && state.filters.contains('same'))
+        if (each.state != SyncState.same || state.filters.contains('same'))
           if (kind == null || each.kind.wireName == kind)
             if (!state.filters.contains('problems') || problems.containsKey(each.key))
               if (query.isEmpty || each.name.toLowerCase().contains(query) || each.id.toLowerCase().contains(query)) each,
     ];
   }
 
-  Widget _list(Editor editor, ListState state, List<DeskRow> shown, List<DeskRow> all, Map<String, List<Diagnostic>> problems, {required bool advanced, required String? compare}) {
+  Widget _list(Editor editor, ListState state, List<DeskRow> shown, List<DeskRow> all, Map<String, List<Diagnostic>> problems, {required String? compare}) {
     if (shown.isEmpty) {
       if (state.filtered || state.query.trim().isNotEmpty) {
         return NoMatches(() => editor.view.change(state.clear));
@@ -279,7 +278,7 @@ class DeskList extends StatelessWidget {
           ? WorkEmpty(title: all.isEmpty ? 'No files yet' : 'Everything here is on $name', icon: all.isEmpty ? ArcaneIcon.filePlus : ArcaneIcon.circleCheck)
           : WorkEmpty(title: 'Everything on $name is here', icon: ArcaneIcon.circleCheck);
     }
-    final Set<String>? ticked = advanced ? desk.ticked : null;
+    final Set<String> ticked = desk.ticked;
     void select(Set<String> next) {
       // A plain press opens the row and would end the selection; the ticks
       // stay for the button under the list.
@@ -297,8 +296,8 @@ class DeskList extends StatelessWidget {
           place: state.place,
           ids: <String>[for (final DeskRow each in shown) each.key],
           selected: ticked,
-          onSelected: ticked == null ? null : select,
-          checks: ticked == null ? null : true,
+          onSelected: select,
+          checks: true,
           row: (int at) => _row(editor, shown[at], compare, problems[shown[at].key]),
         ),
       ]);
@@ -310,8 +309,8 @@ class DeskList extends StatelessWidget {
         WorkList(
           label: 'Files',
           selected: ticked,
-          onSelected: ticked == null ? null : select,
-          checks: ticked == null ? null : true,
+          onSelected: select,
+          checks: true,
           children: <Widget>[for (final DeskRow each in shown) _row(editor, each, compare, problems[each.key])],
         ),
       ]),
@@ -321,7 +320,7 @@ class DeskList extends StatelessWidget {
   WorkRow _row(Editor editor, DeskRow row, String? compare, List<Diagnostic>? problems) {
     final bool sends = desk.side == DeskSide.send;
     final String? broken = sends ? desk.entry(row.key)?.problem : null;
-    final List<String> found = <String>[for (final Diagnostic each in problems ?? const <Diagnostic>[]) problemSentence(each, row.kind, advanced: editor.advanced)];
+    final List<String> found = <String>[for (final Diagnostic each in problems ?? const <Diagnostic>[]) diagnosticSentence(each)];
     final bool here = sends || row.state != SyncState.added;
     return WorkRow(
       id: row.key,

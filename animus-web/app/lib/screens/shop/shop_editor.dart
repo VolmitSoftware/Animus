@@ -32,5 +32,5 @@ final class ShopEditor extends FileEditor {
   Widget dockBody(FileContext file, String dockTab) => ShopPreview(file);
 
   @override
-  List<Widget> dockTools(FileContext file, String dockTab) => <Widget>[if (file.advanced && dockTab == 'preview') ShopPreviewMenu(file)];
+  List<Widget> dockTools(FileContext file, String dockTab) => <Widget>[if (dockTab == 'preview') ShopPreviewMenu(file)];
 }

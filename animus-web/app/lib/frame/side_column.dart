@@ -26,6 +26,7 @@ class SideColumn extends StatelessWidget {
             middle: WorkTabs<SideTab>(
               id: 'side',
               label: 'Lists',
+              fills: true,
               height: WorkSize.header,
               selected: now.$1,
               tabs: <WorkTab<SideTab>>[

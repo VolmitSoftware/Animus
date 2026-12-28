@@ -84,7 +84,7 @@ class WorkspaceMenu extends StatelessWidget {
         MenuItemAction(label: 'Read files again', icon: ArcaneIcon.refreshCw(size: IconSize.sm), onSelect: () => unawaited(editor.session?.loadCatalog())),
       MenuItemAction(label: 'Import', icon: ArcaneIcon.fileInput(size: IconSize.sm), onSelect: () => editor.go(CitizensRoute(workspaceId: open.id))),
       if (!own) MenuItemAction(label: 'Export zip', icon: ArcaneIcon.download(size: IconSize.sm), onSelect: () => unawaited(actions.exportZip())),
-      if (editor.advanced) MenuItemAction(label: 'Export Gloss bundle', icon: ArcaneIcon.fileOutput(size: IconSize.sm), onSelect: () => unawaited(actions.exportGloss())),
+      MenuItemAction(label: 'Export Gloss bundle', icon: ArcaneIcon.fileOutput(size: IconSize.sm), onSelect: () => unawaited(actions.exportGloss())),
       const MenuItemSeparator(),
       if (own)
         MenuItemAction(
@@ -105,11 +105,10 @@ class WorkspaceMenu extends StatelessWidget {
     return (
       id: open?.id,
       name: open?.name ?? 'All workspaces',
-      advanced: editor.advanced,
       servers: Same(<Object?>[for (final ServerProfile each in editor.hub.servers) ...<Object?>[each.id, each.name, serverState(editor.hub.status(each.id)).$1]]),
       workspaces: Same(<Object?>[for (final WorkspaceSummary each in editor.store.workspaces) ...<Object?>[each.id, each.name]]),
     );
   }
 }
 
-typedef _Facts = ({String? id, String name, bool advanced, Same servers, Same workspaces});
+typedef _Facts = ({String? id, String name, Same servers, Same workspaces});

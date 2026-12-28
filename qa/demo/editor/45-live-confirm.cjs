@@ -1,4 +1,4 @@
-// Sending a browser workspace to a paired server (Advanced): the server holds the mayor
+// Sending a browser workspace to a paired server: the server holds the mayor
 // differently, so Use mine is picked, and Send asks before it replaces the server's copy.
 // Needs a real server (ANIMUS_PAIR_LINK) on the town stage, with town/mayor named "Mayor".
 // Before filming it makes a blank workspace, gets town/mayor from the server and renames it
@@ -6,7 +6,6 @@
 //   animus edit town/mayor {"name":"Mayor"}
 module.exports = async (L) => {
   const f = await L.session({id: '45-live-confirm'});
-  await f.context.addInitScript(() => { try { localStorage.setItem('animus.mode', 'advanced'); } catch (e) {} });
   const setup = f.setup;
   setup.setDefaultTimeout(30000);
   await L.pair(setup, {code: L.pairCodeFromEnv()});

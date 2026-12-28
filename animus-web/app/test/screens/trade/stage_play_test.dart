@@ -21,7 +21,7 @@ void main() {
   StageController stage() => view().controller;
 
   Future<void> open(String at, {double width = 1440, Map<String, Object?> more = const <String, Object?>{}}) async {
-    page = await TestPage.open(at: at, files: townFiles(more), advanced: true, width: width);
+    page = await TestPage.open(at: at, files: townFiles(more), width: width);
     // The canvas of a browser does this.
     await page.editor.models.load();
     stage().frame;

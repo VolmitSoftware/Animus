@@ -1,8 +1,8 @@
-// Renames an NPC, compares it with the server and applies it with a change note (Advanced),
+// Renames an NPC, compares it with the server and applies it with a change note,
 // then undoes the apply on the server.
 // Fake server data: --data=test/fixtures/npc_browser (from animus-web/app/).
 module.exports = async (L) => {
-  const {film: f, page, h} = await L.pairedSession('09-apply-undo', {path: '/npc/town%2Fbaker', mode: 'advanced'});
+  const {film: f, page, h} = await L.pairedSession('09-apply-undo', {path: '/npc/town%2Fbaker'});
   await L.opened(page, 'Baker');
   await page.waitForTimeout(1500);
   f.mark();

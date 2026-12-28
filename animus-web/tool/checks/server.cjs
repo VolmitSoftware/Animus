@@ -42,7 +42,7 @@ async function pickFrom(page, name, files) {
 /** A folder comes in, a reload keeps it, and its zip holds the same files. */
 async function filesOfTheDisk() {
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'animus-check-'));
-  const {browser, page, problems} = await open({hosted: true, dark: false, storage: {'animus.mode': 'advanced'}});
+  const {browser, page, problems} = await open({hosted: true, dark: false});
   try {
     const address = await pickFrom(page, 'Open folder', path.join(fixtures, 'export'));
     await show(page, `${address}/npc/examples%2Fgreeter`);

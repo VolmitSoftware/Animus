@@ -71,7 +71,7 @@ class _RouteRowList extends StatelessWidget {
         }
         return (math.min(file.state.pages[_full] ?? 0, math.max(0, (ids.length - 1) ~/ rowsPerPage)), work.picked(route), work.terrain?.revision ?? 0, _recordings(editor, route));
       },
-      also: (file.key, file.part(r'$'), file.problemsAt(_path).map((Diagnostic each) => '${each.path} ${each.message}').join('\n'), file.phone, file.advanced),
+      also: (file.key, file.part(r'$'), file.problemsAt(_path).map((Diagnostic each) => '${each.path} ${each.message}').join('\n'), file.phone),
       builder: (BuildContext context, Editor editor, (int, RouteSpot?, int, String) now) => _rows(editor, work, ids, now.$1, now.$2),
     );
   }

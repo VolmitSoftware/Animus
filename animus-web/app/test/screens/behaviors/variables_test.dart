@@ -33,7 +33,7 @@ void main() {
       late TestPage page;
 
       setUp(() async {
-        page = await TestPage.open(files: filesOf(<String, Object?>{'behaviors/town/counter.json': _counter()}), at: '/behavior/town%3Acounter', width: width, advanced: true);
+        page = await TestPage.open(files: filesOf(<String, Object?>{'behaviors/town/counter.json': _counter()}), at: '/behavior/town%3Acounter', width: width);
         page.driver.button(RegExp('^Variables')).first.tap();
         await page.settle();
       });

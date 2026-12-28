@@ -97,7 +97,6 @@ Widget _drops(ModuleForm form) {
     label: healthWords(place).label,
     noun: 'drop',
     max: _maxDrops,
-    also: form.file.advanced,
     nothing: 'No drops',
     blank: newHealthDrop,
     item: (int index, Object? value) {

@@ -234,7 +234,7 @@ JsonMap newNpc(NpcSeed seed, {required String uuid}) {
 // --- behaviors ---------------------------------------------------------------
 
 /// What New behavior starts from: a conversation, the templates from the
-/// example packs, an empty behavior, or (Advanced) a server behavior.
+/// example packs, an empty behavior, or a server behavior.
 enum BehaviorTemplate {
   conversation('Conversation'),
   greeter('Greeter'),
@@ -244,14 +244,11 @@ enum BehaviorTemplate {
   guard('Guard'),
   quest('Delivery quest'),
   blank('Blank'),
-  server('Server behavior', advancedOnly: true);
+  server('Server behavior');
 
-  const BehaviorTemplate(this.label, {this.advancedOnly = false});
+  const BehaviorTemplate(this.label);
 
   final String label;
-
-  /// Offered in Advanced only.
-  final bool advancedOnly;
 }
 
 JsonMap _action(String capability, Map<String, Object?> arguments) =>

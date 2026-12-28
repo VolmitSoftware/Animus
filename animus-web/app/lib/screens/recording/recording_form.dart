@@ -89,11 +89,10 @@ class RecordingForm extends StatelessWidget {
       summary: () => <String>[lengthText(recording.durationTicks), ?recording.world].join(', '),
       rows: () => <Widget>[
         for (final RecordingFact fact in recordingFacts(recording, RecordingSummary.of(recording, file.document.source)))
-          if (!fact.advanced || file.advanced)
-            if (_places[fact.label] case final String path)
-              SettingRow(file, path, label: fact.label, tip: fact.tip, named: false, control: (String _) => _Fact(fact.value))
-            else
-              WorkProperty(label: fact.label, tip: fact.tip, control: _Fact(fact.value)),
+          if (_places[fact.label] case final String path)
+            SettingRow(file, path, label: fact.label, tip: fact.tip, named: false, control: (String _) => _Fact(fact.value))
+          else
+            WorkProperty(label: fact.label, tip: fact.tip, control: _Fact(fact.value)),
       ],
     );
   }

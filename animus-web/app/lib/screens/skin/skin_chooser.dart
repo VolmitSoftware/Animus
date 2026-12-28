@@ -11,7 +11,6 @@ import '../../host/picked_file.dart';
 import '../../logic/change_sets.dart' show DraftState;
 import '../../logic/npc/placeholder_skins.dart';
 import '../../logic/npc/skin_edits.dart';
-import '../../logic/npc/skin_finds.dart';
 import '../../mc/npc/npc_skin_failure.dart';
 import '../../model/animus_document.dart';
 import '../../model/document_kind.dart';
@@ -151,13 +150,14 @@ class _SkinDialogState extends State<SkinDialog> {
   static const BoxStyle _left = BoxStyle(display: BoxDisplay.flex, direction: FlexDirection.column, rowGap: Length.px(8), grow: 1, basis: Length.zero, minWidth: Length.zero, on: <BoxOn>[
     BoxOn(BoxWhen.atMost(WorkSize.narrow), BoxStyle(basis: Length.auto)),
   ]);
-  static const BoxStyle _figure = BoxStyle(display: BoxDisplay.flex, direction: FlexDirection.column, width: Length.px(220), shrink: 0, corners: BoxCorners.all(Length.px(6)), overflowX: BoxOverflow.hidden, overflowY: BoxOverflow.hidden, on: <BoxOn>[
-    BoxOn(BoxWhen.atMost(WorkSize.narrow), BoxStyle(width: Length.auto, height: Length.px(160))),
+  static const BoxStyle _figure = BoxStyle(display: BoxDisplay.flex, direction: FlexDirection.column, width: Length.px(380), shrink: 0, corners: BoxCorners.all(Length.px(6)), overflowX: BoxOverflow.hidden, overflowY: BoxOverflow.hidden, on: <BoxOn>[
+    BoxOn(BoxWhen.atMost(WorkSize.narrow), BoxStyle(width: Length.auto, height: Length.px(200))),
   ]);
   static const BoxStyle _top = BoxStyle(display: BoxDisplay.flex, align: BoxAlign.center, wrap: true, columnGap: Length.px(8), rowGap: Length.px(8));
   static const BoxStyle _kinds = BoxStyle(shrink: 0);
   static const BoxStyle _search = BoxStyle(grow: 1, basis: Length.px(140), minWidth: Length.zero);
-  static const BoxStyle _list = BoxStyle(display: BoxDisplay.flex, direction: FlexDirection.column, height: Length.px(236), minHeight: Length.zero, on: <BoxOn>[
+  /// As tall as the window has room for under the rest of the dialog.
+  static const BoxStyle _list = BoxStyle(display: BoxDisplay.flex, direction: FlexDirection.column, height: Length.clamp(Length.px(180), Length.sum(<Length>[Length.dvh(100), Length.px(-470)]), Length.px(420)), minHeight: Length.zero, on: <BoxOn>[
     BoxOn(_phone, BoxStyle(height: Length.px(132), grow: 1)),
   ]);
   static const BoxStyle _push = BoxStyle(grow: 1);
@@ -328,20 +328,18 @@ class _SkinDialogState extends State<SkinDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => Watch<(int, int, bool, Object?, bool)>(
+  Widget build(BuildContext context) => Watch<(int, int, bool)>(
         read: (Editor editor) => (
           editor.store.libraryRevisionOf(DocumentKind.skin),
           editor.store.libraryRevisionOf(DocumentKind.npc),
-          editor.advanced,
-          editor.session?.connection.capabilities,
           editor.session != null,
         ),
         // What the person does here changes the state and not the editor.
         also: Object(),
-        builder: (BuildContext context, Editor editor, (int, int, bool, Object?, bool) now) => _dialog(editor, advanced: now.$3),
+        builder: (BuildContext context, Editor editor, (int, int, bool) now) => _dialog(editor),
       );
 
-  Widget _dialog(Editor editor, {required bool advanced}) {
+  Widget _dialog(Editor editor) {
     final bool any = widget.saved && editor.store.library(DocumentKind.skin).isNotEmpty;
     final bool saved = _showsSaved(any);
     if (!saved) _readBuiltIns();
@@ -351,7 +349,7 @@ class _SkinDialogState extends State<SkinDialog> {
       id: widget.id,
       isOpen: true,
       title: widget.title,
-      maxWidth: 680,
+      maxWidth: 1040,
       fillsPhone: true,
       animate: widget.lead.isEmpty ? null : false,
       onClose: widget.onClose,
@@ -362,11 +360,11 @@ class _SkinDialogState extends State<SkinDialog> {
         Button.outline(label: _busy == null || _busy == 'Reading the picture' ? 'Cancel' : 'Continue in background', size: ButtonSize.sm, onPressed: widget.onClose),
         Button(label: widget.act, size: ButtonSize.sm, disabled: on == null || _busy != null, onPressed: () => _take(on)),
       ],
-      child: _chooser(editor, offers, on, saved: saved, advanced: advanced),
+      child: _chooser(offers, on, saved: saved),
     );
   }
 
-  Widget _chooser(Editor editor, List<_Offer> offers, _Offer? on, {required bool saved, required bool advanced}) => StyledBox(styles: const <BoxStyle>[
+  Widget _chooser(List<_Offer> offers, _Offer? on, {required bool saved}) => StyledBox(styles: const <BoxStyle>[
       _all
     ], children: <Widget>[
       StyledBox(styles: const <BoxStyle>[
@@ -407,7 +405,7 @@ class _SkinDialogState extends State<SkinDialog> {
             ]),
           ]),
           _rows(offers, on, saved: saved),
-          _sources(editor, on, advanced: advanced),
+          _sources(on),
         ]),
         StyledBox(semantics: BoxSemantics(role: BoxRole.group, label: on == null ? 'Preview' : 'Preview of ${on.name}'), styles: <BoxStyle>[
           _figure,
@@ -481,8 +479,7 @@ class _SkinDialogState extends State<SkinDialog> {
         onTap: () => _try(offer),
       );
 
-  Widget _sources(Editor editor, _Offer? on, {required bool advanced}) {
-    final String? absence = skinFindAbsence(paired: editor.session != null, capabilities: editor.session?.connection.capabilities);
+  Widget _sources(_Offer? on) {
     final String player = _player.trim(), mineSkin = _mineSkin.trim(), skinId = _skinId.trim().toLowerCase();
     return WorkProperties(children: <Widget>[
       WorkProperty(
@@ -501,9 +498,8 @@ class _SkinDialogState extends State<SkinDialog> {
         id: 'skin-player',
         value: _player,
         placeholder: 'Notch',
-        tip: absence ?? 'The skin of a Minecraft account, read by the server.',
+        tip: 'The skin that this Minecraft account wears now.',
         docs: Docs.npcSkins,
-        disabled: absence != null,
         onChanged: (String text) => _player = text,
         act: widget.act,
         onAct: player.isEmpty ? null : () => _find(player: player),
@@ -513,25 +509,23 @@ class _SkinDialogState extends State<SkinDialog> {
         id: 'skin-mineskin',
         value: _mineSkin,
         placeholder: 'Link or id',
-        tip: absence ?? 'The link or the id of a skin on mineskin.org.',
+        tip: 'The link or the id of a skin on mineskin.org.',
         docs: Docs.npcSkins,
-        disabled: absence != null,
         onChanged: (String text) => _mineSkin = text,
         act: widget.act,
         onAct: mineSkin.isEmpty ? null : () => _find(mineSkin: mineSkin),
       ),
-      if (advanced)
-        _source(
-          'PNG address',
-          id: 'skin-address',
-          value: _address,
-          placeholder: 'https://...',
-          tip: 'A picture of 64 by 64 pixels on a site that lets other pages read it.',
-          onChanged: (String text) => _address = text,
-          act: 'Load',
-          onAct: _address.trim().isEmpty ? null : _fetch,
-        ),
-      if (advanced && widget.saved)
+      _source(
+        'PNG address',
+        id: 'skin-address',
+        value: _address,
+        placeholder: 'https://...',
+        tip: 'A picture of 64 by 64 pixels on a site that lets other pages read it.',
+        onChanged: (String text) => _address = text,
+        act: 'Load',
+        onAct: _address.trim().isEmpty ? null : _fetch,
+      ),
+      if (widget.saved)
         _source(
           'Skin id',
           id: 'skin-id',
@@ -557,9 +551,8 @@ class _SkinDialogState extends State<SkinDialog> {
     required VoidCallback? onAct,
     DocLink? docs,
     String? warning,
-    bool disabled = false,
   }) {
-    final VoidCallback? run = disabled || _busy != null ? null : onAct;
+    final VoidCallback? run = _busy != null ? null : onAct;
     return WorkProperty(
       label: label,
       controlId: id,
@@ -567,7 +560,7 @@ class _SkinDialogState extends State<SkinDialog> {
       tipHref: docs?.url,
       warning: warning,
       tools: <Widget>[Button.outline(label: act, semanticLabel: '$act, $label', size: ButtonSize.sm, disabled: run == null, onPressed: run)],
-      control: WorkText(id: id, value: value, label: label, placeholder: placeholder, code: true, disabled: disabled, onChanged: (String text) => setState(() => onChanged(text)), onSubmitted: (String _) => run?.call()),
+      control: WorkText(id: id, value: value, label: label, placeholder: placeholder, code: true, onChanged: (String text) => setState(() => onChanged(text)), onSubmitted: (String _) => run?.call()),
     );
   }
 }

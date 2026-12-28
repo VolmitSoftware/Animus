@@ -15,7 +15,6 @@ import '../../logic/data_folder.dart';
 import '../../logic/data_folder_export.dart' show serverFolder, zipFiles;
 import '../../logic/denizen/denizen_converter.dart';
 import '../../logic/import_steps.dart' deferred as importers;
-import '../../logic/page/hidden_kinds.dart' show Arrival;
 import '../../logic/page/import_plan.dart';
 import '../../logic/plural.dart';
 import '../../logic/shopkeepers/shopkeepers_converter.dart';
@@ -293,7 +292,7 @@ final class ImportDesk {
   Future<void> convert() async {
     if (waitsFor != null || busy != null || server.busy != null) return;
     if (source.onServer) {
-      if (await server.convert(uploads, parseWorldMappings(worlds), advanced: _editor.advanced)) goTo(2);
+      if (await server.convert(uploads, parseWorldMappings(worlds))) goTo(2);
       return;
     }
     _stopped = false;
@@ -377,20 +376,18 @@ final class ImportDesk {
 
   // What it made.
 
-  final Map<ImportSource, (bool, ImportFacts)> _facts = <ImportSource, (bool, ImportFacts)>{};
+  final Map<ImportSource, ImportFacts> _facts = <ImportSource, ImportFacts>{};
 
   /// What the conversion of [source] made in this browser, or null.
   ImportFacts? facts(ImportSource source) {
-    final bool advanced = _editor.advanced;
-    final (bool, ImportFacts)? kept = _facts[source];
-    if (kept != null && kept.$1 == advanced) return kept.$2;
+    if (_facts[source] case final ImportFacts kept) return kept;
     final ImportFacts? made = switch (source) {
-      ImportSource.citizens => _citizensReview == null ? null : citizensFacts(_citizensReview!, _names, advanced: advanced),
+      ImportSource.citizens => _citizensReview == null ? null : citizensFacts(_citizensReview!, _names),
       ImportSource.shopkeepers => _shops == null ? null : shopkeepersFacts(_shops!, linked: _linked),
       ImportSource.denizen => _denizen == null ? null : denizenFacts(denizen!, _denizen!),
       _ => null,
     };
-    if (made != null) _facts[source] = (advanced, made);
+    if (made != null) _facts[source] = made;
     return made;
   }
 
@@ -441,7 +438,7 @@ final class ImportDesk {
   Future<void> openWorkspace({bool sends = false}) => _open('Opening', () async {
         final WorkspaceSnapshot made = await _editor.store.openFiles(workspaceName, _files);
         _opened();
-        _editor.actions.opened(made, Arrival.imported);
+        _editor.actions.opened(made);
         if (sends) _editor.go(SyncRoute(made.id));
       });
 

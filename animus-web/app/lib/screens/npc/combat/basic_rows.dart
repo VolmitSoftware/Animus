@@ -45,7 +45,7 @@ List<Widget> basicRows(ModuleForm combat, ModuleForm health, NpcValues values) {
       _switch(health, 'killable', values, on: healthCanBeHurt, write: withCanBeHurt),
       if (body == null && healthCanBeHurt(values.moduleInherited(health.module)))
         _taken(health, 'maximumHealth', values, health.words('maximumHealth').label, _healthWords(_most(values, asMap(values.moduleInherited(health.module))['maximumHealth']))),
-      if (healthCanBeHurt(body) || file.advanced && body != null) _maxHealth(health, values),
+      if (body != null) _maxHealth(health, values),
     ],
   ];
 }

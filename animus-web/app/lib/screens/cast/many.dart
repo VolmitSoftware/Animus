@@ -91,7 +91,7 @@ class _ManyScreenState extends State<ManyScreen> {
             else if (entries.isEmpty)
               WorkEmpty.failed(title: 'The NPCs could not be read', reason: _fault, actions: <Widget>[Button.outline(label: 'Retry', size: ButtonSize.sm, onPressed: () => setState(() => unawaited(_read())))])
             else
-              WorkScroll(id: 'many-form', maxWidth: 760, child: _Form(entries, leftOut: _failed.toList(), why: _fault, onRetry: () => setState(() => unawaited(_read())), spawns: now.$3)),
+              WorkScroll(id: 'many-form', child: _Form(entries, leftOut: _failed.toList(), why: _fault, onRetry: () => setState(() => unawaited(_read())), spawns: now.$3)),
           ]);
         },
       );

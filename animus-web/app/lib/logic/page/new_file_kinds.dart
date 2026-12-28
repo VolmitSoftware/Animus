@@ -1,31 +1,11 @@
-/// Which kinds the New dialog offers, and where a new file goes.
+/// Which kinds of files have an id of their own, and where a new file goes.
 library;
 
 import '../../model/document_kind.dart';
-import '../offline/new_documents.dart';
-import 'editor_mode.dart';
-
-/// The kinds Simple mode offers: the Simple nav's jobs that can be made in
-/// the browser (recordings are made in game).
-const List<DocumentKind> simpleNewKinds = <DocumentKind>[
-  DocumentKind.npc,
-  DocumentKind.behavior,
-  DocumentKind.shop,
-  DocumentKind.route,
-  DocumentKind.hologram,
-];
 
 /// Kinds whose id is fixed or worked out from the content, so the form
 /// asks for none.
 const Set<DocumentKind> fixedIdKinds = <DocumentKind>{DocumentKind.skin, DocumentKind.presets, DocumentKind.serverBehaviors, DocumentKind.recording};
-
-/// The Kind picker's entries: Simple's kinds or every creatable one, with
-/// [current] kept when the address names a kind the mode does not list.
-List<DocumentKind> newPageKinds(EditorMode mode, {DocumentKind? current}) {
-  final List<DocumentKind> base = mode == EditorMode.advanced ? creatableKinds : simpleNewKinds;
-  if (current == null || base.contains(current)) return base;
-  return <DocumentKind>[...base, current];
-}
 
 /// The folder a new file made from [kind]/[id]'s screen goes in, in
 /// the form [target] expects: the NPC folder for an NPC, the namespace for

@@ -49,7 +49,7 @@ class StepField extends StatelessWidget {
       children: <Widget>[
         if (name case final String name) _Branch(name),
         for (final Diagnostic problem in scope.file.problemsAt(path, own: true))
-          if (!place.single) FaultLine(rowSentence(problem, advanced: scope.file.advanced), tone: problem.severity == DiagnosticSeverity.error ? WorkTone.problem : WorkTone.warning),
+          if (!place.single) FaultLine(rowSentence(problem), tone: problem.severity == DiagnosticSeverity.error ? WorkTone.problem : WorkTone.warning),
         if (kept.isNotEmpty) MutedLine('Kept as written: ${kept.join(', ')}'),
         StepList(scope, place, label: label, depth: depth),
       ],

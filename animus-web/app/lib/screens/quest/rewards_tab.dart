@@ -27,7 +27,7 @@ class RewardsTab extends StatelessWidget {
   static const List<String> _paths = <String>[r'$.rewards'];
 
   @override
-  Widget build(BuildContext context) => TabColumn(<Widget>[LooseRows(file, group: rewardsGroup, paths: _paths, rows: () => _rows(file.tidy(r'$.rewards')))]);
+  Widget build(BuildContext context) => TabColumn(file, <Widget>[LooseRows(file, group: rewardsGroup, paths: _paths, rows: () => _rows(file.tidy(r'$.rewards')))]);
 
   List<Widget> _rows(FileContext file) => <Widget>[
         _RewardList(file, r'$.rewards.items', noun: 'item', max: maxRewardItems, item: (int index, Object? value) => _item(file, index, asMap(value)), blank: () => const <String, Object?>{
@@ -37,7 +37,7 @@ class RewardsTab extends StatelessWidget {
         NumberRow(file, r'$.rewards.money', min: .0001, max: 1000000000000, placeholder: 'None', write: (double shown) => jsonNumber((shown * 10000).roundToDouble() / 10000)),
         NumberRow(file, r'$.rewards.experience', min: 1, max: 1000000, whole: true, placeholder: 'None', unit: 'points'),
         _RewardList(file, r'$.rewards.commands', noun: 'command', max: maxRewardCommands, item: (int index, Object? value) => _command(file, index, asMap(value)), blank: () => const <String, Object?>{'command': 'say {player} finished a quest'}),
-        if (file.advanced) _RewardList(file, r'$.rewards.flags', noun: 'flag', max: maxRewardFlags, item: (int index, Object? value) => _flag(file, index, asMap(value)), blank: () => const <String, Object?>{'name': 'done'}),
+        _RewardList(file, r'$.rewards.flags', noun: 'flag', max: maxRewardFlags, item: (int index, Object? value) => _flag(file, index, asMap(value)), blank: () => const <String, Object?>{'name': 'done'}),
       ];
 
   static OrderedItem _item(FileContext file, int index, JsonMap reward) {

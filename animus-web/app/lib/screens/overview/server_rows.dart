@@ -35,7 +35,6 @@ class ServerRows extends StatelessWidget {
             token: session?.connection.token,
             able: session?.connection.capabilities,
             waiting: session?.waiting ?? false,
-            advanced: editor.advanced,
             details: open['details'] ?? false,
             features: open['features'] ?? false,
           );
@@ -63,7 +62,7 @@ class ServerRows extends StatelessWidget {
               onToggle: (bool open) => editor.view.change(() => editor.view.fileState(overviewKey).open['details'] = open),
               builder: () => _details(session, profile, now.status!),
             ),
-            if (now.advanced) _features(editor, now),
+            _features(editor, now),
           ]);
         },
       );
@@ -129,7 +128,7 @@ class ServerRows extends StatelessWidget {
   }
 }
 
-typedef _Facts = ({LiveSession? session, ConnectionStatus? status, ServerProfile? profile, ServerToken? token, Map<String, Object?>? able, bool waiting, bool advanced, bool details, bool features});
+typedef _Facts = ({LiveSession? session, ConnectionStatus? status, ServerProfile? profile, ServerToken? token, Map<String, Object?>? able, bool waiting, bool details, bool features});
 
 /// Under which the open groups of Overview are kept.
 const String overviewKey = 'overview';

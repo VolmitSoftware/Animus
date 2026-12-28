@@ -36,7 +36,6 @@ module.exports = async (L) => {
   await h.pause(1200);
   // The notice goes after a few seconds.
   await h.click(page.getByRole('button', {name: 'Show them'}), {after: 1200, noReveal: true});
-  await h.mode('advanced');
   await h.dock('Library');
   await h.hover(page.getByRole('tabpanel', {name: 'Library'}).getByRole('button', {name: /^Chest GUIs/}), 1200);
   const problems = main.getByRole('group', {name: 'Files with problems'});

@@ -131,16 +131,15 @@ class ObjectiveForm extends StatelessWidget {
       ),
       ..._fields(type, objective),
       if (questObjectiveTypes.contains(type) && type != 'talk' && type != 'reach') NumberRow(file, '$path.amount', label: 'Amount', min: 1, max: 100000, whole: true, standard: 1),
-      if (custom || file.advanced)
-        TextRow(
-          file,
-          '$path.id',
-          label: 'Id',
-          code: true,
-          required: custom,
-          placeholder: custom ? 'ring_bell' : 'Not set',
-          tip: custom ? 'Behaviors and quest commands count this objective by its id.' : 'Unique within the stage.',
-        ),
+      TextRow(
+        file,
+        '$path.id',
+        label: 'Id',
+        code: true,
+        required: custom,
+        placeholder: custom ? 'ring_bell' : 'Not set',
+        tip: custom ? 'Behaviors and quest commands count this objective by its id.' : 'Unique within the stage.',
+      ),
       TextRow(file, '$path.description', label: 'Journal text', placeholder: own.trim().isEmpty ? 'Objective' : own),
     ]);
   }

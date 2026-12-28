@@ -1,6 +1,5 @@
 import 'package:arcane_ui/workbench.dart';
 
-import '../logic/page/editor_mode.dart';
 import '../logic/page/recent.dart';
 import '../logic/theme_choice.dart';
 import '../model/animus_document.dart';
@@ -74,8 +73,8 @@ final class ListState {
   Object get stamp => Object.hash(query, sort, Object.hashAllUnordered(filters), Object.hashAllUnordered(choices.entries.map((MapEntry<String, String> each) => Object.hash(each.key, each.value))), Object.hashAllUnordered(tags), Object.hashAllUnordered(closedFolders));
 }
 
-/// How one file stands: its groups, the search over it, what it shows of
-/// Advanced. It stays while the page is open.
+/// How one file stands: its groups and the search over it. It stays while the
+/// page is open.
 final class FileState {
   /// Groups and rows that somebody opened or closed, by id.
   final Map<String, bool> open = <String, bool>{};
@@ -83,9 +82,6 @@ final class FileState {
 
   /// Only the settings that have a value.
   bool onlySet = false;
-
-  /// Simple shows the advanced settings of this file.
-  bool showsAdvanced = false;
 
   /// Pages of long lists, by the path of the list.
   final Map<String, int> pages = <String, int>{};
@@ -99,12 +95,11 @@ final class FileState {
   String? focused;
 }
 
-/// How the editor looks for the person in front of it: mode, theme, panes,
+/// How the editor looks for the person in front of it: theme, panes,
 /// open tabs and filters. Only what the storage keys name outlives the page.
 final class EditorView {
   EditorView(this._settings, this._changed)
-      : mode = parseMode(_settings.read(modeStorageKey)),
-        theme = switch (_settings.read(themeKey)) {
+      : theme = switch (_settings.read(themeKey)) {
           'light' => ThemeChoice.light,
           'dark' => ThemeChoice.dark,
           _ => ThemeChoice.system,
@@ -113,9 +108,7 @@ final class EditorView {
   final KeyValueStore _settings;
   final void Function() _changed;
 
-  EditorMode mode;
   ThemeChoice theme;
-  bool get advanced => mode == EditorMode.advanced;
 
   SideTab side = SideTab.npcs;
 
@@ -174,11 +167,6 @@ final class EditorView {
     edit();
     _changed();
   }
-
-  void setMode(EditorMode next) => change(() {
-        mode = next;
-        _settings.write(modeStorageKey, next.name);
-      });
 
   void setTheme(ThemeChoice next) => change(() {
         theme = next;

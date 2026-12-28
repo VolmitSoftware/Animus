@@ -37,7 +37,6 @@ void main() {
           }),
           at: '/server-behaviors/server-behaviors',
           width: width,
-          advanced: true,
         );
       }
 

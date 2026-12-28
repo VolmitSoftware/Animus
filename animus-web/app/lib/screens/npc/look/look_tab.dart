@@ -61,24 +61,24 @@ final List<SettingEntry> lookSettings = <SettingEntry>[
   const SettingEntry(r'$.usingItem', 'Using item', tab: _tab, group: _effects, words: <String>['shield', 'block', 'bow', 'eat'], tip: 'Raises a shield, draws a bow or eats what is in its hand.', docs: Docs.npcFlags),
   const SettingEntry(r'$.listed', 'In tab list', tab: _tab, group: _effects, words: <String>['player list'], docs: Docs.npcFlags),
   const SettingEntry(r'$.gravity', 'Gravity', tab: _tab, group: _effects, words: <String>['fall', 'float'], docs: Docs.npcFlags),
-  const SettingEntry(r'$.bossBar', 'Boss bar', tab: _tab, group: _bossBar, advanced: true, words: <String>['health bar'], docs: Docs.npcFlags),
-  const SettingEntry(r'$.bossBar.title', 'Title', tab: _tab, group: _bossBar, advanced: true),
-  const SettingEntry(r'$.bossBar.color', 'Color', tab: _tab, group: _bossBar, advanced: true),
-  const SettingEntry(r'$.bossBar.style', 'Notches', tab: _tab, group: _bossBar, advanced: true, words: <String>['segments', 'style']),
-  const SettingEntry(r'$.bossBar.progress', 'Fill', tab: _tab, group: _bossBar, advanced: true, words: <String>['progress', 'health']),
-  const SettingEntry(r'$.bossBar.range', 'Seen from', tab: _tab, group: _bossBar, advanced: true, words: <String>['range', 'distance']),
-  const SettingEntry(r'$.bossBar.flags', 'Around it', tab: _tab, group: _bossBar, advanced: true, words: <String>['fog', 'music', 'sky', 'flags']),
-  const SettingEntry(r'$.bossBar.permission', 'Permission', tab: _tab, group: _bossBar, advanced: true, tip: 'Only players who have it see the bar.', docs: Docs.permissions),
-  const SettingEntry(r'$.viewers.mode', 'Shown to', tab: _tab, group: _seen, advanced: true, words: <String>['hide', 'visibility', 'viewers', 'allow', 'deny'], docs: Docs.npcLimits),
-  const SettingEntry(r'$.viewers.players', 'Players', tab: _tab, group: _seen, advanced: true, words: <String>['viewers']),
-  const SettingEntry(r'$.viewers.groups', 'Permission groups', tab: _tab, group: _seen, advanced: true, words: <String>['viewers', 'rank'], tip: 'One a line. A player is in one with the permission group.<name>.', docs: Docs.permissions),
-  const SettingEntry(r'$.viewers.permissions', 'Permissions', tab: _tab, group: _seen, advanced: true, words: <String>['viewers'], tip: 'One a line. Any of them counts.', docs: Docs.permissions),
-  const SettingEntry(r'$.viewers.range', 'Within', tab: _tab, group: _seen, advanced: true, words: <String>['viewers', 'range', 'distance'], tip: 'Players farther away see it like everyone else.'),
-  SettingEntry(modulePath(mirrorModule), 'Mirrors the viewer', tab: _tab, group: _seen, advanced: true, words: const <String>['skin of the player', 'copy']),
-  const SettingEntry(r'$.rig.id', 'Rig', tab: _tab, group: _rig, advanced: true, words: <String>['model', 'blockbench', 'custom'], tip: 'A model of display entities in place of the body.', docs: Docs.rigs),
-  const SettingEntry(r'$.disguise', 'Disguise', tab: _tab, group: _plugins, advanced: true, words: <String>['libsdisguises']),
-  SettingEntry(modulePath(modelEngineModule), 'Model Engine', tab: _tab, group: _plugins, advanced: true, words: const <String>['model']),
-  SettingEntry(modulePath(mythicModule), 'MythicMobs', tab: _tab, group: _plugins, advanced: true, words: const <String>['mob', 'mythic']),
+  const SettingEntry(r'$.bossBar', 'Boss bar', tab: _tab, group: _bossBar, words: <String>['health bar'], docs: Docs.npcFlags),
+  const SettingEntry(r'$.bossBar.title', 'Title', tab: _tab, group: _bossBar),
+  const SettingEntry(r'$.bossBar.color', 'Color', tab: _tab, group: _bossBar),
+  const SettingEntry(r'$.bossBar.style', 'Notches', tab: _tab, group: _bossBar, words: <String>['segments', 'style']),
+  const SettingEntry(r'$.bossBar.progress', 'Fill', tab: _tab, group: _bossBar, words: <String>['progress', 'health']),
+  const SettingEntry(r'$.bossBar.range', 'Seen from', tab: _tab, group: _bossBar, words: <String>['range', 'distance']),
+  const SettingEntry(r'$.bossBar.flags', 'Around it', tab: _tab, group: _bossBar, words: <String>['fog', 'music', 'sky', 'flags']),
+  const SettingEntry(r'$.bossBar.permission', 'Permission', tab: _tab, group: _bossBar, tip: 'Only players who have it see the bar.', docs: Docs.permissions),
+  const SettingEntry(r'$.viewers.mode', 'Shown to', tab: _tab, group: _seen, words: <String>['hide', 'visibility', 'viewers', 'allow', 'deny'], docs: Docs.npcLimits),
+  const SettingEntry(r'$.viewers.players', 'Players', tab: _tab, group: _seen, words: <String>['viewers']),
+  const SettingEntry(r'$.viewers.groups', 'Permission groups', tab: _tab, group: _seen, words: <String>['viewers', 'rank'], tip: 'One a line. A player is in one with the permission group.<name>.', docs: Docs.permissions),
+  const SettingEntry(r'$.viewers.permissions', 'Permissions', tab: _tab, group: _seen, words: <String>['viewers'], tip: 'One a line. Any of them counts.', docs: Docs.permissions),
+  const SettingEntry(r'$.viewers.range', 'Within', tab: _tab, group: _seen, words: <String>['viewers', 'range', 'distance'], tip: 'Players farther away see it like everyone else.'),
+  SettingEntry(modulePath(mirrorModule), 'Mirrors the viewer', tab: _tab, group: _seen, words: const <String>['skin of the player', 'copy']),
+  const SettingEntry(r'$.rig.id', 'Rig', tab: _tab, group: _rig, words: <String>['model', 'blockbench', 'custom'], tip: 'A model of display entities in place of the body.', docs: Docs.rigs),
+  const SettingEntry(r'$.disguise', 'Disguise', tab: _tab, group: _plugins, words: <String>['libsdisguises']),
+  SettingEntry(modulePath(modelEngineModule), 'Model Engine', tab: _tab, group: _plugins, words: const <String>['model']),
+  SettingEntry(modulePath(mythicModule), 'MythicMobs', tab: _tab, group: _plugins, words: const <String>['mob', 'mythic']),
 ];
 
 /// What it wears, how it stands and what is written above it. `$` of [file]
@@ -99,7 +99,7 @@ class LookTab extends StatelessWidget {
   Widget _tabOf(FileContext file, NpcValues values) {
     final List<Widget> bodies = values.isGroup ? _bodiesOfGroup(values) : <Widget>[?bodyGroup(file, values, values.body)];
     final List<Widget> effects = effectRows(file, values);
-    return TabColumn(<Widget>[
+    return TabColumn(file, <Widget>[
       if (values.isGroup) ...<Widget>[
         LooseRows(
           file,
@@ -116,6 +116,7 @@ class LookTab extends StatelessWidget {
         startsOpen: true,
         paths: const <String>[r'$.equipment'],
         also: values,
+        rowsTall: 2,
         rows: () => <Widget>[EquipmentPart(file, values), ...otherEquipmentRows(file)],
       ),
       ...bodies,
@@ -144,7 +145,10 @@ class LookTab extends StatelessWidget {
           also: values,
           rows: () => effectRows(file, values),
         ),
-      if (file.advanced) ...<Widget>[bossBarGroup(file, values), viewersGroup(file, values), rigGroup(file, values), pluginGroup(file, values)],
+      bossBarGroup(file, values),
+      viewersGroup(file, values),
+      rigGroup(file, values),
+      pluginGroup(file, values),
     ]);
   }
 
@@ -158,7 +162,7 @@ class LookTab extends StatelessWidget {
     ];
     return <Widget>[
       for (final String type in types) ?bodyGroup(file, values, type),
-      if (file.advanced && !file.finding) _AddBody(file, types),
+      if (!file.finding) _AddBody(file, types),
     ];
   }
 }

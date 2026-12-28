@@ -78,14 +78,14 @@ class FileLists extends StatelessWidget {
   static const BoxStyle _path = BoxStyle(wordBreaking: WordBreaking.anywhere, leading: 1.4);
 
   @override
-  Widget build(BuildContext context) => Watch<(List<String>, List<String>, bool, bool, bool)>(
+  Widget build(BuildContext context) => Watch<(List<String>, List<String>, bool, bool)>(
         read: (Editor editor) {
           final Map<String, bool> open = editor.view.fileState(overviewKey).open;
-          return (editor.store.ignored, editor.store.upgraded, editor.advanced, open['unread'] ?? false, open['upgraded'] ?? false);
+          return (editor.store.ignored, editor.store.upgraded, open['unread'] ?? false, open['upgraded'] ?? false);
         },
-        builder: (BuildContext context, Editor editor, (List<String>, List<String>, bool, bool, bool) now) => StyledBox(children: <Widget>[
-          if (now.$1.isNotEmpty) _group(context, editor, 'unread', 'Files not read', now.$1, open: now.$4),
-          if (now.$3 && now.$2.isNotEmpty) _group(context, editor, 'upgraded', 'Upgraded files', now.$2, open: now.$5),
+        builder: (BuildContext context, Editor editor, (List<String>, List<String>, bool, bool) now) => StyledBox(children: <Widget>[
+          if (now.$1.isNotEmpty) _group(context, editor, 'unread', 'Files not read', now.$1, open: now.$3),
+          if (now.$2.isNotEmpty) _group(context, editor, 'upgraded', 'Upgraded files', now.$2, open: now.$4),
         ]),
       );
 

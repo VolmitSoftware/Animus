@@ -16,7 +16,7 @@ void main() {
 
   JsonMap json() => page.json(DocumentKind.menu, 'town:hub')! as JsonMap;
   JsonMap part(int at) => asMap(asList(json()['components'])[at]);
-  Future<void> open({String at = hub, double width = 1440, Map<String, Object?> more = const <String, Object?>{}}) async => page = await TestPage.open(at: at, files: townFiles(more), advanced: true, width: width);
+  Future<void> open({String at = hub, double width = 1440, Map<String, Object?> more = const <String, Object?>{}}) async => page = await TestPage.open(at: at, files: townFiles(more), width: width);
   Future<void> tap(Pattern button) async {
     page.driver.button(button).tap();
     await page.settle();

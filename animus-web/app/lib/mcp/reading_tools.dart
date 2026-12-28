@@ -46,7 +46,6 @@ final class ReadingTools {
       'withProblems': _store.libraryAttention().where((LibraryEntry each) => each.problems > 0).length,
       if (_editor.session case final LiveSession session) 'server': _server(session),
       'open': ?open == null ? null : _store.libraryEntry(open.kind, open.documentId)?.path,
-      'mode': _editor.view.mode.name,
       'undo': ?_store.undoLabel,
       'redo': ?_store.redoLabel,
       if (_store.unsavedReason case final String reason) 'notStored': reason,

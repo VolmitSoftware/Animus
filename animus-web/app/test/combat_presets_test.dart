@@ -131,8 +131,8 @@ void main() {
     });
   });
 
-  group('Simple keeps what it does not show', () {
-    test('should keep every advanced value byte for byte through the Simple edits', () {
+  group('the first rows keep what they do not show', () {
+    test('should keep every other value byte for byte through their edits', () {
       final JsonMap before = _everything();
       JsonMap modules = before;
       JsonMap put(String key, Object? value) => <String, Object?>{...modules, key: value}..removeWhere((String _, Object? v) => v == null);

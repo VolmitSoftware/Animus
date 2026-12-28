@@ -33,7 +33,7 @@ final class StepScope {
   late final String? entry = asString(document['entry']);
 
   /// What every row reads besides its own step, compared with `==`.
-  late final Object inputs = (file.key, JsonPart(variables), routines.join('\n'), entry, server, file.advanced, file.phone, identityHashCode(catalog), copiedStep);
+  late final Object inputs = (file.key, JsonPart(variables), routines.join('\n'), entry, server, file.phone, identityHashCode(catalog), copiedStep);
 
   /// The scope of a callback that was kept while others wrote the file.
   StepScope get latest => StepScope(file.latest, group, plain: plain);

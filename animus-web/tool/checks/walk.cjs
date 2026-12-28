@@ -50,6 +50,11 @@ async function check({dark, width}) {
     }, `${who} does not come to rest`);
     return last;
   };
+  // A slow machine draws few pictures, so a key is down until its walk shows in one.
+  const walks = (who, holds, what) => until(async () => {
+    const now = await over(who);
+    return now && holds(now.width);
+  }, what);
   /** Below his name is his head. */
   const chest = spot => [spot.x, spot.y + spot.width * 1.6];
   try {
@@ -64,10 +69,9 @@ async function check({dark, width}) {
 
     if (!phone) {
       await page.keyboard.down('KeyW');
-      await page.waitForTimeout(700);
+      await walks(start, width => width > first.width * 1.2, 'W does not walk');
       await page.keyboard.up('KeyW');
       const near = await settled(start);
-      assert(near.width > first.width * 1.2, `${name}: W does not walk: ${first.width}, ${near.width}`);
 
       await page.mouse.move(near.x, near.y + 200);
       await page.mouse.down();
@@ -102,10 +106,8 @@ async function check({dark, width}) {
       await page.locator('#town-window').waitFor({state: 'detached'});
       const again = await settled('Seller');
       await page.keyboard.down('KeyS');
-      await page.waitForTimeout(500);
+      await walks('Seller', width => width < again.width * 0.95, 'the keys do not walk after a window has closed');
       await page.keyboard.up('KeyS');
-      const back = await settled('Seller');
-      assert(back.width < again.width, `${name}: the keys do not walk after a window has closed`);
 
       await page.getByRole('button', {name: 'All NPCs'}).click();
       await page.getByRole('button', {name: 'Guard'}).click();
@@ -118,10 +120,9 @@ async function check({dark, width}) {
       const thumb = [area.x + 80, area.y + area.height - 160];
       await send('touchStart', [thumb]);
       for (let step = 1; step <= 5; step++) await send('touchMove', [[thumb[0], thumb[1] - step * 10]]);
-      await page.waitForTimeout(700);
+      await walks('Guard', width => width > first.width * 1.2, 'the thumb does not walk');
       await send('touchEnd', []);
       const near = await settled('Guard');
-      assert(near.width > first.width * 1.2, `${name}: the thumb does not walk: ${first.width}, ${near.width}`);
       const right = [area.x + area.width - 120, area.y + area.height - 200];
       await send('touchStart', [right]);
       for (let step = 1; step <= 5; step++) await send('touchMove', [[right[0] + step * 8, right[1]]]);

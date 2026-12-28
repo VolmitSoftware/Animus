@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:arcane_ui/arcane_ui.dart';
 import 'package:arcane_ui/workbench.dart';
 
-import '../logic/page/editor_mode.dart';
 import '../logic/page/reminders.dart';
 import '../model/document_kind.dart';
 import '../model/server_binding.dart' show documentKey, parseDocumentKey;
@@ -69,7 +68,7 @@ final class _Shown {
 /// about the browser and about files that were picked.
 List<Reminder> shownReminders(Editor editor) {
   final DocumentRoute? file = editor.place == Place.file && !editor.listFills ? editor.file : null;
-  final bool code = editor.advanced && (file?.view == ViewMode.code || file?.view == ViewMode.split);
+  final bool code = file?.view == ViewMode.code || file?.view == ViewMode.split;
   return reminders(editor.moments.facts(editor.session, atStart: editor.place == Place.start), seen: <String>{?editor.comparing, if (code) documentKey(file!.kind, file.documentId)});
 }
 
@@ -128,8 +127,6 @@ void runReminder(Editor editor, Reminder reminder, ReminderAct act) {
     case ReminderAct.openCode:
       final String? workspaceId = editor.store.workspace?.id;
       if (file == null || workspaceId == null) return;
-      // Simple has no code view, and the typed code waits in there.
-      if (!editor.advanced) editor.view.setMode(EditorMode.advanced);
       editor.go(DocumentRoute(workspaceId, file.$1, file.$2, ViewMode.code));
     case ReminderAct.openFolder:
       unawaited(editor.actions.openFolder());

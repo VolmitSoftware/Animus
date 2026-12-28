@@ -35,7 +35,7 @@ void main() {
     group('a conversation at $width px', () {
       late TestPage page;
 
-      Future<void> show({bool advanced = false}) async => page = await TestPage.open(files: bakerFiles(), at: _at, width: width, advanced: advanced);
+      Future<void> show() async => page = await TestPage.open(files: bakerFiles(), at: _at, width: width);
 
       tearDown(() async {
         expect(page.driver.faults, isEmpty);
@@ -364,7 +364,7 @@ void main() {
       });
 
       test('should show the command when only that starts it', () async {
-        await show(advanced: true);
+        await show();
         await page.pick(RegExp('^Starts'), RegExp('^By command'));
         page.driver.text('/animus behaviors run town/baker town:baker-talk').mustExist();
         page.driver.button('Copy command').mustExist();
@@ -372,7 +372,7 @@ void main() {
 
       test('should let another NPC say it, and take one off', () async {
         await show();
-        await page.pick('Add NPC', RegExp('Smith'));
+        await page.pick('Add NPC or trait group', RegExp('Smith'));
         expect(asMap(page.json(DocumentKind.npc, 'town/smith'))['behaviors'], <String>['town:baker-talk']);
         page.driver.button('Remove Baker').tap();
         await page.settle();

@@ -60,7 +60,7 @@ const sticksOut = page => page.evaluate(() => {
 /** Runs [steps] on the town in a page of its own. */
 async function inTown({name, ...options}, steps) {
   const from = town();
-  const {browser, page, problems} = await open({hosted: true, storage: {'animus.mode': 'advanced'}, ...options});
+  const {browser, page, problems} = await open({hosted: true, ...options});
   try {
     const chooser = page.waitForEvent('filechooser');
     await startAction(page, 'Open folder');

@@ -48,6 +48,10 @@ const wrongs = page => page.evaluate(() => {
     if (width > 1 && (left < -1 || right > innerWidth + 1) && !scrolls(each.parentElement)) found.push(`outside the window: ${short(each)}`);
     if (each.tagName === 'BUTTON' && each.scrollWidth > each.clientWidth + 1 && style(each).overflowX === 'visible' && each.textContent && !scrolls(each)) found.push(`words stick out by ${each.scrollWidth - each.clientWidth} px: ${short(each)}`);
   }
+  for (const each of [...document.querySelectorAll('main div')].filter(each => style(each).containerName === 'work-columns' && seen(each))) {
+    const columns = [...each.firstElementChild.children].map(column => column.getBoundingClientRect());
+    if (columns.length > 1 && columns[0].top === columns[1].top && columns.some(column => column.height === 0)) found.push(`an empty column: ${short(each)}`);
+  }
   const ids = [...document.querySelectorAll('[id]')].map(each => each.id);
   for (const id of new Set(ids.filter((id, at) => ids.indexOf(id) !== at))) found.push(`two elements have the id ${id}`);
   if (document.querySelector('select')) found.push('a select of the browser');
@@ -81,7 +85,7 @@ async function walk({hosted, dark, width, height, coarse}) {
   if (!run.includes(onlyRun)) return;
   const face = {body: skinPicture([20, 160, 90]), headers: {'content-type': 'image/png'}};
   const {browser, page, problems} = await open({
-    hosted, dark, width, height, coarse, storage: {'animus.mode': 'advanced'},
+    hosted, dark, width, height, coarse,
     api: url => url.hostname === 'textures.minecraft.net' ? face : null,
   });
   const faults = [], told = new Set(), opened = new Set(), high = new Map();

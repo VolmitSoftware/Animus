@@ -42,7 +42,7 @@ class ShopPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Watch<(Object, JsonPart)>(
         read: (Editor editor) => (_work.preview, JsonPart(_layout(editor, asMap(file.document.json)))),
-        also: (file.key, file.advanced, file.phone, file.part(r'$')),
+        also: (file.key, file.phone, file.part(r'$')),
         builder: (BuildContext context, Editor editor, (Object, JsonPart) now) => _preview(context, editor, now.$2.value as JsonMap?),
       );
 
@@ -73,7 +73,7 @@ class ShopPreview extends StatelessWidget {
     final JsonMap shop = asMap(file.document.json);
     final OfferRef? selected = refOfRow(offerGroups(file), work.opened);
     _follow(shop, selected, gui);
-    final String style = effectiveShopStyle(shop), window = file.advanced ? work.window ?? style : style;
+    final String style = effectiveShopStyle(shop), window = work.window ?? style;
     void change(void Function() to) => editor.view.change(to);
 
     final bool native = window == 'native';
@@ -113,12 +113,11 @@ class ShopPreview extends StatelessWidget {
           _tools
         ], children: <Widget>[
           PlaySwitch(id: 'shop-play', on: work.plays, onChanged: (bool on) => change(() => work.plays = on)),
-          if (file.advanced)
-            StyledBox(styles: const <BoxStyle>[
-              _select
-            ], children: <Widget>[
-              ChoiceField<String>(label: 'Shown as', beside: false, value: window, options: shopStyles, onChanged: (String next) => change(() => work.window = next)),
-            ]),
+          StyledBox(styles: const <BoxStyle>[
+            _select
+          ], children: <Widget>[
+            ChoiceField<String>(label: 'Shown as', beside: false, value: window, options: shopStyles, onChanged: (String next) => change(() => work.window = next)),
+          ]),
           if (modes.length > 1 && !work.plays) ChoiceField<String>(label: 'Mode', value: mode, options: <Pick<String>>[for (final String each in modes) Pick<String>(each, shopModeLabels[each] ?? each)], onChanged: (String next) => change(() => work.mode = next)),
           if (pages.length > 1 && !work.plays)
             StyledBox(styles: const <BoxStyle>[

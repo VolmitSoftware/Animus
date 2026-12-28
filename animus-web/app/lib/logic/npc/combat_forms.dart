@@ -1,4 +1,4 @@
-/// Edits behind the combat editor's typed forms: the advanced target rules
+/// Edits behind the combat editor's typed forms: the rarer target rules
 /// from the NPC schema, locations placed on the grid (avoidance.returnPoint),
 /// and the ranged weapon and its potion effect. Each keeps keys it does not
 /// edit.
@@ -10,21 +10,21 @@ import '../inspect/typed_values.dart' show removeEntry;
 import 'combat_settings.dart';
 import 'route_model.dart' show snapBlock;
 
-/// Rules edited in "Advanced rules", in the order shown.
-const List<String> combatAdvancedRules = <String>['patterns', 'items', 'permissions', 'groups', 'teams', 'effects', 'all', 'together', 'events', 'chat'];
+/// Rules edited in "More rules", in the order shown.
+const List<String> combatRareRules = <String>['patterns', 'items', 'permissions', 'groups', 'teams', 'effects', 'all', 'together', 'events', 'chat'];
 
 /// The schema of rule section [section]: `ignoringRules` for ignores,
 /// `seekingRules` for targets and avoids.
 Map<String, Object?> combatRuleNode(SchemaView npc, String section) =>
     npc.resolve(<String, Object?>{r'$ref': section == 'ignores' ? r'#/$defs/ignoringRules' : r'#/$defs/seekingRules'});
 
-/// The advanced rules [section] accepts, typed from the NPC schema.
-List<FieldSpec> combatAdvancedRuleFields(SchemaView npc, String section) {
+/// The rarer rules [section] accepts, typed from the NPC schema.
+List<FieldSpec> combatRareRuleFields(SchemaView npc, String section) {
   final Map<String, FieldSpec> fields = <String, FieldSpec>{
     for (final FieldSpec field in npc.fields(combatRuleNode(npc, section), const <String, Object?>{})) field.key: field,
   };
   return <FieldSpec>[
-    for (final String key in combatAdvancedRules)
+    for (final String key in combatRareRules)
       if (fields[key] case final FieldSpec field when section != 'ignores' || !combatScanRules.contains(key)) field,
   ];
 }

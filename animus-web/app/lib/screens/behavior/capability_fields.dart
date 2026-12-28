@@ -235,7 +235,7 @@ class ArgumentRow extends StatelessWidget implements SettingPlace {
       here,
       beside: <String>[for (final String place in places) if (place != here) place],
       label: _label,
-      tip: fieldTip(argument, advanced: _file.advanced),
+      tip: fieldTip(argument),
       warning: source == ArgumentSource.literal && !_spoken && !empty ? argument.check(value) ?? _missing(value) : (scope.plain && value is String && value.contains('{{') ? 'Sent as it is written, with {{ }}' : null),
       note: source == ArgumentSource.expression && clean ? givesNote(text, scope.namesAt(path).scope) : (source == ArgumentSource.literal && !empty && (value == null || value == '') ? argumentHint(_key, null) : null),
       own: wide,
@@ -243,7 +243,7 @@ class ArgumentRow extends StatelessWidget implements SettingPlace {
       wide: wide || _file.phone && (_spoken || source == ArgumentSource.expression || source == ArgumentSource.template),
       tools: <Widget>[
         if (any && source == ArgumentSource.literal && !empty) KindMenu(_file, _value, label: _label),
-        if (!scope.plain && (_file.advanced || source != ArgumentSource.literal))
+        if (!scope.plain)
           SourceMenu(
             label: _label,
             sources: <String>[for (final ArgumentSource each in sources) each.label],

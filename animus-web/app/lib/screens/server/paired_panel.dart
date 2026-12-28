@@ -66,8 +66,6 @@ class PairedPanel extends StatelessWidget {
               _fill
             ], children: <Widget>[
               if (now.preview case final PreviewState preview when preview.running) _preview(editor, session, preview, ready: now.ready),
-              // The footer says that everything is applied.
-              if (nothing && !now.advanced && (session.binding?.history ?? const <AppliedChange>[]).isEmpty) const WorkEmpty(title: 'No changes yet'),
               if (!nothing)
                 StyledBox(styles: const <BoxStyle>[
                   _rows
@@ -80,8 +78,8 @@ class PairedPanel extends StatelessWidget {
                   if (blocked.isNotEmpty) ..._group('Fix before Apply', <Widget>[for (final DraftChange each in blocked) _draft(editor, session, each, now, blocked: true)]),
                   if (plain.isNotEmpty) ..._group('Not applied', <Widget>[for (final DraftChange each in plain) _draft(editor, session, each, now)]),
                 ]),
-              if (now.advanced) ..._advanced(editor, session, now),
-              AppliedGroups(session: session, ready: now.ready, leads: nothing, activity: now.advanced),
+              ..._apply(editor, session, now),
+              AppliedGroups(session: session, ready: now.ready, leads: nothing),
             ]),
           );
         },
@@ -161,7 +159,8 @@ class PairedPanel extends StatelessWidget {
     ]);
   }
 
-  static List<Widget> _advanced(Editor editor, LiveSession session, _Facts now) {
+  /// The change note, the check and the preview in the game.
+  static List<Widget> _apply(Editor editor, LiveSession session, _Facts now) {
     final PreviewState? preview = now.preview;
     final bool changes = session.drafts.isNotEmpty;
     final String? open = now.file;
@@ -211,13 +210,12 @@ class PairedPanel extends StatelessWidget {
         final file? => documentKey(file.kind, file.documentId),
         null => null,
       },
-      advanced: editor.advanced,
       note: editor.view.changeNote,
     );
   }
 }
 
-typedef _Facts = ({List<DraftChange>? drafts, Same both, int library, Object? lookups, String? token, Object? history, int log, PreviewState? preview, bool ready, String? compare, String? file, bool advanced, String note});
+typedef _Facts = ({List<DraftChange>? drafts, Same both, int library, Object? lookups, String? token, Object? history, int log, PreviewState? preview, bool ready, String? compare, String? file, String note});
 
 /// "Changed name and skin" in the room of a row: "Name and skin".
 String shortChange(String line) {

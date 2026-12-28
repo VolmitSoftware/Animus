@@ -1,5 +1,5 @@
 // Opens a data folder (the town stage's plugins/Animus) as a new workspace,
-// then compares it with a paired server on its Server tab (Advanced).
+// then compares it with a paired server on its Server tab.
 // Fake server data: --data=test/fixtures/npc_browser (from animus-web/app/); the
 // browser is paired before filming. The folder pick goes through Playwright's
 // file chooser, so no native dialog shows.
@@ -26,7 +26,6 @@ module.exports = async (L) => {
   await h.moveTo(notice, {ox: -0.2, noReveal: true});
   await h.result(2000);
   await L.clearToasts(page);
-  await h.mode('advanced');
   await h.dock('Server');
   const server = page.getByRole('tabpanel', {name: 'Server'});
   await h.result(1800);

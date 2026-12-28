@@ -215,7 +215,7 @@ class GuiEntityRow extends StatelessWidget implements SettingPlace {
         label: label,
         value: entity.isEmpty ? null : entity,
         shown: entity.isEmpty ? null : bodyLabel(entity),
-        picks: () => <Pick<String>>[for (final String each in file.editor.names.sources.registry(RegistryKind.entity)) Pick<String>(each, bodyLabel(each), detail: file.advanced ? each : null, words: <String>[each])],
+        picks: () => <Pick<String>>[for (final String each in file.editor.names.sources.registry(RegistryKind.entity)) Pick<String>(each, bodyLabel(each), detail: each, words: <String>[each])],
         typed: (String text) => switch (text.trim()) { final String id when _id.hasMatch(id) => withNamespace(id), _ => null },
         onPicked: (String next) => file.edit(path, next, step: changeStep(label)),
       ),

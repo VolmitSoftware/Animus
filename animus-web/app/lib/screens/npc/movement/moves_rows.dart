@@ -194,9 +194,9 @@ class RouteRow extends StatelessWidget implements SettingPlace {
         picks: () => <Pick<String>>[
           const Pick<String>(_own, 'Its own points'),
           for (final LibraryEntry each in editor.store.library(DocumentKind.route))
-            if (each.draft != DraftState.deleted) Pick<String>(each.id, each.name, leading: const FileIcon(DocumentKind.route), detail: file.advanced ? each.id : null, words: <String>[each.id]),
+            if (each.draft != DraftState.deleted) Pick<String>(each.id, each.name, leading: const FileIcon(DocumentKind.route), detail: each.id, words: <String>[each.id]),
         ],
-        typed: file.advanced ? (String text) => validDocumentId(DocumentKind.route, text) ? text : null : null,
+        typed: (String text) => validDocumentId(DocumentKind.route, text) ? text : null,
         onPicked: _use,
         acts: (String query) => <PickAct>[
           PickAct(
@@ -255,7 +255,7 @@ class SavedRoute extends StatelessWidget {
               _map
             ], children: <Widget>[
               RouteMap(
-                FileContext(editor: editor, document: route, report: editor.reports.of(route), settings: const <SettingEntry>[], advanced: file.advanced, phone: file.phone),
+                FileContext(editor: editor, document: route, report: editor.reports.of(route), settings: const <SettingEntry>[], phone: file.phone),
                 readOnly: true,
                 user: file,
                 key: ValueKey<String>(id),

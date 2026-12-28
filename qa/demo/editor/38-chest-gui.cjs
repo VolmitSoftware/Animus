@@ -1,8 +1,8 @@
-// The chest GUI editor, opened from the Library in Advanced: slot 4 of the
+// The chest GUI editor, opened from the Library: slot 4 of the
 // window drawn as in game becomes its own slot, a cake button with a message.
 // Fake server data: --data=test/fixtures/gui_editors (from animus-web/app/).
 module.exports = async (L) => {
-  const {film: f, page, h} = await L.pairedSession('38-chest-gui', {mode: 'advanced'});
+  const {film: f, page, h} = await L.pairedSession('38-chest-gui');
   await page.waitForTimeout(1200);
   f.mark();
   await h.pause(300);

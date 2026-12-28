@@ -1,4 +1,4 @@
-// Importing a Citizens save on a paired server with the Import wizard (Advanced): Saves on my
+// Importing a Citizens save on a paired server with the Import wizard: Saves on my
 // server as the source, a save uploaded instead of the server's own, the server's report, then
 // Install, which asks first and installs the import with its NPCs spawned.
 // Needs a real server (ANIMUS_PAIR_LINK) whose pairing may import (a console pairing has every scope).
@@ -8,7 +8,7 @@ const path = require('node:path');
 
 module.exports = async (L) => {
   const save = path.join(L.REPO, 'schema', 'fixtures', 'citizens', 'looks.yml');
-  const {film: f, page, h, ws} = await L.pairedSession('49-server-import', {real: true, mode: 'advanced'});
+  const {film: f, page, h, ws} = await L.pairedSession('49-server-import', {real: true});
   await page.goto(`${L.SITE}/${ws}/import`);
   const main = page.getByRole('main');
   await L.opened(page, 'Import');

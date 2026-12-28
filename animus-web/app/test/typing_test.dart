@@ -16,7 +16,6 @@ Future<(TestPage, HeldRecords)> openHeld(JsonMap files, String at) async {
   final TestPage page = await TestPage.open(
     files: filesOf(files),
     at: at,
-    advanced: true,
     hostOf: (String address, WorkspaceRecords made) => MemoryHost(address: address, records: records = HeldRecords(made), folder: siteFolder),
   );
   return (page, records);

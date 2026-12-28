@@ -1,6 +1,5 @@
 // NPC folders in the list: two guards moved to a new folder town/square,
 // market renamed to bazaar, then harbor moved into town with its NPCs.
-// Selecting several NPCs is Advanced, so the clip switches Mode first.
 // Fake server data: --data=../../qa/demo/editor/fixtures/town-deep (from animus-web/app/).
 module.exports = async (L) => {
   const {film: f, page, h} = await L.pairedSession('27-npc-folders');
@@ -9,7 +8,6 @@ module.exports = async (L) => {
   await page.waitForTimeout(1200);
   f.mark();
   await h.pause(300);
-  await h.mode('advanced');
   // A folder exists while it holds NPCs: moving two guards to a typed path makes town/square.
   for (const name of ['North Guard', 'South Guard']) await h.click(L.file(page, name), {after: 400, held: L.PICK_KEY});
   await page.getByRole('heading', {name: '2 NPCs', level: 1}).waitFor();

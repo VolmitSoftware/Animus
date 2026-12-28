@@ -18,14 +18,11 @@ import 'file_report.dart';
 
 /// A tab of the form in the middle.
 final class FileTab {
-  const FileTab(this.slug, this.label, {this.advanced = false, this.fills = false});
+  const FileTab(this.slug, this.label, {this.fills = false});
 
   /// `?tab=` in the address.
   final String slug;
   final String label;
-
-  /// Shown in Advanced only.
-  final bool advanced;
 
   /// The body takes the whole middle and scrolls by itself, as a map or a
   /// stage does. It stands without Find a setting.
@@ -141,7 +138,6 @@ final class FileContext {
     required this.document,
     required this.report,
     required this.settings,
-    required this.advanced,
     this.tab,
     this.found,
     this.phone = false,
@@ -157,9 +153,6 @@ final class FileContext {
 
   /// The entries of all tabs, with full paths.
   final List<SettingEntry> settings;
-
-  /// Advanced settings are shown: by the mode, or by "Show" on this file.
-  final bool advanced;
 
   /// The tab that is drawn.
   final FileTab? tab;
@@ -214,7 +207,6 @@ final class FileContext {
         document: document ?? this.document,
         report: report,
         settings: settings,
-        advanced: advanced,
         tab: tab ?? this.tab,
         found: found,
         phone: phone,

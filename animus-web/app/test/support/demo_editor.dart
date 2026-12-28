@@ -49,10 +49,10 @@ final class DemoEditor extends FileEditor {
         SettingEntry(r'$.position', 'Position', tab: 'basics', group: 'Place', words: <String>['location', 'coordinates']),
         SettingEntry(r'$.position.world', 'World', tab: 'basics', group: 'Place'),
         SettingEntry(r'$.behaviors', 'Behaviors', tab: 'basics', group: 'Behaviors'),
-        SettingEntry(r'$.tags', 'Tags', tab: 'basics', group: 'Identity', advanced: true),
+        SettingEntry(r'$.tags', 'Tags', tab: 'basics', group: 'Identity'),
         SettingEntry(r'$.equipment', 'Equipment', tab: 'look', group: 'Equipment', words: <String>['armor', 'hand']),
         SettingEntry(r'$.modules["animus:look-close"]', 'Look close', tab: 'look', group: 'Modules'),
-        SettingEntry(r'$.attributes', 'Attributes', tab: 'look', group: 'Attributes', advanced: true),
+        SettingEntry(r'$.attributes', 'Attributes', tab: 'look', group: 'Attributes'),
         SettingEntry(r'$.modules["animus:combat"].pursuit.leashRange', 'Leash range', tab: 'combat', group: 'Pursuit', words: <String>['chase'], module: 'animus:combat'),
       ];
 
@@ -62,7 +62,7 @@ final class DemoEditor extends FileEditor {
         FileTab('look', 'Look'),
         FileTab('combat', 'Combat'),
         FileTab('map', 'Map', fills: true),
-        FileTab('modules', 'More', advanced: true),
+        FileTab('modules', 'More'),
       ];
 
   @override
@@ -124,10 +124,9 @@ final class DemoEditor extends FileEditor {
             ),
           ]),
         ),
-        if (file.advanced)
-          SettingGroup(file, label: 'Identity', paths: const <String>[r'$.tags'], rows: () => <Widget>[
-            SettingRow(file, r'$.tags', wide: true, control: (String id) => LinesField(id: id, label: 'Tags', lines: _strings(file.at(r'$.tags')), onChanged: (List<String> tags) => file.edit(r'$.tags', tags.isEmpty ? null : tags, step: 'change tags', coalesce: r'$.tags'))),
-          ]),
+        SettingGroup(file, label: 'Identity', paths: const <String>[r'$.tags'], rows: () => <Widget>[
+          SettingRow(file, r'$.tags', wide: true, control: (String id) => LinesField(id: id, label: 'Tags', lines: _strings(file.at(r'$.tags')), onChanged: (List<String> tags) => file.edit(r'$.tags', tags.isEmpty ? null : tags, step: 'change tags', coalesce: r'$.tags'))),
+        ]),
       ]);
 
   Widget _look(FileContext file) => StyledBox(children: <Widget>[
@@ -136,7 +135,7 @@ final class DemoEditor extends FileEditor {
           ItemRow(file, r'$.equipment.head', label: 'Head', counted: false),
         ]),
         SettingGroup(file, label: 'Modules', startsOpen: true, paths: const <String>[r'$.modules["animus:look-close"]'], rows: () => <Widget>[ModuleRows(file, 'animus:look-close', label: 'Look close')]),
-        if (file.advanced) SettingGroup(file, label: 'Attributes', startsOpen: true, paths: const <String>[r'$.attributes'], rows: () => <Widget>[AttributeRows(file)]),
-        if (file.advanced) SettingGroup(file, label: 'Placeholders', startsOpen: true, paths: const <String>[r'$.values'], rows: () => <Widget>[SettingPart(places: const <String>[r'$.values'], inset: true, child: KeyValueRows(file, r'$.values', label: 'Values', profileOf: (String _) => FieldProfile.guiText))]),
+        SettingGroup(file, label: 'Attributes', startsOpen: true, paths: const <String>[r'$.attributes'], rows: () => <Widget>[AttributeRows(file)]),
+        SettingGroup(file, label: 'Placeholders', startsOpen: true, paths: const <String>[r'$.values'], rows: () => <Widget>[SettingPart(places: const <String>[r'$.values'], inset: true, child: KeyValueRows(file, r'$.values', label: 'Values', profileOf: (String _) => FieldProfile.guiText))]),
       ]);
 }

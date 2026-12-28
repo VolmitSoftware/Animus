@@ -126,7 +126,7 @@ class _SkinRowState extends State<SkinRow> {
       read: (Editor editor) => worn == null
           ? (null, null, false)
           : (editor.store.libraryEntry(DocumentKind.skin, worn), editor.store.document(DocumentKind.skin, worn), editor.session != null),
-      also: (_file.key, _file.part(r'$'), widget.values, _file.problemsAt(r'$.skin').map((Diagnostic each) => each.message).join('\n'), _file.advanced, _file.phone, _choosing, _signing),
+      also: (_file.key, _file.part(r'$'), widget.values, _file.problemsAt(r'$.skin').map((Diagnostic each) => each.message).join('\n'), _file.phone, _choosing, _signing),
       builder: (BuildContext context, Editor editor, (LibraryEntry?, AnimusDocument?, bool) now) => _row(editor, own: own, from: own == null ? from : null, worn: worn, entry: now.$1, skin: now.$2),
     );
   }
@@ -136,7 +136,7 @@ class _SkinRowState extends State<SkinRow> {
     final bool canSign = unsigned && SkinWork(editor).canSign(skin);
     final List<Widget> tools = <Widget>[
       if (canSign) Button.outline(label: 'Sign', loadingLabel: 'Signing', semanticLabel: 'Sign the skin', size: ButtonSize.sm, loading: _signing, onPressed: () => unawaited(_sign(skin))),
-      if (entry != null && _file.advanced) IconButton(icon: ArcaneIcon.arrowUpRight(size: IconSize.sm), tooltip: 'Open ${entry.name}', size: ButtonSize.iconSm, onPressed: () => _file.open(DocumentKind.skin, entry.id)),
+      if (entry != null) IconButton(icon: ArcaneIcon.arrowUpRight(size: IconSize.sm), tooltip: 'Open ${entry.name}', size: ButtonSize.iconSm, onPressed: () => _file.open(DocumentKind.skin, entry.id)),
       if (own != null) IconButton(icon: ArcaneIcon.x(size: IconSize.sm), tooltip: 'Take the skin off', size: ButtonSize.iconSm, onPressed: () => _file.edit(r'$.skin', null, step: 'take the skin off')),
     ];
     return StyledBox(children: <Widget>[
@@ -164,7 +164,7 @@ class _SkinRowState extends State<SkinRow> {
             _skin
           ], children: <Widget>[
             if (worn != null) Face.skin(worn, texture: entry?.summary.texture) else Face(uuid: asString(widget.values.own['uuid'])),
-            StyledBox.text(_named(worn, entry), tag: BoxTag.span, title: worn != null && _file.advanced ? worn : null, styles: const <BoxStyle>[_name]),
+            StyledBox.text(_named(worn, entry), tag: BoxTag.span, title: worn, styles: const <BoxStyle>[_name]),
           ]),
           StyledBox(styles: const <BoxStyle>[
             _whole
@@ -186,7 +186,7 @@ class _SkinRowState extends State<SkinRow> {
   }
 
   String _named(String? worn, LibraryEntry? entry) {
-    if (worn != null) return entry?.name ?? (_file.advanced ? 'Not in this workspace, ${worn.length > 12 ? worn.substring(0, 12) : worn}' : 'A skin that is not in this workspace');
+    if (worn != null) return entry?.name ?? 'Not in this workspace, ${worn.length > 12 ? worn.substring(0, 12) : worn}';
     if (_file.kind == DocumentKind.group) return 'Not set';
     final String? account = skinAccountOf(widget.values.json);
     return account == null ? 'Default: ${vanillaDefaultSkin(asString(widget.values.own['uuid'])).label}' : 'From its name: $account';
@@ -212,7 +212,7 @@ class SkinOptions extends StatelessWidget implements SettingPlace {
             final String id => editor.store.document(DocumentKind.skin, id),
           },
         ),
-        also: (file.key, file.part(r'$'), values, file.advanced, file.found, file.phone, file.wanted),
+        also: (file.key, file.part(r'$'), values, file.found, file.phone, file.wanted),
         builder: (BuildContext context, Editor editor, (AnimusDocument?,) now) => _SkinOptions(file, values, now.$1),
       );
 }
@@ -260,7 +260,6 @@ class _SkinOptions extends StatelessWidget {
   List<Widget> _rows() {
     final JsonMap module = asMap(asMap(values.json['modules'])[skinModuleKey]);
     final bool follows = module['refresh'] == true, byName = module['fromName'] == true;
-    final bool ofPlayer = asMap(skin?.json)['player'] is String;
     final String? block = skin == null ? null : skinEditBlock(skin!.json);
     return <Widget>[
       if (skin != null)
@@ -300,8 +299,8 @@ class _SkinOptions extends StatelessWidget {
         beside: false,
         options: const <Pick<String>>[Pick<String>('survival', 'Survival'), Pick<String>('creative', 'Creative'), Pick<String>('adventure', 'Adventure'), Pick<String>('spectator', 'Spectator')],
       ),
-      if (module['refresh'] != null || ofPlayer || file.advanced) _ModuleSwitch(file, values, 'refresh', on: follows),
-      if (module['fromName'] != null || values.json['skin'] == null || file.advanced) _ModuleSwitch(file, values, 'fromName', on: byName),
+      _ModuleSwitch(file, values, 'refresh', on: follows),
+      _ModuleSwitch(file, values, 'fromName', on: byName),
     ];
   }
 

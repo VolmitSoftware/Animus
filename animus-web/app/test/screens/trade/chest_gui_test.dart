@@ -13,7 +13,7 @@ void main() {
   tearDown(() => page.close());
 
   JsonMap json([String id = 'town:board']) => page.json(DocumentKind.inventory, id)! as JsonMap;
-  Future<void> open({String at = board, double width = 1440, double height = 900}) async => page = await TestPage.open(at: at, files: townFiles(), advanced: true, width: width, height: height);
+  Future<void> open({String at = board, double width = 1440, double height = 900}) async => page = await TestPage.open(at: at, files: townFiles(), width: width, height: height);
   Future<void> tap(String button) async {
     page.driver.button(button).tap();
     await page.settle();
@@ -251,7 +251,6 @@ void main() {
       files: townFiles(<String, Object?>{
         'gui/inventories/town/framed.json': <String, Object?>{'schemaVersion': 1, 'revision': 1, 'preset': 'shop-frame', 'title': 'Framed'},
       }),
-      advanced: true,
     );
     page.driver.text(RegExp('Uses the preset shop-frame')).mustExist();
     await tap('Remove preset');

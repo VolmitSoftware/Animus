@@ -50,7 +50,7 @@ LibraryRow entryRow(String workspaceId, LibraryEntry entry, {Map<String, List<St
       DocumentKind.hologram => _hologramLine(entry.summary),
       _ => null,
     },
-    advancedMeta: entry.id,
+    path: entry.id,
     badges: <LibraryBadge>[
       if (entry.stale) const LibraryBadge('Changed on server', tone: WorkTone.warning) else if (draft != null) LibraryBadge(draft, tone: WorkTone.accent),
       if (spawned == false) const LibraryBadge('Despawned'),

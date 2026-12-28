@@ -158,7 +158,6 @@ class LiveSession implements ServerLibrary {
   final List<LiveListener> _listeners = <LiveListener>[];
   final List<StreamSubscription<Object?>> _subscriptions = <StreamSubscription<Object?>>[];
   final StreamController<LiveNotice> _notices = StreamController<LiveNotice>.broadcast(sync: true);
-  final StreamController<List<DocumentRef>> _arrivals = StreamController<List<DocumentRef>>.broadcast(sync: true);
   final StreamController<List<UpdatedFile>> _updates = StreamController<List<UpdatedFile>>.broadcast(sync: true);
   late final DocumentLoader _loader;
   final ServerCatalog _catalog = ServerCatalog();
@@ -200,9 +199,6 @@ class LiveSession implements ServerLibrary {
   ConnectionPhase _lastPhase = ConnectionPhase.offline;
 
   Stream<LiveNotice> get notices => _notices.stream;
-
-  /// Documents the server gained while paired, one list per piece of news.
-  Stream<List<DocumentRef>> get arrivals => _arrivals.stream;
 
   /// Files that somebody else wrote, told right before the workspace takes
   /// them over.
@@ -316,7 +312,6 @@ class LiveSession implements ServerLibrary {
     }
     await owner.release();
     await _notices.close();
-    await _arrivals.close();
     await _updates.close();
   }
 

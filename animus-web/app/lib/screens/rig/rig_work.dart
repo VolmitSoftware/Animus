@@ -6,7 +6,7 @@ import 'package:block_stage/block_stage.dart' show StageHit, StageThing, Vector3
 
 import '../../frame/editor_scope.dart' hide Place;
 import '../../frame/file/file_editor.dart' show FileContext;
-import '../../logic/diagnostic_text.dart' show problemSentence;
+import '../../logic/diagnostic_text.dart' show diagnosticSentence;
 import '../../logic/gui/gui_json.dart' show JsonStep, asDouble, asMap;
 import '../../logic/motion/movement.dart' show MovementSettings, maximumSpeed;
 import '../../logic/motion/place.dart';
@@ -275,7 +275,7 @@ final class RigWork {
 
   static String _why(AnimusDocument? document) {
     final Diagnostic? first = document?.diagnostics.where((Diagnostic each) => each.severity == DiagnosticSeverity.error).firstOrNull;
-    return first == null ? '' : '. ${problemSentence(first, document!.kind, advanced: true)}';
+    return first == null ? '' : '. ${diagnosticSentence(first)}';
   }
 
   /// Takes [clip] from its start, at rest, or where the playhead is.

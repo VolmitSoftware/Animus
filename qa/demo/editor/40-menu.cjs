@@ -1,9 +1,9 @@
-// The holographic menu editor, opened from the Library in Advanced: turns Play
+// The holographic menu editor, opened from the Library: turns Play
 // off, picks the market button on the stage, moves it, gives it a hover growth
 // and a click sound, and turns Play on again.
 // Fake server data: --data=test/fixtures/gui_editors (from animus-web/app/).
 module.exports = async (L) => {
-  const {film: f, page, h} = await L.pairedSession('40-menu', {mode: 'advanced'});
+  const {film: f, page, h} = await L.pairedSession('40-menu');
   await page.waitForTimeout(1200);
   f.mark();
   await h.pause(300);

@@ -40,14 +40,13 @@ void main() {
     expect(lengthText(1200), '1 min');
   });
 
-  test('Simple facts carry no jargon; the rest wait for Advanced', () {
+  test('facts carry no jargon', () {
     final Recording recording = Recording.parse(json)!;
     final List<RecordingFact> facts = recordingFacts(recording, RecordingSummary.of(recording, '$json'));
-    final List<String> simple = <String>[for (final RecordingFact fact in facts) if (!fact.advanced) fact.label];
-    expect(simple, <String>['Length', 'Events', 'World']);
     final Map<String, String> all = <String, String>{for (final RecordingFact fact in facts) fact.label: fact.value};
     expect(all['Length'], '4 s');
     expect(all['Events'], '2 arm swings, 2 item changes');
+    expect(all, contains('World'));
     expect(all['Frame gap'], '0.1 s');
     expect(all['Starts at'], '100.5, 64, -20.5, facing 90');
     expect(all['Version'], '3');

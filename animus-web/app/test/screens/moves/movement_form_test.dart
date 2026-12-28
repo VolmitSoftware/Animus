@@ -7,11 +7,10 @@ import 'moves.dart';
 
 const String navigation = 'animus:navigation', map = 'route-map-npc';
 
-Future<TestPage> openNpc({JsonMap modules = const <String, Object?>{}, JsonMap more = const <String, Object?>{}, JsonMap files = const <String, Object?>{}, bool advanced = false, double width = 1440}) async {
+Future<TestPage> openNpc({JsonMap modules = const <String, Object?>{}, JsonMap more = const <String, Object?>{}, JsonMap files = const <String, Object?>{}, double width = 1440}) async {
   final TestPage page = await TestPage.open(
     files: filesOf(<String, Object?>{'npcs/town/baker.json': npcOf('Baker', modules: modules, more: more), ...files}),
     at: '/npc/town%2Fbaker?tab=movement',
-    advanced: advanced,
     width: width,
   );
   await page.placeMap(map, width: 640, height: 360);
@@ -111,24 +110,18 @@ void main() {
   });
 
   for (final (String kind, String button, String key) in const <(String, String, String)>[('Route', 'Route', 'route'), ('Recording', 'Recording', 'recording')]) {
-    test('$kind takes an id that only the server has in Advanced, and says so', () async {
-      for (final bool advanced in const <bool>[true, false]) {
-        final TestPage page = await openNpc(files: <String, Object?>{'routes/market.json': routeOf(3), 'recordings/dance.json': recordingOf('dance')}, advanced: advanced);
-        await choose(page, 'Moves', kind);
-        page.driver.button(RegExp('^$button, ')).tap();
-        await page.settle();
-        if (advanced) {
-          page.driver.focused.edit('harbor');
-          await page.settle();
-          page.driver.focused.press('Enter');
-          await page.settle();
-          expect(walk(page)[key], 'harbor');
-          page.driver.text(RegExp('ot in this workspace')).mustExist();
-        } else {
-          page.driver.dialog().role('combobox').mustBeGone();
-        }
-        await page.close();
-      }
+    test('$kind takes an id that only the server has, and says so', () async {
+      final TestPage page = await openNpc(files: <String, Object?>{'routes/market.json': routeOf(3), 'recordings/dance.json': recordingOf('dance')});
+      await choose(page, 'Moves', kind);
+      page.driver.button(RegExp('^$button, ')).tap();
+      await page.settle();
+      page.driver.focused.edit('harbor');
+      await page.settle();
+      page.driver.focused.press('Enter');
+      await page.settle();
+      expect(walk(page)[key], 'harbor');
+      page.driver.text(RegExp('ot in this workspace')).mustExist();
+      await page.close();
     });
   }
 
@@ -180,7 +173,7 @@ void main() {
   });
 
   test('riding another NPC is written once that NPC is picked', () async {
-    final TestPage page = await openNpc(files: <String, Object?>{'npcs/town/horse.json': npcOf('Horse')}, advanced: true);
+    final TestPage page = await openNpc(files: <String, Object?>{'npcs/town/horse.json': npcOf('Horse')});
     page.driver.button(RegExp('^Rides on')).tap();
     await page.settle();
     await choose(page, 'Vehicle', 'An NPC');
@@ -200,7 +193,7 @@ void main() {
   test('a seat beside riding takes the sneak click, and says when both want the same', () async {
     final TestPage page = await openNpc(modules: <String, Object?>{
       'animus:riding': <String, Object?>{'enabled': true}
-    }, advanced: true);
+    });
     page.driver.button(RegExp('^Seat for players')).tap();
     await page.settle();
     page.driver.flip('Players sit');
@@ -211,11 +204,8 @@ void main() {
     await page.close();
   });
 
-  test('walking numbers stand in Advanced only', () async {
+  test('walking is switched off in its group', () async {
     final TestPage page = await openNpc(modules: ownPoints);
-    expect(page.driver.button(RegExp('^Walking')).exists, isFalse);
-    page.driver.role('radiogroup', 'Mode').choose('Advanced');
-    await page.settle();
     page.driver.button(RegExp('^Walking')).tap();
     await page.settle();
     page.driver.flip('Moving');
@@ -273,8 +263,8 @@ void main() {
     await page.close();
   });
 
-  for (final (double width, bool advanced) in <(double, bool)>[(1440, false), (1440, true), (390, false), (390, true)]) {
-    test('every control has a name at ${width.round()} px${advanced ? ', advanced' : ''}', () async {
+  for (final double width in <double>[1440, 390]) {
+    test('every control has a name at ${width.round()} px', () async {
       final TestPage page = await openNpc(
         modules: <String, Object?>{
           ...ownPoints,
@@ -287,10 +277,9 @@ void main() {
           },
           'animus:seat': <String, Object?>{'enabled': true},
         },
-        advanced: advanced,
         width: width,
       );
-      for (final String group in <String>['Route settings', 'Pauses', if (advanced) ...<String>['Walking', 'Rides on', 'Seat for players']]) {
+      for (final String group in <String>['Route settings', 'Pauses', 'Walking', 'Rides on', 'Seat for players']) {
         page.driver.button(RegExp('^$group')).tap();
         await page.settle();
       }

@@ -58,11 +58,9 @@ final class FileReveal {
     final DocumentRoute route = _editor.file!;
     final SettingEntry? entry = entryAt(file.settings, wanted);
     if (entry != null) {
-      final bool hidden = entry.advanced && !file.advanced;
       final bool left = file.finding && !file.found!.has(wanted);
-      if (hidden || left || _editor.view.dockDrawer) {
+      if (left || _editor.view.dockDrawer) {
         _editor.view.change(() {
-          if (hidden) file.state.showsAdvanced = true;
           if (left) {
             file.state.find = '';
             file.state.onlySet = false;
@@ -111,13 +109,10 @@ final class FileReveal {
     _editor.reveal.shown(place.$1);
   }
 
-  /// A place without a row of its own is shown in the code, which Simple does
-  /// not have.
+  /// A place without a row of its own is shown in the code.
   void _code(FileContext file) {
     final DocumentRoute route = _editor.file!;
-    if (!_editor.advanced) {
-      _editor.reveal.shown(null);
-    } else if (route.view != ViewMode.code && route.view != ViewMode.split) {
+    if (route.view != ViewMode.code && route.view != ViewMode.split) {
       _editor.go(route.withView(ViewMode.code), replace: true);
     }
   }

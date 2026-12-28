@@ -237,7 +237,7 @@ class _NamedAnimations extends StatelessWidget {
               beside: false,
               value: id,
               options: <Pick<String>>[
-                for (final String each in own) Pick<String>(each, nameOfAnimation(open.editor, each), detail: rig.advanced ? each : null),
+                for (final String each in own) Pick<String>(each, nameOfAnimation(open.editor, each), detail: each),
                 if (!own.contains(id)) Pick<String>(id, shown, detail: foreign ? 'Other rig' : 'Missing'),
               ],
               onChanged: (String next) => edits.setName(name, next),

@@ -44,7 +44,7 @@ NpcListItem _item(String workspaceId, LibraryEntry entry) {
       title: base.title,
       // An NPC with no readable name is told apart by where it stands.
       meta: npcLine(entry.summary, place: needsPath(entry.kind, entry.name)),
-      advancedMeta: <String>['npcs/${entry.id}', if (tags.isNotEmpty) tags.join(', ')].join(' · '),
+      path: <String>['npcs/${entry.id}', if (tags.isNotEmpty) tags.join(', ')].join(' · '),
       badges: base.badges,
       tags: base.tags,
       href: base.href,

@@ -121,7 +121,7 @@ class FromGroupsPart extends StatelessWidget implements SettingPlace {
         for (final EffectiveRow row in rows)
           WorkProperty(
             label: _label(row.path),
-            tip: file.advanced ? row.path : null,
+            tip: row.path,
             control: StyledBox.text(_shown(row), tag: BoxTag.span, title: _shown(row), styles: const <BoxStyle>[_value]),
             tools: <Widget>[
               Button.ghost(label: 'Open ${row.source}', semanticLabel: 'Open ${row.source}, which sets ${inSentence(_label(row.path))}', size: ButtonSize.sm, onPressed: () => file.open(DocumentKind.group, row.source)),

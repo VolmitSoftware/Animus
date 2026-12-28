@@ -32,13 +32,12 @@ final class OpenFile {
     if (document == null) return null;
     final FileReport report = _editor.reports.of(document);
     final FileState state = _editor.view.fileState('${route.kind.wireName}:${route.documentId}');
-    final bool advanced = _editor.advanced || state.showsAdvanced;
-    final Object inputs = (identityHashCode(document), identityHashCode(report), advanced, _editor.phone, state.find, state.onlySet, _tabOf(route), identityHashCode(_editor.names.schemas));
+    final Object inputs = (identityHashCode(document), identityHashCode(report), _editor.phone, state.find, state.onlySet, _tabOf(route), identityHashCode(_editor.names.schemas));
     if (inputs == _inputs) return _kept;
     _inputs = inputs;
     final FileEditor editor = _editor.editorOf(route.kind);
     final FoundSettings? found = _found(editor, state, document);
-    final FileContext plain = FileContext(editor: _editor, document: document, report: report, settings: editor.settings, advanced: advanced, phone: _editor.phone, found: found);
+    final FileContext plain = FileContext(editor: _editor, document: document, report: report, settings: editor.settings, phone: _editor.phone, found: found);
     final FileTab? tab = _pick(formTabs(plain), _tabOf(route));
     return _kept = tab == null ? plain : plain.onTab(tab);
   }
@@ -66,12 +65,8 @@ final class OpenFile {
   static FileTab? _pick(List<FileTab> tabs, String? slug) => tabs.where((FileTab each) => each.slug == slug).firstOrNull ?? tabs.firstOrNull;
 }
 
-/// The tabs of the form that show now: Advanced ones too when the mode or
-/// "Show" on the file asks for them.
-List<FileTab> formTabs(FileContext file) => <FileTab>[
-      for (final FileTab tab in file.editor.editorOf(file.kind).tabs(file))
-        if (!tab.advanced || file.advanced) tab,
-    ];
+/// The tabs of the form.
+List<FileTab> formTabs(FileContext file) => file.editor.editorOf(file.kind).tabs(file);
 
 /// The tabs of the dock with Problems at the end.
 List<DockTab> dockTabs(FileContext file) => <DockTab>[...file.editor.editorOf(file.kind).dock(file), problemsTab];

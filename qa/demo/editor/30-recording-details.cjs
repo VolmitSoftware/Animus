@@ -1,5 +1,5 @@
 // A recording's page: rewrites gate-walk's description, adds a tag, sets its
-// default playback, then reads the recorded facts in Advanced.
+// default playback, then reads the recorded facts.
 // Fake server data: --data=../../qa/demo/editor/fixtures/town-deep (from animus-web/app/).
 module.exports = async (L) => {
   const {film: f, page, h} = await L.pairedSession('30-recording-details', {path: '/recordings'});
@@ -18,7 +18,6 @@ module.exports = async (L) => {
   await h.key('Escape', 300);
   await h.click(rec.getByRole('radio', {name: 'Back and forth', exact: true}), {after: 900});
   await h.result(1500);
-  await h.mode('advanced');
   await h.click(rec.getByRole('button', {name: /^Facts/}), {ox: 0.3, after: 900});
   await h.moveTo(rec.getByRole('button', {name: /^Facts/}), {ox: 0.75, oy: 3});
   await h.result(2000);

@@ -12,7 +12,7 @@ const {execSync} = require('node:child_process');
 module.exports = async (L) => {
   const down = process.env.ANIMUS_LINK_DOWN, up = process.env.ANIMUS_LINK_UP;
   if (!down || !up) throw new Error('44-live-bar needs ANIMUS_LINK_DOWN and ANIMUS_LINK_UP');
-  const {film: f, page, h} = await L.pairedSession('44-live-bar', {real: true, mode: 'advanced'});
+  const {film: f, page, h} = await L.pairedSession('44-live-bar', {real: true});
   const connection = page.getByRole('main').getByRole('group', {name: 'Connection'});
   await connection.waitFor();
   await page.mouse.move(f.pos.x, f.pos.y);

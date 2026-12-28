@@ -64,7 +64,7 @@ class SourceStep extends StatelessWidget {
       _list('Import from', <Widget>[
         for (final ImportSource each in ImportSource.values)
           if (!each.onServer) _row(each),
-        if (workspaceId != null && editor.advanced) WorkRow(id: 'import-gloss', name: 'Gloss bundle', leading: ArcaneIcon.package(size: IconSize.sm), onTap: () => unawaited(editor.actions.importGloss())),
+        if (workspaceId != null) WorkRow(id: 'import-gloss', name: 'Gloss bundle', leading: ArcaneIcon.package(size: IconSize.sm), onTap: () => unawaited(editor.actions.importGloss())),
       ]),
       WorkHeading(_onServer, tag: BoxTag.h3, actions: <Widget>[
         if (blocked) Button.outline(label: desk.paired ? 'Pair again' : 'Pair a server', size: ButtonSize.sm, onPressed: () => pairFor(editor, CitizensRoute(workspaceId: workspaceId), serverId: desk.paired ? desk.server.server?.id : null)),
@@ -243,23 +243,22 @@ class FilesStep extends StatelessWidget {
             Button.outline(label: 'Pair again', size: ButtonSize.sm, onPressed: () => pairFor(editor, editor.route, serverId: server.id)),
         ],
       ),
-      if (editor.advanced)
-        WorkProperty(
+      WorkProperty(
+        label: 'On collision',
+        controlId: 'import-collision',
+        tip: 'What the server does with an NPC of this save that is installed already.',
+        tipHref: Docs.liveImports.url,
+        control: ChoiceField<String>(
+          id: 'import-collision',
           label: 'On collision',
-          controlId: 'import-collision',
-          tip: 'What the server does with an NPC of this save that is installed already.',
-          tipHref: Docs.liveImports.url,
-          control: ChoiceField<String>(
-            id: 'import-collision',
-            label: 'On collision',
-            value: desk.server.mode,
-            beside: false,
-            disabled: _busy,
-            options: const <Pick<String>>[Pick<String>('reject', 'Refuse'), Pick<String>('replace', 'Replace the earlier import'), Pick<String>('duplicate', 'Install a second copy')],
-            onChanged: (String mode) => desk.editServer(() => desk.server.mode = mode),
-          ),
+          value: desk.server.mode,
+          beside: false,
+          disabled: _busy,
+          options: const <Pick<String>>[Pick<String>('reject', 'Refuse'), Pick<String>('replace', 'Replace the earlier import'), Pick<String>('duplicate', 'Install a second copy')],
+          onChanged: (String mode) => desk.editServer(() => desk.server.mode = mode),
         ),
-      if (editor.advanced && desk.server.mode == 'duplicate')
+      ),
+      if (desk.server.mode == 'duplicate')
         WorkProperty(
           label: 'Copy label',
           controlId: 'import-copy-label',

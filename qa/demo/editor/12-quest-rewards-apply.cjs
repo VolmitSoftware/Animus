@@ -1,4 +1,4 @@
-// Sets quest rewards (Advanced), previews the finish in the journal, then checks and
+// Sets quest rewards, previews the finish in the journal, then checks and
 // applies the new quest to the server from the Server tab.
 // Needs a real server (ANIMUS_PAIR_LINK) with the town stage's town/baker. Quest rewards with
 // experience need apply:commands, which a console pairing has. The applied quest stays on the

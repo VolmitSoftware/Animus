@@ -63,8 +63,7 @@ class CastTop extends StatelessWidget {
           (id: chosenWorld, label: 'World', options: <FilterOption>[for (final String each in npcWorlds(items)) (id: each, label: each)]),
         ],
         tags: <FilterOption>[
-          if (editor.advanced)
-            for (final (String tag, int count) in npcTopTags(items, limit: 200)) (id: tag, label: '$tag ($count)'),
+          for (final (String tag, int count) in npcTopTags(items, limit: 200)) (id: tag, label: '$tag ($count)'),
         ],
       ),
       IconButton(icon: ArcaneIcon.plus(size: IconSize.sm), size: ButtonSize.iconSm, tooltip: 'New NPC', onPressed: () => editor.actions.newFile(NewFile(kind: DocumentKind.npc, folder: folder))),

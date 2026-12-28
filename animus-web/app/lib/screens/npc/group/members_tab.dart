@@ -45,7 +45,7 @@ class MembersTab extends StatelessWidget {
   final FileContext file;
 
   @override
-  Widget build(BuildContext context) => TabColumn(<Widget>[
+  Widget build(BuildContext context) => TabColumn(file, <Widget>[
         LooseRows(
           file,
           group: _first,
@@ -108,10 +108,10 @@ class _MembersState extends State<_Members> {
   static const BoxStyle _long = BoxStyle(display: BoxDisplay.flex, direction: FlexDirection.column, height: Length.px(480));
 
   @override
-  Widget build(BuildContext context) => Watch<(Object?, int, bool)>(
-        read: (Editor editor) => (editor.store.workspace?.documents, editor.store.libraryRevisionOf(DocumentKind.npc), editor.advanced),
+  Widget build(BuildContext context) => Watch<(Object?, int)>(
+        read: (Editor editor) => (editor.store.workspace?.documents, editor.store.libraryRevisionOf(DocumentKind.npc)),
         also: (widget.group, _picked, _adding),
-        builder: (BuildContext context, Editor editor, (Object?, int, bool) now) => _list(editor),
+        builder: (BuildContext context, Editor editor, (Object?, int) now) => _list(editor),
       );
 
   void _remove(Editor editor, List<String> ids) {
@@ -163,7 +163,7 @@ class _MembersState extends State<_Members> {
       id: id,
       name: entry?.name ?? id,
       leading: entry == null ? null : FileFace(entry, size: 20),
-      marks: <Widget>[if (entry != null) RowFact(<String>[?npcLine(entry.summary), if (editor.advanced) id].join(', '))],
+      marks: <Widget>[if (entry != null) RowFact(<String>[?npcLine(entry.summary), id].join(', '))],
       onTap: () => editor.actions.open(DocumentKind.npc, id),
       menu: <ArcaneMenuItem>[
         MenuItemAction(label: 'Open', onSelect: () => editor.actions.open(DocumentKind.npc, id)),

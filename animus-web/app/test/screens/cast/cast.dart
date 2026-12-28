@@ -39,10 +39,9 @@ JsonMap npcOf(String id, {String? name, String folder = 'town', String type = 'm
     };
 
 /// A workspace with one NPC, town/guard, open at [tab].
-Future<TestPage> openGuard({JsonMap more = const <String, Object?>{}, String type = 'minecraft:player', JsonMap files = const <String, Object?>{}, String tab = 'basics', bool advanced = false, double width = 1440}) => TestPage.open(
+Future<TestPage> openGuard({JsonMap more = const <String, Object?>{}, String type = 'minecraft:player', JsonMap files = const <String, Object?>{}, String tab = 'basics', double width = 1440}) => TestPage.open(
       files: filesOf(<String, Object?>{'npcs/town/guard.json': npcOf('guard', type: type, more: more), ...files}),
       at: '/npc/town%2Fguard?tab=$tab',
-      advanced: advanced,
       width: width,
     );
 

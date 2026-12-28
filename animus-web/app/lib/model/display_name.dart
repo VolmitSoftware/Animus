@@ -1,7 +1,7 @@
 /// The name a person reads for a document in lists, headings, pickers,
 /// Search and notices: its plain name when that holds a letter or digit,
 /// "Unnamed NPC" for an NPC without one, otherwise the last part of its id
-/// in words ("gloss:spawn-icon" reads "Spawn icon"). Ids stay in Advanced.
+/// in words ("gloss:spawn-icon" reads "Spawn icon").
 library;
 
 import '../logic/words.dart';

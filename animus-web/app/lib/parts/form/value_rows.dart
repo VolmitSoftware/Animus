@@ -87,7 +87,7 @@ class KeyValueRows extends StatelessWidget implements SettingPlace {
         if (at >= 0) file.state.pages[_full] = at ~/ rowsPerPage;
         return (file.state.open[_json] ?? false, math.min(file.state.pages[_full] ?? 0, math.max(0, (shown.length - 1) ~/ rowsPerPage)));
       },
-      also: (file.key, JsonPart(value), file.problemsAt(path).length, file.advanced, file.found, keys?.join(' ')),
+      also: (file.key, JsonPart(value), file.problemsAt(path).length, file.found, keys?.join(' ')),
       builder: (BuildContext context, Editor editor, (bool, int) now) => _rows(editor, value, shown, asJson: now.$1, page: now.$2),
     );
   }

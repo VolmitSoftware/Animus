@@ -122,14 +122,14 @@ void main() {
       expect(blank.row.title, 'Unnamed NPC');
       expect(blank.row.href, '#/workspace/ws-npc/npc/harbor%2Flamplighter');
       expect(blank.row.meta, 'Villager, harbor at 30, 64, 6');
-      expect(blank.row.advancedMeta, startsWith('npcs/harbor/lamplighter'), reason: 'Advanced keeps the path');
+      expect(blank.row.path, startsWith('npcs/harbor/lamplighter'));
     });
 
-    test('the Advanced line holds the file path and tags', () async {
+    test('the path line holds the file path and tags', () async {
       final List<NpcListItem> items = await _items();
-      expect(items.firstWhere((NpcListItem item) => item.id == 'town/guard-north').row.advancedMeta, 'npcs/town/guard-north · guard, patrol');
-      expect(items.firstWhere((NpcListItem item) => item.id == 'crier').row.advancedMeta, 'npcs/crier · herald');
-      expect(items.firstWhere((NpcListItem item) => item.id == 'harbor/dockhand').row.advancedMeta, 'npcs/harbor/dockhand');
+      expect(items.firstWhere((NpcListItem item) => item.id == 'town/guard-north').row.path, 'npcs/town/guard-north · guard, patrol');
+      expect(items.firstWhere((NpcListItem item) => item.id == 'crier').row.path, 'npcs/crier · herald');
+      expect(items.firstWhere((NpcListItem item) => item.id == 'harbor/dockhand').row.path, 'npcs/harbor/dockhand');
     });
 
     test('rows of server NPCs not read yet come from their catalog summaries', () {

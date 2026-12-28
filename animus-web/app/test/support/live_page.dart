@@ -30,7 +30,6 @@ final class LivePage {
     ServerToken? withToken,
     double width = 1440,
     double height = 900,
-    bool advanced = false,
     FileEditor Function(DocumentKind kind) editorOf = editors,
     SlotRegistry<Widget>? slots,
     Map<String, Object?>? features,
@@ -44,7 +43,6 @@ final class LivePage {
       workspace: 'server-${profile.id}',
       width: width,
       height: height,
-      advanced: advanced,
       editorOf: editorOf,
       slots: slots,
       hostOf: (String address, WorkspaceRecords records) {

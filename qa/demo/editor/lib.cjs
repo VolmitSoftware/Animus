@@ -371,11 +371,6 @@ function human(film) {
       if (await back.count()) await h.click(back, {after: 500, noReveal: true});
       await h.click(film.page.getByRole('tabpanel', {name: 'Library'}).getByRole('button', {name: startsWith(label)}), {after});
     },
-    /** Switches the Mode in the toolbar (simple or advanced). */
-    async mode(mode, {after = 900} = {}) {
-      const label = mode === 'advanced' ? 'Advanced' : 'Simple';
-      await h.click(film.page.getByRole('radio', {name: label, exact: true}), {after, noReveal: true});
-    },
     /** The closing caption: one line naming what changed, held for [ms]. */
     async caption(text, ms = 3000) {
       await film.page.evaluate(CAPTION, text);
@@ -391,10 +386,9 @@ function human(film) {
  * server's Overview (or [path] under the workspace, such as /list/shop), online and
  * with no toasts. The catalog lists every document, so nothing needs opening first.
  */
-async function pairedSession(id, {path: sub = '', mode = 'simple', real = false} = {}) {
+async function pairedSession(id, {path: sub = '', real = false} = {}) {
   if (!real) await resetFake();
   const film = await session({id});
-  if (mode === 'advanced') await film.context.addInitScript(() => { try { localStorage.setItem('animus.mode', 'advanced'); } catch (e) {} });
   await pair(film.setup, real ? {code: pairCodeFromEnv()} : {});
   const ws = await workspaceHash(film.setup);
   const page = await film.start(`${SITE}/${ws}${sub}`);
@@ -438,12 +432,12 @@ async function finish(film, {closing, maxLen = null} = {}) {
 }
 
 /**
- * Quest clips (11, 12): a real server from ANIMUS_PAIR_LINK in Advanced, where New quest
+ * Quest clips (11, 12): a real server from ANIMUS_PAIR_LINK, where New quest
  * is filled on camera: the title and the giver (the town's baker). Returns once the new
  * quest is open.
  */
 async function questSession(id) {
-  const {film, page, h} = await pairedSession(id, {real: true, mode: 'advanced'});
+  const {film, page, h} = await pairedSession(id, {real: true});
   await page.mouse.move(film.pos.x, film.pos.y);
   await sleep(1200);
   film.mark();

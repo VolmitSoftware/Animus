@@ -7,7 +7,7 @@ import 'town.dart';
 
 const String welcome = '/hologram/town%3Awelcome';
 
-/// With values that Simple does not show.
+/// With values that no row of the tab Lines shows.
 const Map<String, Object?> _rich = <String, Object?>{
   'schemaVersion': 3,
   'revision': 1,
@@ -27,7 +27,7 @@ void main() {
 
   JsonMap json([String id = 'town:welcome']) => page.json(DocumentKind.hologram, id)! as JsonMap;
   List<Object?> lines() => asList(json()['lines']);
-  Future<void> open({String at = welcome, bool advanced = true, double width = 1440, Map<String, Object?> more = const <String, Object?>{}}) async => page = await TestPage.open(at: at, files: townFiles(more), advanced: advanced, width: width);
+  Future<void> open({String at = welcome, double width = 1440, Map<String, Object?> more = const <String, Object?>{}}) async => page = await TestPage.open(at: at, files: townFiles(more), width: width);
   Future<void> tap(Pattern button) async {
     page.driver.button(button).tap();
     await page.settle();
@@ -79,22 +79,8 @@ void main() {
     expect(lines(), hasLength(7));
   });
 
-  test('should offer only text and items in Simple', () async {
-    await open(advanced: false);
-    await tap('Add another kind of line');
-    page.driver.menuItem('Item').mustExist();
-    page.driver.menuItem('Entity').mustBeGone();
-    page.driver.tab('Style').mustBeGone();
-  });
-
-  test('should keep in Simple what only Advanced shows', () async {
-    await open(advanced: false, more: <String, Object?>{'gui/holograms/town/welcome.json': _rich});
-    page.driver.text(RegExp('advanced settings? (is|are) set')).mustBeGone();
-    page.driver.tab('Where').tap();
-    await page.settle();
-    page.driver.text(RegExp('advanced settings? (is|are) set')).mustExist();
-    page.driver.tab('Lines').tap();
-    await page.settle();
+  test('should keep every other value when a line is edited and moved', () async {
+    await open(more: <String, Object?>{'gui/holograms/town/welcome.json': _rich});
     await first();
     await edit('Line 1', 'Harbor');
     await tap(RegExp('^More, .*Harbor'));

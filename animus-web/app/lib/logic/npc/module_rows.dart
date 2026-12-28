@@ -47,7 +47,7 @@ String unknownModuleTitle(String key) {
 }
 
 /// Whether module [key] is an importer's record of what it carried over
-/// (`citizens:review`): bookkeeping nothing runs, never an advanced setting.
+/// (`citizens:review`): bookkeeping nothing runs, never a setting.
 bool importedModule(String key) {
   final int colon = key.indexOf(':');
   return colon > 0 && _importers.containsKey(key.substring(0, colon));

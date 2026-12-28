@@ -167,8 +167,8 @@ Iterable<String> _stage(TestPlay play) sync* {
 
 String _hud(HudState hud) => <Object?>[hud.title, hud.subtitle, hud.actionBar, ...hud.bars, hud.board].join(' | ');
 
-/// The chat, in its words for one or the other editor.
-Iterable<String> _words(TestPlay play, {required bool plain}) sync* {
+/// The chat, and what is kept for the next time.
+Iterable<String> _words(TestPlay play) sync* {
   final DryRunSession session = play.session!;
   final JsonMap behavior = asMap(play.behavior!.json);
   for (final DryRunRun run in session.runs) {
@@ -180,22 +180,22 @@ Iterable<String> _words(TestPlay play, {required bool plain}) sync* {
       if (event.kind == 'choices') yield '${event.values['options']}';
     }
   }
-  if (!plain) yield '${session.state}';
+  yield '${session.state}';
 }
 
 /// Everything about one test.
 String _tested(JsonMap json, DryRunInputs inputs) {
   final AnimusDocument document = _document(DocumentKind.behavior, '${json['id']}', json);
   final bool server = json['server'] == true;
-  TestPlay play(NpcSubject? subject, {required bool plain}) =>
-      TestPlay(document, inputs, subject: subject, find: (DocumentKind kind, String id) => _files[(kind, id)], names: idDocumentName, plain: plain);
-  final TestPlay simple = play(server ? null : _body, plain: true), rigged = play(server ? null : _cart, plain: false);
+  TestPlay play(NpcSubject? subject) =>
+      TestPlay(document, inputs, subject: subject, find: (DocumentKind kind, String id) => _files[(kind, id)], names: idDocumentName);
+  final TestPlay bare = play(server ? null : _body), rigged = play(server ? null : _cart);
   return <Object?>[
-    ..._words(simple, plain: true),
-    ..._words(rigged, plain: false),
-    for (final PlayMark mark in simple.marks) '${mark.tick} ${mark.words} ${mark.tone.name}',
-    simple.length,
-    ..._stage(simple),
+    ..._words(bare),
+    ..._words(rigged),
+    for (final PlayMark mark in bare.marks) '${mark.tick} ${mark.words} ${mark.tone.name}',
+    bare.length,
+    ..._stage(bare),
     if (!server && rigged.theatre.orders.isNotEmpty) ..._stage(rigged),
   ].join('\n');
 }

@@ -49,13 +49,13 @@ final List<SettingEntry> basicsSettings = <SettingEntry>[
   const SettingEntry(r'$.position.world', 'World', tab: _tab, group: _place, words: <String>['dimension'], docs: Docs.npc),
   const SettingEntry(r'$.position', 'Position', tab: _tab, group: _place, words: <String>['location', 'coordinates', 'where', 'x y z'], tip: 'Where its feet are. Y is one above the block that it stands on.', docs: Docs.npc),
   const SettingEntry(r'$.position.yaw', 'Facing', tab: _tab, group: _place, words: <String>['yaw', 'direction', 'rotation', 'looks'], tip: '0 is south, 90 west, 180 north and -90 east.', docs: Docs.npc),
-  const SettingEntry(r'$.position.pitch', 'Head tilt', tab: _tab, group: _place, advanced: true, words: <String>['pitch', 'look up', 'look down'], tip: '-90 looks up and 90 looks down.', docs: Docs.npc, counts: _tilted),
-  const SettingEntry(r'$.groups', 'Trait groups', tab: _tab, group: _shared, advanced: true, words: <String>['template', 'inherit'], docs: Docs.groupMerge),
-  const SettingEntry(r'$.tags', 'Tags', tab: _tab, group: _shared, advanced: true, words: <String>['label'], tip: 'For finding NPCs, at most 32.', docs: Docs.npc),
-  const SettingEntry(r'$.uuid', 'UUID', tab: _tab, group: _identity, advanced: true, words: <String>['id'], docs: Docs.npc, counts: _never),
-  const SettingEntry(r'$.owner', 'Owner', tab: _tab, group: _identity, advanced: true, words: <String>['player'], tip: 'A player who can change it in the game. None for an NPC of the server.', docs: Docs.npcOwner),
-  const SettingEntry(r'$.poses', 'Named facings', tab: _tab, group: _named, advanced: true, words: <String>['pose', 'direction', 'turn'], docs: Docs.namedFacings),
-  const SettingEntry(r'$.anchors', 'Anchors', tab: _tab, group: _named, advanced: true, words: <String>['place', 'navigate', 'teleport'], docs: Docs.npcAnchors),
+  const SettingEntry(r'$.position.pitch', 'Head tilt', tab: _tab, group: _place, words: <String>['pitch', 'look up', 'look down'], tip: '-90 looks up and 90 looks down.', docs: Docs.npc, counts: _tilted),
+  const SettingEntry(r'$.groups', 'Trait groups', tab: _tab, group: _shared, words: <String>['template', 'inherit'], docs: Docs.groupMerge),
+  const SettingEntry(r'$.tags', 'Tags', tab: _tab, group: _shared, words: <String>['label'], tip: 'For finding NPCs, at most 32.', docs: Docs.npc),
+  const SettingEntry(r'$.uuid', 'UUID', tab: _tab, group: _identity, words: <String>['id'], docs: Docs.npc, counts: _never),
+  const SettingEntry(r'$.owner', 'Owner', tab: _tab, group: _identity, words: <String>['player'], tip: 'A player who can change it in the game. None for an NPC of the server.', docs: Docs.npcOwner),
+  const SettingEntry(r'$.poses', 'Named facings', tab: _tab, group: _named, words: <String>['pose', 'direction', 'turn'], docs: Docs.namedFacings),
+  const SettingEntry(r'$.anchors', 'Anchors', tab: _tab, group: _named, words: <String>['place', 'navigate', 'teleport'], docs: Docs.npcAnchors),
 ];
 
 /// Who it is and where it stands.
@@ -73,7 +73,7 @@ class BasicsTab extends StatelessWidget {
         builder: (BuildContext context, Editor editor, (Object?, Object?) now) => _tabOf(file.tidy(r'$.modules'), NpcValues(file), now.$2 as ServerBase?),
       );
 
-  Widget _tabOf(FileContext file, NpcValues values, ServerBase? base) => TabColumn(<Widget>[
+  Widget _tabOf(FileContext file, NpcValues values, ServerBase? base) => TabColumn(file, <Widget>[
         LooseRows(
           file,
           group: _first,
@@ -99,33 +99,31 @@ class BasicsTab extends StatelessWidget {
             WorldRow(file),
             PositionRow(file),
             AngleRow(file, r'$.position.yaw', compass: true),
-            if (file.advanced) AngleRow(file, r'$.position.pitch', min: -90, max: 90),
+            AngleRow(file, r'$.position.pitch', min: -90, max: 90),
           ],
         ),
-        if (file.advanced) ...<Widget>[
-          SettingGroup(
-            file,
-            label: _shared,
-            startsOpen: npcGroups(values.own).isNotEmpty || jsonStrings(values.own['tags']).isNotEmpty,
-            summary: () {
-              final List<String> names = <String>[...npcGroups(values.own), ...jsonStrings(values.own['tags'])];
-              return names.isEmpty ? 'None' : namesLine(names);
-            },
-            paths: const <String>[r'$.groups', r'$.tags'],
-            also: (values, file.store.libraryRevisionOf(DocumentKind.group)),
-            rows: () => <Widget>[TraitGroupRows(file, values), FromGroupsPart(file, values), TagsRow(file, values)],
-          ),
-          SettingGroup(file, label: _identity, paths: const <String>[r'$.uuid', r'$.owner'], summary: () => null, rows: () => <Widget>[_uuid(), _owner()]),
-          SettingGroup(
-            file,
-            label: _named,
-            paths: const <String>[r'$.poses', r'$.anchors'],
-            rows: () => <Widget>[
-              NamedList(label: 'Named facings', path: r'$.poses', child: FacingRows(file)),
-              NamedList(label: 'Anchors', path: r'$.anchors', child: AnchorRows(file)),
-            ],
-          ),
-        ],
+        SettingGroup(
+          file,
+          label: _shared,
+          startsOpen: npcGroups(values.own).isNotEmpty || jsonStrings(values.own['tags']).isNotEmpty,
+          summary: () {
+            final List<String> names = <String>[...npcGroups(values.own), ...jsonStrings(values.own['tags'])];
+            return names.isEmpty ? 'None' : namesLine(names);
+          },
+          paths: const <String>[r'$.groups', r'$.tags'],
+          also: (values, file.store.libraryRevisionOf(DocumentKind.group)),
+          rows: () => <Widget>[TraitGroupRows(file, values), FromGroupsPart(file, values), TagsRow(file, values)],
+        ),
+        SettingGroup(file, label: _identity, paths: const <String>[r'$.uuid', r'$.owner'], summary: () => null, rows: () => <Widget>[_uuid(), _owner()]),
+        SettingGroup(
+          file,
+          label: _named,
+          paths: const <String>[r'$.poses', r'$.anchors'],
+          rows: () => <Widget>[
+            NamedList(label: 'Named facings', path: r'$.poses', child: FacingRows(file)),
+            NamedList(label: 'Anchors', path: r'$.anchors', child: AnchorRows(file)),
+          ],
+        ),
       ]);
 
   /// The switch is a value of the file, so on a server it waits for Apply.

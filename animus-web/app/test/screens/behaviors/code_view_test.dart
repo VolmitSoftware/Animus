@@ -17,7 +17,7 @@ void main() {
 
       JsonMap guardNow() => asMap(page.json(DocumentKind.behavior, 'town:guard'));
 
-      setUp(() async => page = await TestPage.open(files: guardFiles(), at: '$_at?view=code', width: width, advanced: true));
+      setUp(() async => page = await TestPage.open(files: guardFiles(), at: '$_at?view=code', width: width));
 
       tearDown(() async {
         expect(page.driver.faults, isEmpty);

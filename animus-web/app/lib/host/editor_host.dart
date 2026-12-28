@@ -54,8 +54,8 @@ abstract class EditorHost {
   /// [picture] as a PNG.
   Future<Uint8List> encodeImage(Pixels picture);
 
-  /// The picture at [address] of another site. Throws `SkinTextureRefused`
-  /// when that site answers with an error.
+  /// The picture of a skin at [address] of another site, or what that site
+  /// knows of one. Throws `SkinTextureRefused` when it answers with an error.
   Future<Uint8List> fetchSkin(Uri address);
 
   /// Asks the browser to keep the storage of this page under pressure.

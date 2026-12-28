@@ -76,7 +76,7 @@ List<Widget> stanceGroups(ModuleForm form) => <Widget>[
 String? _guarded(ModuleForm form) {
   for (final (String place, PersonKind kind) in const <(String, PersonKind)>[('guard.player', PersonKind.player), ('guard.npc', PersonKind.npc)]) {
     final String? who = asString(form.counting(place));
-    if (who != null && who.isNotEmpty) return personNames(form.file.editor.names.sources, kind)[who] ?? unknownPersonLabel(kind, who, advanced: true);
+    if (who != null && who.isNotEmpty) return personNames(form.file.editor.names.sources, kind)[who] ?? who;
   }
   return null;
 }

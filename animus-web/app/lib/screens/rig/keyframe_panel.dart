@@ -278,7 +278,7 @@ class _EventForm extends StatelessWidget {
         path,
         key: ValueKey<String>('$capability ${field.key}'),
         label: fieldLabel(field),
-        tip: fieldTip(field, advanced: file.advanced),
+        tip: fieldTip(field),
         control: (String id) => SchemaControl(file, path, id: id, field: field, view: file.schema, label: fieldLabel(field), profileOf: (String _, FieldSpec each) => argumentProfile(capability, each.key)),
       );
 }

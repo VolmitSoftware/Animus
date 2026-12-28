@@ -41,7 +41,7 @@ void main() {
 
     JsonMap json() => page.json(DocumentKind.presets, 'presets')! as JsonMap;
     JsonMap presets(String kind) => asMap(asMap(json()['presets'])[kind]);
-    Future<void> open({Map<String, Object?> more = const <String, Object?>{}, double width = 1440}) async => page = await TestPage.open(at: '/presets/presets', files: townFiles(more), advanced: true, width: width);
+    Future<void> open({Map<String, Object?> more = const <String, Object?>{}, double width = 1440}) async => page = await TestPage.open(at: '/presets/presets', files: townFiles(more), width: width);
     Future<void> tap(Pattern button) async {
       page.driver.button(button).tap();
       await page.settle();

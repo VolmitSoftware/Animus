@@ -48,7 +48,7 @@ class SaidBy extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Watch<(Object?, int, int)>(
         read: (Editor editor) => (editor.store.workspace?.documents, editor.store.libraryRevisionOf(DocumentKind.npc), editor.store.libraryRevisionOf(DocumentKind.group)),
-        also: (file.id, file.advanced),
+        also: file.id,
         builder: (BuildContext context, Editor editor, (Object?, int, int) _) {
           final List<AnimusDocument> runners = runnersOf(editor.store.workspace?.documents ?? const <AnimusDocument>[], file.id);
           return WorkProperty(
@@ -76,16 +76,16 @@ class SaidBy extends StatelessWidget {
   }
 
   Widget _add(Editor editor, List<AnimusDocument> runners) => PickField<(DocumentKind, String)>(
-        label: file.advanced ? 'Add NPC or trait group' : 'Add NPC',
+        label: 'Add NPC or trait group',
         adds: true,
         nothing: 'No other NPC here',
         picks: () {
           final Set<(DocumentKind, String)> taken = <(DocumentKind, String)>{for (final AnimusDocument each in runners) (each.kind, each.id)};
           return <Pick<(DocumentKind, String)>>[
-            for (final DocumentKind kind in <DocumentKind>[DocumentKind.npc, if (file.advanced) DocumentKind.group])
+            for (final DocumentKind kind in <DocumentKind>[DocumentKind.npc, DocumentKind.group])
               for (final LibraryEntry entry in editor.store.library(kind))
                 if (entry.draft != DraftState.deleted && !taken.contains((kind, entry.id)))
-                  Pick<(DocumentKind, String)>((kind, entry.id), entry.name, leading: FileFace(entry), detail: file.advanced ? entry.id : null, group: file.advanced ? kind.label : null, words: <String>[entry.id]),
+                  Pick<(DocumentKind, String)>((kind, entry.id), entry.name, leading: FileFace(entry), detail: entry.id, group: kind.label, words: <String>[entry.id]),
           ];
         },
         onPicked: ((DocumentKind, String) picked) => unawaited(_attach(editor, picked.$1, picked.$2)),

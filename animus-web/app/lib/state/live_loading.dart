@@ -334,16 +334,8 @@ extension LiveLoading on LiveSession {
     // screen until it is settled.
     final int conflicts = stale.length - heard.staleBefore;
     if (conflicts > 0) _notice(NoticeLevel.warning, applyBlockedReason(problems: 0, serverChanged: conflicts)!, toast: false);
-    if (heard.added.isNotEmpty) {
-      if (!_disposed) {
-        _arrivals.add(<DocumentRef>[
-          for (final String key in heard.added)
-            if (parseDocumentKey(key) case (final DocumentKind kind, final String id)) DocumentRef(kind, id),
-        ]);
-      }
-      // A document the server gained joins the background read, as at pairing.
-      if (backgroundFill && owned) _loader.fill(heard.added);
-    }
+    // A document the server gained joins the background read, as at pairing.
+    if (heard.added.isNotEmpty && backgroundFill && owned) _loader.fill(heard.added);
     if (heard.gone.isEmpty && heard.refresh.isEmpty && heard.quiet.isEmpty) return;
     await _removeGone(heard.gone);
     if (heard.quiet.isNotEmpty) await _refresh(heard.quiet);

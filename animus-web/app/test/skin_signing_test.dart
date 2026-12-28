@@ -105,6 +105,14 @@ void main() {
     });
   });
 
+  test('a server looks skins up itself unless it says that it cannot', () {
+    JsonMap features(Object? find) => <String, Object?>{'features': <String, Object?>{'skins.find': ?find}};
+    expect(findsSkins(null), isTrue, reason: 'not read yet: the request says why if it fails');
+    expect(findsSkins(features(<String, Object?>{'available': true})), isTrue);
+    expect(findsSkins(features(<String, Object?>{'available': false, 'reason': 'offline'})), isFalse);
+    expect(findsSkins(features(null)), isFalse);
+  });
+
   group('signed skin edits', () {
     test('a signed upload is created, worn and keeps its PNG for the preview', () {
       final SignedSkin signed = SignedSkin(_id(_source('Guard')), prettyJson(_source('Guard')));

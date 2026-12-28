@@ -15,8 +15,7 @@ module.exports = async (L) => {
   const h = L.human(f);
   f.mark();
   await h.pause(500);
-  // Rigs are a kind of the Library in Advanced.
-  await h.mode('advanced');
+  // Rigs are a kind of the Library.
   await h.kind('Rigs');
   await h.click(page.getByRole('button', {name: 'New rig'}).first(), {after: 900});
   const chooser = page.waitForEvent('filechooser');

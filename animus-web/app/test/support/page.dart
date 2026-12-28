@@ -5,7 +5,6 @@ import 'package:animus_editor/frame/editor_scope.dart';
 import 'package:animus_editor/frame/editor_theme.dart';
 import 'package:animus_editor/frame/file/editors.dart';
 import 'package:animus_editor/frame/file/file_editor.dart';
-import 'package:animus_editor/logic/page/editor_mode.dart';
 import 'package:animus_editor/model/document_kind.dart';
 import 'package:animus_editor/state/editor_services.dart';
 import 'package:animus_editor/state/editor_store.dart' show StoreOpening;
@@ -42,7 +41,6 @@ final class TestPage {
     Map<String, Uint8List>? files,
     double width = 1440,
     double height = 900,
-    bool advanced = false,
     FileEditor Function(DocumentKind kind) editorOf = editors,
     MemoryHost Function(String address, WorkspaceRecords records)? hostOf,
     SlotRegistry<Widget>? slots,
@@ -57,7 +55,6 @@ final class TestPage {
     }
     final String place = address ?? '/workspace/$id$at';
     final MemoryHost host = hostOf?.call(place, records) ?? MemoryHost(address: place, records: records, folder: siteFolder);
-    if (advanced) host.settings.write(modeStorageKey, 'advanced');
     final PageDriver driver = PageDriver(const StyledBox(), width: width, height: height, hovers: width > 760, history: host.history, slots: slots);
     final Editor editor = driver.run(() => Editor(host, editorOf: editorOf));
     driver.show(EditorApp(editor));

@@ -56,7 +56,7 @@ final class ModuleForm {
   /// The words of [place], where [named] has the words when the place itself
   /// is inside of a rule set.
   KeyWords words(String place, {String? named}) => _words(named ?? place);
-  String tip(String place, {String? named}) => file.advanced ? '${words(place, named: named).tip} Key: $place' : words(place, named: named).tip;
+  String tip(String place, {String? named}) => '${words(place, named: named).tip} Key: $place';
 
   void write(String place, Object? value, String step, {String? coalesce}) => file.latest.edit(at(place), value, step: step, coalesce: coalesce);
 

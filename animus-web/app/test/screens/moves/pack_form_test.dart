@@ -17,7 +17,6 @@ Future<TestPage> openPack({JsonMap? modules, double width = 1440}) => TestPage.o
         },
       }),
       at: '/pack/forge',
-      advanced: true,
       width: width,
     );
 

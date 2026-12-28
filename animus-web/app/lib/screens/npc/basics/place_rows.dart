@@ -39,7 +39,7 @@ class WorldRow extends StatelessWidget implements SettingPlace {
   @override
   Widget build(BuildContext context) => Watch<(bool,)>(
         read: (Editor editor) => (editor.names.sources.paired && !editor.names.sources.complete.contains(RegistryKind.world),),
-        also: (file.key, file.part(r'$.position.world'), file.problemsAt(r'$.position.world').length, file.advanced),
+        also: (file.key, file.part(r'$.position.world'), file.problemsAt(r'$.position.world').length),
         builder: (BuildContext context, Editor editor, (bool,) now) => SettingRow(
           file,
           r'$.position.world',
@@ -161,7 +161,7 @@ class _PositionRowState extends State<PositionRow> {
   @override
   Widget build(BuildContext context) => Watch<(LiveSession?, bool)>(
         read: (Editor editor) => (editor.session, editor.session?.online ?? false),
-        also: (_file.key, _file.part(r'$.position'), _file.problemsAt(r'$.position').map((Diagnostic each) => '${each.path} ${each.message}').join('\n'), _file.advanced, _file.wanted, _spot, _asking, TerrainLink.client),
+        also: (_file.key, _file.part(r'$.position'), _file.problemsAt(r'$.position').map((Diagnostic each) => '${each.path} ${each.message}').join('\n'), _file.wanted, _spot, _asking, TerrainLink.client),
         builder: (BuildContext context, Editor editor, (LiveSession?, bool) now) => _row(now.$1, online: now.$2),
       );
 
@@ -176,7 +176,7 @@ class _PositionRowState extends State<PositionRow> {
       own: true,
       fault: _axisProblem(),
       warning: stand == null ? null : _says(stand.issue, ground),
-      note: session != null && _file.advanced && TerrainLink.client == null ? 'Not checked: no terrain from the server' : null,
+      note: session != null && TerrainLink.client == null ? 'Not checked: no terrain from the server' : null,
       wide: _file.phone,
       control: (String id) => StyledBox(styles: const <BoxStyle>[
         _column

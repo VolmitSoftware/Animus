@@ -17,13 +17,11 @@ import '../../parts/form/value_rows.dart';
 import '../../parts/pick/pick_field.dart';
 import '../server_behaviors/server_list.dart';
 import 'routine_group.dart';
-import 'sentences.dart';
 import 'step_scope.dart';
 import 'trigger_rows.dart';
 import 'variable_rows.dart';
 
-/// The steps of a behavior with what starts them. Simple reads them as
-/// sentences.
+/// The steps of a behavior with what starts them.
 class StepsTab extends StatefulWidget {
   const StepsTab(this.file, {super.key});
 
@@ -42,7 +40,6 @@ class _StepsTabState extends State<StepsTab> {
   @override
   Widget build(BuildContext context) {
     final FileContext file = widget.file;
-    if (!file.advanced) return BehaviorSentences(file);
     final StepScope scope = StepScope(file, _group);
     final List<DialoguePrompt> prompts = TriggerRows.promptsOf(scope.document);
     final int triggers = asList(scope.document['triggers']).length;

@@ -21,7 +21,7 @@ const String _group = 'Walking', _path = r'$.movement', _attributes = r'$.attrib
 final String _moving = '${modulePath(navigationModule)}.enabled';
 
 List<SettingEntry> walkSettings(String navigation, String tab) => <SettingEntry>[
-      SettingEntry('$navigation.enabled', 'Moving', tab: tab, group: _group, module: navigationModule, advanced: true, words: const <String>['stop', 'enabled'], counts: (Object? value) => value == false, tip: 'Off keeps the route or recording, but the NPC stands still.'),
+      SettingEntry('$navigation.enabled', 'Moving', tab: tab, group: _group, module: navigationModule, words: const <String>['stop', 'enabled'], counts: (Object? value) => value == false, tip: 'Off keeps the route or recording, but the NPC stands still.'),
       for (final (String key, String label, List<String> words) in const <(String, String, List<String>)>[
         ('speed', 'Speed', <String>['fast', 'slow', 'walk speed']),
         ('style', 'Style', <String>['sneak', 'sprint', 'swim', 'crawl', 'fly', 'glide']),
@@ -35,7 +35,7 @@ List<SettingEntry> walkSettings(String navigation, String tab) => <SettingEntry>
         ('onLand', 'On land', <String>['swim on land']),
         ('auto', 'Auto', <String>['swim pose', 'crawl pose']),
       ])
-        SettingEntry('$_path.$key', label, tab: tab, group: _group, advanced: true, words: words, docs: key == 'speed' ? Docs.movement : null),
+        SettingEntry('$_path.$key', label, tab: tab, group: _group, words: words, docs: key == 'speed' ? Docs.movement : null),
       ...attributeSettings(AttributePlace.movement, tab: tab, group: _group),
     ];
 

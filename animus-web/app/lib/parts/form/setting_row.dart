@@ -74,12 +74,12 @@ String changeStep(String label) => 'change ${inSentence(label)}';
 String fieldIdOf(FileContext file, String path) => fieldId(file.full(path));
 
 /// What a problem says to a person.
-String problemWords(FileContext file, Diagnostic problem) => problemSentence(problem, file.kind, advanced: file.advanced, field: problem.path.endsWith(']') ? null : file.whole.entry(problem.path)?.label);
+String problemWords(FileContext file, Diagnostic problem) => diagnosticSentence(problem, field: problem.path.endsWith(']') ? null : file.whole.entry(problem.path)?.label);
 
 /// What a problem says in the row of [path], whose label is the name of the
 /// field already. The parts of a place have one row, so they keep their names.
 String rowProblemWords(FileContext file, String path, Diagnostic problem) =>
-    problem.path == file.full(path) && diagnosticField(problem.path)?.length != 1 ? rowSentence(problem, advanced: file.advanced, missing: file.at(path) == null) : problemWords(file, problem);
+    problem.path == file.full(path) && diagnosticField(problem.path)?.length != 1 ? rowSentence(problem, missing: file.at(path) == null) : problemWords(file, problem);
 
 /// Somebody is done with a control: the step of Undo ends, and problems of a
 /// value that was just added show.

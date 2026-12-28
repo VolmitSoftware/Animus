@@ -23,14 +23,11 @@ import '../gui/gui_json.dart';
 import '../inspect/behavior_eval.dart';
 import '../inspect/behavior_facts.dart';
 import '../inspect/behavior_summary.dart';
-import '../inspect/behavior_words.dart' show damageClause, soundName;
+import '../inspect/behavior_words.dart' show damageClause;
 import '../inspect/goods_words.dart';
-import '../inspect/named_ids.dart' show particleName;
 import '../inspect/server_behaviors.dart';
-import '../item_ids.dart';
 import '../minecraft_ids.dart';
 import '../plural.dart';
-import '../words.dart';
 import 'behavior_engine.dart';
 import 'behavior_memory.dart';
 import 'behavior_run.dart';
@@ -243,11 +240,9 @@ String? testPaneNote(AnimusDocument behavior, List<AnimusDocument> workspace) =>
     asMap(behavior.json)['server'] == true && !listedServerBehaviors(workspace).contains(behavior.id) ? 'Not running on the server yet' : null;
 
 /// Runs [inputs] against [behavior] from the start. An answer that does not
-/// match the open prompt is ignored. [plain] words the steps for Simple:
-/// flags by whose they are, items and documents by name ([names]), branches as
-/// Yes and No; otherwise the engine's own words.
-DryRunSession dryRun(JsonMap behavior, DryRunInputs inputs, {bool plain = false, DocumentNames names = idDocumentName, DryRunAround around = const DryRunAround()}) {
-  final _Machine machine = _Machine(behavior, inputs, plain: plain, names: names, around: around);
+/// match the open prompt is ignored. [names] says what documents are called.
+DryRunSession dryRun(JsonMap behavior, DryRunInputs inputs, {DocumentNames names = idDocumentName, DryRunAround around = const DryRunAround()}) {
+  final _Machine machine = _Machine(behavior, inputs, names: names, around: around);
   final List<DryRunStart> starts = dryRunStarts(behavior);
   final List<DryRunRun> runs = <DryRunRun>[];
   DryRunStep? open;

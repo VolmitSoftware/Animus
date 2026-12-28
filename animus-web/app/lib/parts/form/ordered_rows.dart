@@ -147,7 +147,7 @@ class OrderedRows extends StatelessWidget implements SettingPlace {
         final int page = math.min(file.state.pages[_full] ?? 0, last);
         return (page, <String>[for (final String id in ids.skip(page * rowsPerPage).take(rowsPerPage)) if (file.state.open[id] ?? false) id].join('\n'));
       },
-      also: (file.key, _full, JsonPart(values), problems.map((Diagnostic each) => '${each.path} ${each.message}').join('\n'), file.advanced, file.found, file.phone, also),
+      also: (file.key, _full, JsonPart(values), problems.map((Diagnostic each) => '${each.path} ${each.message}').join('\n'), file.found, file.phone, also),
       builder: (BuildContext context, Editor editor, (int, String) now) => _rows(editor, values, ids, now.$1, problems),
     );
   }
@@ -286,7 +286,7 @@ Iterable<Widget> ownFaults(FileContext file, String place, List<Diagnostic> prob
       for (final Diagnostic each in problems)
         if (each.path == place)
           StyledBox(styles: const <BoxStyle>[OrderedRows._words], children: <Widget>[
-            FaultLine(rowSentence(each, advanced: file.advanced), tone: each.severity == DiagnosticSeverity.error ? WorkTone.problem : WorkTone.warning),
+            FaultLine(rowSentence(each), tone: each.severity == DiagnosticSeverity.error ? WorkTone.problem : WorkTone.warning),
           ]),
     ];
 

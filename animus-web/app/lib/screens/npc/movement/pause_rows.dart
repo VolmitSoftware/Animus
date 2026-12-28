@@ -18,7 +18,7 @@ List<SettingEntry> pauseSettings(String navigation, String tab) => <SettingEntry
       SettingEntry('$navigation.pause.playerRange', 'Near players', tab: tab, group: _group, module: navigationModule, words: const <String>['stop', 'wait', 'halt'], tip: 'Stops while a player is this close.'),
       SettingEntry('$navigation.pause.onClick', 'On click', tab: tab, group: _group, module: navigationModule, words: const <String>['stop'], tip: 'Stops when a player right-clicks the NPC.'),
       SettingEntry('$navigation.pause.ticks', 'For', tab: tab, group: _group, module: navigationModule, words: const <String>['pause length'], tip: 'How long it stands still.'),
-      SettingEntry('$navigation.pause.lockoutTicks', 'Wait before next', tab: tab, group: _group, module: navigationModule, advanced: true, words: const <String>['pause lockout'], tip: 'No new pause for this long after one starts.'),
+      SettingEntry('$navigation.pause.lockoutTicks', 'Wait before next', tab: tab, group: _group, module: navigationModule, words: const <String>['pause lockout'], tip: 'No new pause for this long after one starts.'),
     ];
 
 /// It stops walking for a while when a player comes near or clicks it.
@@ -70,7 +70,7 @@ class PauseGroup extends StatelessWidget implements SettingPlace {
         NumberRow(pause, '$_path.playerRange', min: 0, max: 64, unit: 'blocks', placeholder: 'Never', from: _from('playerRange'), inherited: _inherited('playerRange')),
         StateRow(pause, '$_path.onClick', values, at: const <String>['modules', navigationModule, 'pause', 'onClick']),
         _seconds(pause, 'ticks', standard: 20, least: 1),
-        if (file.advanced || file.at('$_path.lockoutTicks') != null) _seconds(pause, 'lockoutTicks', standard: 0, least: 0),
+        _seconds(pause, 'lockoutTicks', standard: 0, least: 0),
       ],
     );
   }

@@ -23,8 +23,6 @@ SettingEntry groupEntry(SettingEntry entry) => SettingEntry(
       group: entry.group,
       words: entry.words,
       module: entry.module,
-      // The whole kind is an advanced one, but Simple can open a file of it.
-      advanced: entry.advanced,
       tip: entry.tip,
       docs: entry.docs,
       counts: entry.counts,

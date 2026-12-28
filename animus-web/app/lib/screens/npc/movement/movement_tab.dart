@@ -48,7 +48,7 @@ class MovementTab extends StatelessWidget {
     final Object? stored = file.at(_navigation);
     final NavigationSource? source = stored == null ? null : navigationSource(asMap(stored));
     final FileContext route = file.inside(_navigation);
-    return TabColumn(<Widget>[
+    return TabColumn(file, <Widget>[
       LooseRows(
         file,
         group: _moves,
@@ -59,17 +59,17 @@ class MovementTab extends StatelessWidget {
       if (source == NavigationSource.points) ..._points(route),
       if (source == NavigationSource.route && !file.finding) SavedRoute(file),
       if (source == NavigationSource.points || source == NavigationSource.route) PauseGroup(file, values),
-      if (file.advanced) WalkGroup(file, values, own: source == NavigationSource.points),
+      WalkGroup(file, values, own: source == NavigationSource.points),
       LooseRows(
         file,
         group: _by,
         paths: <String>[_look, _home, _schedule],
         also: values,
         rows: () => <Widget>[
-          for (final (String module, Set<String> usual, DocLink? docs) in const <(String, Set<String>, DocLink?)>[
-            ('animus:look-close', <String>{'range'}, Docs.lookClose),
-            ('animus:home', <String>{'return', 'delayTicks', 'distance'}, null),
-            (scheduleModule, <String>{'speed', 'locations'}, null),
+          for (final (String module, DocLink? docs) in const <(String, DocLink?)>[
+            ('animus:look-close', Docs.lookClose),
+            ('animus:home', null),
+            (scheduleModule, null),
           ])
             ModuleRows(
               file,
@@ -78,19 +78,12 @@ class MovementTab extends StatelessWidget {
               from: values.moduleFrom(module),
               inherited: values.moduleInherited(module),
               starter: module == scheduleModule ? () => scheduleStarter(file.kind == DocumentKind.npc ? routeUserPlace(file.latest.document.json).origin : null) : null,
-              skip: file.advanced ? const <String>{} : _unusual(file, module, usual),
             ),
         ],
       ),
-      if (file.advanced) ...<Widget>[RideGroup(file, values), SeatGroup(file, values)],
+      RideGroup(file, values),
+      SeatGroup(file, values),
     ]);
-  }
-
-  /// Simple shows what a module mostly needs, and what is set.
-  static Set<String> _unusual(FileContext file, String module, Set<String> usual) {
-    final JsonMap value = asMap(file.at(modulePath(module)));
-    final Set<String> known = asMap(moduleSpec(file, module)?.schema['properties']).keys.toSet();
-    return <String>{for (final String key in known) if (!usual.contains(key) && !value.containsKey(key)) key};
   }
 
   static List<Widget> _points(FileContext route) {

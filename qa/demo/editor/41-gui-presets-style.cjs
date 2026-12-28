@@ -2,7 +2,7 @@
 // text animation that names a preset, so Animus can read it.
 // Fake server data: --data=test/fixtures/gui_editors (from animus-web/app/).
 module.exports = async (L) => {
-  const {film: f, page, h} = await L.pairedSession('41-gui-presets-style', {mode: 'advanced'});
+  const {film: f, page, h} = await L.pairedSession('41-gui-presets-style');
   await page.waitForTimeout(1200);
   f.mark();
   await h.pause(300);

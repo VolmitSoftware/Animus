@@ -64,7 +64,7 @@ class RouteBody extends StatelessWidget {
           min: 180,
           max: 900,
           first: RouteMap(file),
-          second: WorkScroll(id: 'route-list', maxWidth: 760, child: StyledBox(children: <Widget>[RouteRows(file), RouteSettings(file, named: file.phone)])),
+          second: WorkScroll(id: 'route-list', child: StyledBox(children: <Widget>[RouteRows(file), RouteSettings(file, named: file.phone)])),
         ),
       ]);
 }

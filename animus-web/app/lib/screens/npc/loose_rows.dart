@@ -3,6 +3,7 @@ import 'package:arcane_ui/workbench.dart';
 
 import '../../frame/editor_scope.dart';
 import '../../frame/file/file_editor.dart';
+import '../../logic/page/setting_index.dart';
 import '../../model/animus_document.dart';
 import '../../parts/form/setting_group.dart';
 import '../../parts/form/setting_row.dart';
@@ -34,7 +35,6 @@ class LooseRows extends StatelessWidget implements SettingPlace {
           file.root,
           file.parts(paths),
           <String>[for (final String path in paths) for (final Diagnostic each in file.problemsAt(path)) '${each.path} ${each.message}'].join('\n'),
-          file.advanced,
           file.found,
           file.phone,
           also,
@@ -52,15 +52,23 @@ class LooseRows extends StatelessWidget implements SettingPlace {
   }
 }
 
-/// The parts of a tab under each other. A group that closes keeps the ones
-/// below it in place.
+/// The parts of a tab, in two columns where there is room. What a search finds
+/// stands under each other, for the tabs have the columns then.
 class TabColumn extends StatelessWidget {
-  const TabColumn(this.children, {super.key});
+  const TabColumn(this.file, this.children, {super.key});
 
+  final FileContext file;
   final List<Widget> children;
 
   static const BoxStyle _column = BoxStyle(display: BoxDisplay.flex, direction: FlexDirection.column, minWidth: Length.zero);
 
+  /// How many rows [part] is tall, counted by the settings that it shows.
+  int _tall(Widget part) => switch (part) {
+        SettingGroup() => part.tall,
+        SettingPlace(:final Iterable<String> places) => 1 + file.settings.where((SettingEntry each) => (file.tab == null || each.tab == file.tab!.slug) && places.any((String path) => pathWithin(each.path, file.full(path)))).length,
+        _ => 1,
+      };
+
   @override
-  Widget build(BuildContext context) => StyledBox(styles: const <BoxStyle>[_column], children: children);
+  Widget build(BuildContext context) => file.finding ? StyledBox(styles: const <BoxStyle>[_column], children: children) : WorkColumns(heights: <int>[for (final Widget each in children) _tall(each)], children: children);
 }

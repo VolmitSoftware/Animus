@@ -147,7 +147,7 @@ final class NpcScript {
   late final KnownWays _ways = KnownWays(npc.json, find: find, patrol: npc.route);
 
   late final List<DryRunSession> _sessions = <DryRunSession>[
-    for (final _Started start in _starts) dryRun(find(DocumentKind.behavior, start.behavior) ?? const <String, Object?>{}, start.inputs, plain: true, names: names, around: _ways.around),
+    for (final _Started start in _starts) dryRun(find(DocumentKind.behavior, start.behavior) ?? const <String, Object?>{}, start.inputs, names: names, around: _ways.around),
   ];
 
   /// What it says over its head first.

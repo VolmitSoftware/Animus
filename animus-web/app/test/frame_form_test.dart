@@ -30,7 +30,7 @@ void main() {
   });
 
   test('should find settings of every tab by their words, and lead back', () async {
-    page = await TestPage.open(at: '$greeter?tab=basics', editorOf: demoEditors, advanced: true);
+    page = await TestPage.open(at: '$greeter?tab=basics', editorOf: demoEditors);
     page.driver.field('Find a setting').type('chase');
     await page.settle();
     page.driver.text('Combat, Pursuit').mustExist();
@@ -65,48 +65,26 @@ void main() {
     page.driver.role('radio', RegExp('^Set ')).tap();
     await page.settle();
     final List<String> fields = page.driver.role('spinbutton').all.map((PageFind each) => each.name).toList();
-    expect(fields, <String>['Position X', 'Position Y', 'Position Z', 'Facing', 'Range']);
+    expect(fields, <String>['Position X', 'Position Y', 'Position Z', 'Facing', 'Head tilt', 'Range']);
   });
 
   test('should open the group of a place that is asked for, and give its field the focus', () async {
-    page = await TestPage.open(at: '$greeter?tab=look', editorOf: demoEditors, advanced: true);
+    page = await TestPage.open(at: '$greeter?tab=look', editorOf: demoEditors);
     page.driver.run(() => page.editor.actions.openAt(DocumentKind.npc, 'examples/greeter', r'$.position.x'));
     await page.settle();
     expect(page.address, '$greeter?tab=basics');
     expect(page.driver.focused.name, 'Position X');
   });
 
-  test('should show Advanced settings of one file from Simple when a place in them is asked for', () async {
+  test('should go to a place without a row of its own in the code', () async {
     page = await TestPage.open(at: greeter, editorOf: demoEditors);
-    page.driver.text('Identity').mustBeGone();
-    page.driver.run(() => page.editor.actions.openAt(DocumentKind.npc, 'examples/greeter', r'$.tags'));
-    await page.settle();
-    page.driver.text('Identity').mustExist();
-    expect(page.driver.field('Tags').isFocused, isTrue);
-    expect(page.editor.advanced, isFalse);
-  });
-
-  test('should say in Simple that a file sets something of Advanced', () async {
-    page = await TestPage.open(at: greeter, editorOf: demoEditors);
-    page.driver.run(() => page.editor.open.context!.edit(r'$.tags', <String>['guard'], step: 'change tags'));
-    await page.settle();
-    page.driver.text('1 advanced setting is set').mustExist();
-    page.driver.button('Show advanced settings').tap();
-    await page.settle();
-    page.driver.button(RegExp('^Identity')).tap();
-    await page.settle();
-    page.driver.field('Tags').mustExist();
-  });
-
-  test('should go to a place without a row of its own in the code, where Advanced has it', () async {
-    page = await TestPage.open(at: greeter, editorOf: demoEditors, advanced: true);
     page.driver.run(() => page.editor.actions.openAt(DocumentKind.npc, 'examples/greeter', r'$.uuid'));
     await page.settle();
     expect(page.address, startsWith('$greeter?view=code'));
   });
 
   test('should give a new row the focus as soon as the edit has landed', () async {
-    page = await TestPage.open(at: '$greeter?tab=look', editorOf: demoEditors, advanced: true);
+    page = await TestPage.open(at: '$greeter?tab=look', editorOf: demoEditors);
     page.driver.button('Add field to Values').tap();
     await page.settle();
     expect(jsonOf(page)['values'], <String, Object?>{'key': ''});
@@ -147,7 +125,7 @@ void main() {
   });
 
   test('should list the problems of a file and lead to the field of each', () async {
-    page = await TestPage.open(at: greeter, editorOf: demoEditors, advanced: true);
+    page = await TestPage.open(at: greeter, editorOf: demoEditors);
     page.driver.run(() => page.editor.open.context!.edit(r'$.position.x', 'far', step: 'break it'));
     await page.settle(const Duration(seconds: 2));
     page.driver.tab(RegExp('^Problems')).tap();

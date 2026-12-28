@@ -11,8 +11,8 @@ void main() {
 
   tearDown(() => page.close());
 
-  Future<void> look({JsonMap more = const <String, Object?>{}, String type = 'minecraft:player', JsonMap files = const <String, Object?>{}, bool advanced = false, double width = 1440}) async =>
-      page = await openGuard(more: more, type: type, files: files, tab: 'look', advanced: advanced, width: width);
+  Future<void> look({JsonMap more = const <String, Object?>{}, String type = 'minecraft:player', JsonMap files = const <String, Object?>{}, double width = 1440}) async =>
+      page = await openGuard(more: more, type: type, files: files, tab: 'look', width: width);
 
   JsonMap worn() => asMap(page.guard['equipment']);
 
@@ -37,10 +37,9 @@ void main() {
     expect(worn().keys, <String>['main_hand']);
   });
 
-  test('should write the amount, and components in Advanced only', () async {
+  test('should write the amount', () async {
     await look(more: <String, Object?>{'equipment': <String, Object?>{'off_hand': <String, Object?>{'id': 'minecraft:arrow'}}});
     await page.press('Off hand, Arrow');
-    page.driver.field('Off hand, components').mustBeGone();
     await page.typeIn('Off hand, amount', '16');
     expect(asMap(worn()['off_hand'])['count'] ?? asMap(worn()['off_hand'])['amount'], 16);
   });
@@ -53,7 +52,7 @@ void main() {
   });
 
   test('should show and write the components as the text of a give command', () async {
-    await look(more: <String, Object?>{'equipment': <String, Object?>{'head': <String, Object?>{'id': 'minecraft:leather_helmet', 'components': '[dyed_color=255]'}}}, advanced: true);
+    await look(more: <String, Object?>{'equipment': <String, Object?>{'head': <String, Object?>{'id': 'minecraft:leather_helmet', 'components': '[dyed_color=255]'}}});
     await page.press(RegExp('^Head, Leather helmet'));
     expect(page.driver.field('Head, components').value, '[dyed_color=255]');
     await page.typeIn('Head, components', '[enchantment_glint_override=true]');
@@ -115,7 +114,7 @@ void main() {
   });
 
   test('should write lines above it, and give one some room', () async {
-    await look(advanced: true);
+    await look();
     await page.press('Add line');
     page.driver.button(RegExp('^Text style')).isExpanded ? fail('the style opened with the line') : null;
     await page.typeIn('Line 1', '&aBuys fish');
@@ -155,7 +154,7 @@ void main() {
   });
 
   test('should show a boss bar with its share of life', () async {
-    await look(advanced: true);
+    await look();
     await page.group('Boss bar');
     await page.turn('Boss bar shown');
     await page.typeIn('Title', '&cThe Guard');
@@ -174,7 +173,7 @@ void main() {
   });
 
   test('should show it only to some', () async {
-    await look(advanced: true);
+    await look();
     await page.group('Who sees it');
     page.driver.role('radiogroup', 'Shown to').choose('Only the named');
     await page.settle();
@@ -186,7 +185,7 @@ void main() {
   });
 
   test('should fit a phone', () async {
-    await look(width: 390, advanced: true);
+    await look(width: 390);
     await page.press('Head, empty');
     page.driver.button('Change Head, Choose').mustExist();
     page.driver.mustBeSound();
