@@ -339,7 +339,7 @@ class ModuleHostTest {
             var call=action(host,"shutdown","wait");release(entered);call.thenRun(()->{listener.countDown();release(unblock);});
             var closed=CompletableFuture.runAsync(host::close);release(listener);await(closed);
             assertEquals(1,host.invocationStatus().handlersOutstanding());assertEquals(1,host.outstandingInvocations());assertFalse(raw.isDone());
-            raw.complete("{}");assertEquals(1,host.outstandingInvocations());assertEquals(0,host.invocationStatus().handlersOutstanding());
+            raw.complete("{}");eventually(()->host.invocationStatus().handlersOutstanding()==0);assertEquals(1,host.outstandingInvocations());
             unblock.countDown();assertEquals(Outcome.Status.CANCELLED,await(call).status());eventually(()->host.outstandingInvocations()==0);
         }finally{unblock.countDown();raw.complete("{}");host.close();}
     }
