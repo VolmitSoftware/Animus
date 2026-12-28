@@ -8,6 +8,9 @@ import art.arcane.animus.core.text.Palette;
 import art.arcane.animus.core.text.RichText;
 import art.arcane.animus.core.virtual.Vec3;
 import art.arcane.animus.core.virtual.WorldPosition;
+import io.netty.channel.local.LocalAddress;
+import java.net.InetSocketAddress;
+import java.net.SocketAddress;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
@@ -15,6 +18,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import net.minecraft.core.BlockPos;
+import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.server.level.ServerPlayer;
@@ -35,6 +39,16 @@ record ModActor(CommandSourceStack source, ModTicks ticks) implements CommandAct
         Objects.requireNonNull(source); Objects.requireNonNull(ticks);
     }
     @Override public boolean permitted(String node) { return VanillaRuntimeHost.permitted(source.permissions(), node); }
+    @Override public String grantedBy(String node) { return ModPermissions.grantedBy(node); }
+    @Override public boolean local() {
+        ServerPlayer player = source.getPlayer();
+        return player != null && local(player);
+    }
+    /** The player hosts this world or connects from the same computer. */
+    static boolean local(ServerPlayer player) {
+        SocketAddress address = player.connection.getRemoteAddress();
+        return address instanceof LocalAddress || address instanceof InetSocketAddress remote && remote.getAddress() != null && remote.getAddress().isLoopbackAddress();
+    }
     @Override public void tell(String message) { rich(line(message)); }
     /** Section codes, such as the debug command's colours and the brand lead {@link Palette#reply} adds, render as styled text. */
     @Override public ChatLine line(String message) { return ChatLine.parse(RichText.colorize(Palette.reply(message))); }
@@ -48,6 +62,16 @@ record ModActor(CommandSourceStack source, ModTicks ticks) implements CommandAct
         ServerPlayer player = source.getPlayer();
         return player == null ? Optional.empty() : Optional.of(player.getUUID());
     }
+    @Override public boolean console() { return sentBy(source, source.getServer()); }
+    @Override public boolean typed() {
+        ServerPlayer player = source.getPlayer();
+        return player != null && sentBy(source, player.commandSource());
+    }
+    /**
+     * {@code /execute as} changes the entity of a source and never its sender; a function keeps the sender but is silent.
+     * The sender itself is private, and withSource returns the same object only for the sender it already has.
+     */
+    static boolean sentBy(CommandSourceStack source, CommandSource sender) { return !source.isSilent() && source.withSource(sender) == source; }
     @Override public boolean reply(Runnable action) { return ticks.later(action); }
     @Override public Optional<WorldPosition> position() {
         ServerPlayer player = source.getPlayer();

@@ -6,15 +6,14 @@ import art.arcane.animus.core.RuntimeEnvironment;
 import art.arcane.animus.core.admin.Administration;
 import art.arcane.animus.core.gui.FakeNpcRuntime;
 import art.arcane.animus.core.hotload.HotloadService;
-import art.arcane.volmlib.util.editor.EditorTokens;
 import art.arcane.volmlib.util.editor.transport.EditorEventSink;
 import art.arcane.volmlib.util.editor.transport.EditorEventStream;
 import art.arcane.volmlib.util.editor.transport.EditorRequest;
-import art.arcane.volmlib.util.editor.transport.EditorResponse;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -43,13 +42,13 @@ class EditorChangeSourcesTest {
     private AnimusRuntime runtime;
     private HotloadService hotload;
     private EditorHarness harness;
-    private EditorService service;
+    private AnimusEditor editor;
     private final List<JsonObject> frames = new CopyOnWriteArrayList<>();
 
     @BeforeEach void open() throws Exception {
         root = directory.resolve("server");
         Files.createDirectories(root.resolve("npcs/town"));
-        Files.writeString(root.resolve("config.toml"), "[editor]\nlistenerEnabled = false\nrelayEnabled = false\n");
+        Files.writeString(root.resolve("config.toml"), "[editor]\nrelayEnabled = false\n");
         Files.writeString(root.resolve("npcs/town/guard.json"), NPC);
         runtime = new AnimusRuntime(RuntimeEnvironment.bukkit("26.3", root));
         runtime.start();
@@ -59,33 +58,30 @@ class EditorChangeSourcesTest {
                 Runnable::run, new FakeNpcRuntime<Object>((java.util.UUID id) -> Optional.empty()), (art.arcane.animus.core.text.ChatLine sent, boolean sound) -> {}, () -> {}, (String line) -> {}, (String line) -> {}));
         hotload.start();
         harness = new EditorHarness(directory.resolve("host"));
-        service = new EditorService(runtime, harness.host, (String line) -> {}, (String line) -> {});
-        service.start();
-        EditorApi api = service.api().orElseThrow();
-        await(() -> api.parts().catalog().primed(), "the catalog index read at start");
-        EditorTokens.Pairing<EditorScope> pairing = api.parts().tokens().pair(EditorHarness.grant(EditorScope.DEFAULT_PAIRING));
-        JsonObject body = new JsonObject();
-        body.addProperty("tokenId", pairing.tokenId());
-        body.addProperty("secret", pairing.secret());
-        EditorResponse paired = api.handle(new EditorRequest(EditorRequest.Transport.RELAY, "POST", "/v1/pair", Map.of(), Optional.of(body))).toCompletableFuture().get(10, TimeUnit.SECONDS);
-        String token = EditorHarness.json(paired).get("token").getAsString();
+        SocketlessWays ways = new SocketlessWays();
+        editor = new AnimusEditor(runtime, harness.host, (String line) -> {}, (String line) -> {}, Clock.systemUTC(), Optional.of(ways));
+        editor.start();
+        String token = ways.exchange(editor.pair(EditorHarness.grant(EditorHarness.DEFAULTS), false).pairing());
+        Map<String, String> headers = Map.of("Authorization", "Bearer " + token);
+        // A browser reads the catalog first; changes are told against it.
+        assertEquals(200, ways.send(new EditorRequest(EditorRequest.Transport.RELAY, "GET", "/v1/catalog", headers, Optional.empty())).status());
         EditorEventSink sink = new EditorEventSink() {
             @Override public boolean send(JsonObject event) { frames.add(event); return true; }
             @Override public void close() {}
         };
-        EditorEventStream stream = api.openEvents(new EditorRequest(EditorRequest.Transport.RELAY, "GET", "/v1/events", Map.of("Authorization", "Bearer " + token), Optional.empty()), sink)
+        EditorEventStream stream = ways.handler.openEvents(new EditorRequest(EditorRequest.Transport.RELAY, "GET", "/v1/events", headers, Optional.empty()), sink)
                 .toCompletableFuture().get(10, TimeUnit.SECONDS);
         assertTrue(stream.open());
     }
 
     @AfterEach void close() throws Exception {
-        service.close();
+        editor.close();
         hotload.close();
         runtime.close();
         harness.close();
     }
 
-    /** The guard's newest catalog entry once one names {@code name}, waiting for the service's own timers. */
+    /** The guard's newest catalog entry once one names {@code name}, waiting for the editor's own timers. */
     private JsonObject announced(String name) throws InterruptedException {
         long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
         while (System.nanoTime() < until) {

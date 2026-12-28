@@ -7,15 +7,17 @@ import java.util.UUID;
 /**
  * The player whose menu click or command the current file work does, so {@link OwnerWrites} can hold every write it
  * makes to the NPCs that player may change. Set on the file lane around one piece of work; work started without it
- * (the console, imports, the editor, startup) is not a player's.
+ * (the console, imports, the editor, startup) is nobody's.
  */
 public final class ActingPlayer {
     /**
+     * {@code player}: empty for a command block and any other source that is neither a player nor the console;
      * {@code admin}: the player held {@code animus.admin} when they acted; {@code others}: they held it or
      * {@code animus.npc.others}; {@code commands}: they held {@code animus.editor.commands}. All read on their own thread.
      */
-    public record Actor(UUID player, boolean admin, boolean others, boolean commands) {
+    public record Actor(Optional<UUID> player, boolean admin, boolean others, boolean commands) {
         public Actor { Objects.requireNonNull(player); }
+        public Actor(UUID player, boolean admin, boolean others, boolean commands) { this(Optional.of(player), admin, others, commands); }
     }
 
     private static final ThreadLocal<Actor> CURRENT = new ThreadLocal<>();

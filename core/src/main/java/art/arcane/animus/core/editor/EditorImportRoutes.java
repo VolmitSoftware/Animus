@@ -3,6 +3,8 @@ package art.arcane.animus.core.editor;
 import art.arcane.animus.core.config.EditorNotifySettings;
 import art.arcane.animus.core.storage.JsonDocuments;
 import art.arcane.volmlib.util.editor.EditorTokens;
+import art.arcane.volmlib.util.editor.service.EditorError;
+import art.arcane.volmlib.util.editor.service.EditorReplies;
 import art.arcane.volmlib.util.editor.transport.EditorRequest;
 import art.arcane.volmlib.util.editor.transport.EditorResponse;
 import com.google.gson.JsonArray;
@@ -25,28 +27,28 @@ import java.util.concurrent.CompletionStage;
  * a staged import. Every read and write runs on the editor's file lane, as the other document endpoints do.
  */
 final class EditorImportRoutes {
-    private final EditorApi api;
+    private final AnimusEditorModule api;
 
-    EditorImportRoutes(EditorApi api) { this.api = api; }
+    EditorImportRoutes(AnimusEditorModule api) { this.api = api; }
 
     /** Kinds an import writes: NPCs and skins, generated behaviors, and the shops and layouts of dtlTraders and Shopkeepers. */
     private static final Set<DocumentKind> IMPORTED = EnumSet.of(DocumentKind.NPC, DocumentKind.SKIN, DocumentKind.BEHAVIOR, DocumentKind.SHOP, DocumentKind.INVENTORY, DocumentKind.SERVER_BEHAVIORS);
 
     private EditorImports imports() { return new EditorImports(api.parts().documents().store(), api.parts().npcs(), api.parts().importHost()); }
 
-    /** Imports reach every NPC group, so a group-limited token cannot stage or change one. */
-    private static void ungrouped(EditorTokens.Token<EditorScope> token) throws EditorError {
-        if (!token.folders().isEmpty()) throw new EditorError(EditorError.Code.GROUP_DENIED, "Imports can reach every NPC group; use a token without groups.");
+    /** Imports reach every NPC folder, so a token limited to some cannot stage or change one. */
+    private static void everywhere(EditorTokens.Token<EditorScope> token) throws EditorError {
+        if (!token.folders().isEmpty()) throw new EditorError(EditorError.Code.FOLDER_DENIED, "Imports can reach every NPC folder; use a token without folders.");
     }
 
     /** {@code GET /v1/imports}: where the import stands. */
-    CompletionStage<EditorResponse> status(EditorRequest request, EditorTokens.Token<EditorScope> token, String[] segments) throws EditorError {
-        return api.files(token, () -> EditorResponse.json(200, imports().status()));
+    CompletionStage<EditorResponse> status(EditorRequest request, EditorTokens.Token<EditorScope> token) throws EditorError {
+        return api.files(token, (EditorTokens.Token<EditorScope> now) -> EditorResponse.json(200, imports().status()));
     }
 
     /** {@code POST /v1/imports?file=...&name=...}: the file's bytes, or over the relay a base64 JSON string. */
-    CompletionStage<EditorResponse> upload(EditorRequest request, EditorTokens.Token<EditorScope> token, String[] segments) throws EditorError {
-        ungrouped(token);
+    CompletionStage<EditorResponse> upload(EditorRequest request, EditorTokens.Token<EditorScope> token) throws EditorError {
+        everywhere(token);
         Map<String, String> query = EditorReplies.query(request);
         for (String key : query.keySet()) if (!key.equals("file") && !key.equals("name")) throw EditorMessages.invalid("Unknown query parameter " + key + ".");
         EditorImports.Upload kind = EditorImports.Upload.parse(query.getOrDefault("file", "citizens"))
@@ -62,21 +64,21 @@ final class EditorImportRoutes {
         if (upload.length == 0) throw EditorMessages.invalid("The uploaded file is empty.");
         if (upload.length > api.parts().settings().importBodyBytes()) throw new EditorError(EditorError.Code.TOO_LARGE, "Imports are limited to " + api.parts().settings().importBodyBytes() + " bytes.");
         byte[] bytes = upload;
-        return api.files(token, () -> {
+        return api.files(token, (EditorTokens.Token<EditorScope> now) -> {
             try {
                 JsonObject review = imports().upload(kind, name, bytes);
-                api.audit("import-upload", Optional.of(token.id()), token.admin(), request, List.of(target), "uploaded");
+                api.audit("import-upload", token, request, List.of(target), "uploaded");
                 return EditorResponse.json(200, review);
             } catch (EditorError refused) {
-                api.audit("import-upload", Optional.of(token.id()), token.admin(), request, List.of(target), refused.code().wireName());
+                api.audit("import-upload", token, request, List.of(target), refused.code().wireName());
                 throw refused;
             }
         });
     }
 
     /** {@code POST /v1/imports/stage}: converts the uploaded saves and stages one reviewed plan. Nothing is installed. */
-    CompletionStage<EditorResponse> stage(EditorRequest request, EditorTokens.Token<EditorScope> token, String[] segments) throws EditorError {
-        ungrouped(token);
+    CompletionStage<EditorResponse> stage(EditorRequest request, EditorTokens.Token<EditorScope> token) throws EditorError {
+        everywhere(token);
         JsonObject body = request.body().isPresent() ? EditorMessages.body(request) : new JsonObject();
         EditorMessages.fields(body, "$", Set.of("mode", "label", "worlds"));
         String mode = body.has("mode") ? EditorMessages.string(body, "mode", "reject|replace|duplicate", "$.mode", "reject, replace or duplicate") : "reject";
@@ -92,42 +94,41 @@ final class EditorImportRoutes {
                 worlds.put(from, EditorMessages.string(map, from, "[A-Za-z0-9_.-]{1,64}", "$.worlds." + from, "a world name of up to 64 letters, digits, ., _ or -"));
             }
         }
-        return api.files(token, () -> {
+        return api.files(token, (EditorTokens.Token<EditorScope> now) -> {
             try {
                 JsonObject review = imports().stage(mode, label, worlds);
-                api.audit("import-stage", Optional.of(token.id()), token.admin(), request, staged(review), "staged");
+                api.audit("import-stage", token, request, staged(review), "staged");
                 return EditorResponse.json(200, review);
             } catch (EditorError refused) {
-                api.audit("import-stage", Optional.of(token.id()), token.admin(), request, List.of(), refused.code().wireName());
+                api.audit("import-stage", token, request, List.of(), refused.code().wireName());
                 throw refused;
             }
         });
     }
 
     /** {@code POST /v1/imports/{importId}/apply|rollback}: the drop-in steps, with a catalog event for what changed. */
-    CompletionStage<EditorResponse> step(EditorRequest request, EditorTokens.Token<EditorScope> token, String[] segments) throws EditorError {
-        String id = segments[1], step = segments[2];
+    CompletionStage<EditorResponse> step(String id, String step, EditorRequest request, EditorTokens.Token<EditorScope> token) throws EditorError {
         if (!id.matches("[a-f0-9]{64}")) throw new EditorError(EditorError.Code.NOT_FOUND, "No staged import " + id + ".");
-        ungrouped(token);
+        everywhere(token);
         api.scopes(token, IMPORTED, List.of());
         boolean commandGrants = api.parts().host().commandGrants();
         EditorCommandGuard.requireForImport(token, step, List.of(), commandGrants);
-        return api.files(token, () -> {
+        return api.files(token, (EditorTokens.Token<EditorScope> now) -> {
             Map<String, String> before = hashes();
             JsonObject review;
             try {
-                EditorCommandGuard.requireForImport(token, step, step.equals("apply") ? imports().commandGrants(id) : List.of(), commandGrants);
-                if (step.equals("apply") && !token.has(EditorScope.APPLY_COMMANDS)) EditorCommandGuard.requireForImport(token, imports().stagedWrites(id), api.rules());
+                EditorCommandGuard.requireForImport(now, step, step.equals("apply") ? imports().commandGrants(id) : List.of(), commandGrants);
+                if (step.equals("apply") && !now.has(EditorScope.APPLY_COMMANDS)) EditorCommandGuard.requireForImport(now, imports().stagedWrites(id), api.rules());
                 review = step.equals("apply") ? imports().apply(id) : imports().rollback(id);
             } catch (EditorError refused) {
-                api.audit("import-" + step, Optional.of(token.id()), token.admin(), request, List.of("import:" + id), refused.code().wireName());
+                api.audit("import-" + step, token, request, List.of("import:" + id), refused.code().wireName());
                 throw refused;
             }
             List<String> documents = new ArrayList<>(List.of("import:" + id));
             EditorNotifySettings.Kind kind = step.equals("rollback") ? EditorNotifySettings.Kind.ROLLBACK : EditorNotifySettings.Kind.IMPORT;
             String verb = step.equals("rollback") ? "rolled back an import of" : "applied an import of";
             importPublished(before, hashes(), step.equals("rollback"), token, kind, verb).stream().limit(64).forEach(documents::add);
-            api.audit("import-" + step, Optional.of(token.id()), token.admin(), request, documents, step.equals("rollback") ? "rolled-back" : "applied");
+            api.audit("import-" + step, token, request, documents, step.equals("rollback") ? "rolled-back" : "applied");
             return EditorResponse.json(200, review);
         });
     }
@@ -164,7 +165,7 @@ final class EditorImportRoutes {
             deleted.add(reference);
         }
         if (kinds.isEmpty()) return touched;
-        api.announce(api.parts().host().applied(kinds, EditorApi.removedBehaviors(deleted), rollback), token, notice, verb, touched, Optional.empty());
+        api.announce(api.parts().host().applied(kinds, AnimusEditorModule.removedBehaviors(deleted), rollback), token, notice, verb, touched, Optional.empty());
         api.catalogChanged();
         return touched;
     }

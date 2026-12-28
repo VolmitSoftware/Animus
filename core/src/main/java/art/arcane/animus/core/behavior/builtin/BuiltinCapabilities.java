@@ -39,6 +39,7 @@ import art.arcane.animus.core.npc.EquipmentSlot;
 import art.arcane.animus.core.npc.NpcAttributes;
 import art.arcane.animus.core.platform.MinecraftIds;
 import art.arcane.animus.core.navigation.MovementProfile;
+import art.arcane.animus.core.presentation.SpeechBubble;
 import art.arcane.animus.core.recording.Playback;
 import art.arcane.animus.core.storage.JsonDocuments;
 import art.arcane.animus.core.virtual.Vec3;
@@ -407,8 +408,7 @@ public final class BuiltinCapabilities implements TrustedModule, BuiltinPolicy, 
                     boolean chat = flag(call.arguments, "chat", true);
                     return onOwner(call, () -> {
                         String spoken = withPlayerName(written, named);
-                        // A bubble shows one line over the NPC to everyone who sees it, so it holds the first 256 characters.
-                        if (bubble > 0) platform.bubble(call.npc(), spoken.length() > 256 ? spoken.substring(0, 256) : spoken, bubble);
+                        if (bubble > 0) platform.bubble(call.npc(), SpeechBubble.cut(spoken), bubble);
                         if (!call.invocation.preview()) speech.spoke(call.npc(), art.arcane.animus.core.text.RichText.plain(spoken));
                         return delivered(chat ? platform.say(call.npc(), audience, spoken) : 0);
                     });

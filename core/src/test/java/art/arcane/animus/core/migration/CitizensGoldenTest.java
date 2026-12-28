@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.*;
  *
  * <p>After an intended converter change, regenerate the expected trees from the worktree root with
  * {@code ./gradlew :core:test --tests 'art.arcane.animus.core.migration.CitizensGoldenTest' -Danimus.regenerateGolden=true},
- * review the diff, then run animus-web's {@code dart test test/citizens_converter_test.dart}.
+ * review the diff, then run {@code dart test test/citizens_converter_test.dart} in animus-web/app.
  */
 class CitizensGoldenTest {
     @TempDir Path temporary;

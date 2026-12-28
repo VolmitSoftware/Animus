@@ -135,10 +135,11 @@ abstract class CommandGroup {
 
     void files(CommandActor actor, Work work) { files(actor, work, () -> {}); }
 
-    /** The player a command acts for, with whether they are an admin, may act on others' NPCs and may save commands, read on the actor's owner; empty for the console. */
+    /** Whom a command acts for, with whether they are an admin, may act on others' NPCs and may save commands, read on the actor's owner; empty for the console. */
     static Optional<ActingPlayer.Actor> acting(CommandActor actor) {
-        return actor.player().map((UUID player) -> new ActingPlayer.Actor(player, NpcOwnership.admin(actor.player(), actor::permitted), NpcOwnership.others(actor.player(), actor::permitted),
-                actor.permitted(PermissionNodes.EDITOR_COMMANDS)));
+        if (actor.console()) return Optional.empty();
+        boolean admin = actor.permitted(PermissionNodes.ADMIN);
+        return Optional.of(new ActingPlayer.Actor(actor.player(), admin, admin || actor.permitted(PermissionNodes.NPC_OTHERS), actor.permitted(PermissionNodes.EDITOR_COMMANDS)));
     }
 
 

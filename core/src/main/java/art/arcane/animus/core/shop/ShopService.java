@@ -343,7 +343,7 @@ public final class ShopService<P, S> implements Screens<P, S>, AutoCloseable {
         catch (NumberFormatException notNumber) { actor.tell(Palette.error("price takes a number, such as price=10 or price=2.5, not " + price.orElse(""))); return; }
         String path;
         try { path = art.arcane.animus.core.editor.EditorDocuments.pathFor(art.arcane.animus.core.editor.DocumentKind.SHOP, shop); }
-        catch (art.arcane.animus.core.editor.EditorError invalid) { actor.tell(Palette.error("A shop id is namespace:path in lowercase, such as town:baker, not " + shop)); return; }
+        catch (art.arcane.volmlib.util.editor.service.EditorError invalid) { actor.tell(Palette.error("A shop id is namespace:path in lowercase, such as town:baker, not " + shop)); return; }
         deliver(actor, Optional.empty(), (P player) -> {
             Optional<NpcItem> held = host.worn(player, EquipmentSlot.MAIN_HAND);
             if (held.isEmpty()) { actor.tell(Palette.error("Hold the item to offer in your main hand")); return; }

@@ -43,6 +43,7 @@ import art.arcane.animus.bukkit.runtime.NpcKeyPresses;
 import art.arcane.animus.bukkit.runtime.RegionBuildNpcs;
 import art.arcane.animus.bukkit.runtime.RegionNpcRuntime;
 import art.arcane.animus.core.AnimusRuntime;
+import art.arcane.volmlib.util.editor.service.EditorServerName;
 import art.arcane.volmlib.util.plugin.ComponentLog;
 import art.arcane.volmlib.util.plugin.SplashScreenSupport;
 import net.kyori.adventure.text.minimessage.MiniMessage;
@@ -72,10 +73,9 @@ import art.arcane.animus.core.command.ProofControl;
 import art.arcane.animus.core.text.Palette;
 import art.arcane.animus.core.command.BehaviorCommands;
 import art.arcane.animus.core.command.CommandActor;
-import art.arcane.animus.core.editor.EditorApi;
+import art.arcane.animus.core.editor.AnimusEditor;
 import art.arcane.animus.core.editor.EditorCommands;
 import art.arcane.animus.core.editor.EditorHost;
-import art.arcane.animus.core.editor.EditorService;
 import art.arcane.animus.core.editor.RuntimeEditorHost;
 import art.arcane.animus.core.RuntimeCatalogs;
 import art.arcane.animus.core.config.PluginSettings;
@@ -105,6 +105,7 @@ import java.util.concurrent.ForkJoinPool;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 import java.util.logging.Level;
 import art.arcane.animus.bukkit.integration.mythic.LookHooks;
 import art.arcane.animus.bukkit.integration.mythic.MythicSupport;
@@ -150,7 +151,7 @@ final class AnimusBukkit {
     /** Why the last start failed, for /animus replies, or null; the plugin stays enabled so its command can say so. */
     private volatile String startupFailure;
     private boolean released;
-    private volatile EditorService editor;
+    private volatile AnimusEditor editor;
     private volatile AnimusMetrics metrics;
     private final DebugWatch debugWatch = new DebugWatch();
     private AutoCloseable metricsTicks;
@@ -406,14 +407,14 @@ final class AnimusBukkit {
             AnimusRuntime measuredRuntime = runtime;
             DebugCommands debugCommands = new DebugCommands(() -> metrics, debugWatch,
                     (String id) -> measuredRuntime.isRunning() ? measuredRuntime.npcs().find(id).map(NpcDefinition::uuid) : Optional.empty(),
-                    () -> { EditorService active = editor; return active == null ? List.of("Editor: off") : active.status(); });
+                    () -> { AnimusEditor active = editor; return active == null ? List.of("Editor: off") : active.status(); });
             CommandServices commandServices = new CommandServices(runtime, commands, living, () -> behaviors, extensions, builtins, combat.control(), shops, guis, questService,
                     new BuildCommands(() -> builds, () -> Optional.ofNullable(buildsRefusal())), new EditorCommands(() -> editor, commands), debugCommands,
                     new BukkitProof(), recordings.sessions(), () -> host.getServer().getOnlinePlayers().stream().map(Player::getName).toList(), () -> stopping,
                     this::integrationRunning);
             measured.extra("combat.waiting", combat::waiting);
             measured.extra("combat.load", combat::load);
-            measured.extra("editor.streams", () -> { EditorService active = editor; return active == null ? 0 : active.eventStreams(); });
+            measured.extra("editor.streams", () -> { AnimusEditor active = editor; return active == null ? 0 : active.eventStreams(); });
             measured.listen((MetricsSnapshot snapshot) -> debugWatch.publish(snapshot, this::actionBar));
             measured.listen((MetricsSnapshot snapshot) -> { ReactBridge bridge = react; if (bridge != null) bridge.publish(snapshot); });
             metricsTicks = ownerTicks.apply(measured::serverTick);
@@ -474,7 +475,7 @@ final class AnimusBukkit {
             if (skins != null) { stop("skins", skins::close); skins = null; }
             stop("LibsDisguises integration", LibsDisguisesIntegration::uninstall);
             stop("Citizens guard", CitizensGuard::clear);
-            EditorService activeEditor = editor;
+            AnimusEditor activeEditor = editor;
             editor = null;
             if (activeEditor != null) stop("web editor", activeEditor::close);
             director = null;
@@ -623,11 +624,10 @@ final class AnimusBukkit {
         }
 
         @Override public String editor() {
-            EditorService active = editor;
+            AnimusEditor active = editor;
             if (stopping) return null;
-            Optional<EditorApi> api = active == null ? Optional.empty() : active.api();
-            if (api.isEmpty()) return "Off";
-            return api.get().parts().tokens().list().isEmpty() ? "On" : "Paired";
+            if (active == null || active.context().isEmpty()) return "Off";
+            return active.context().get().tokens().list().isEmpty() ? "On" : "Paired";
         }
     }
 
@@ -642,7 +642,7 @@ final class AnimusBukkit {
         }
     }
 
-    /** The web editor API: the embedded listener and the relay client, both off until config.toml enables them. */
+    /** The web editor; its listener and relay client open once somebody paired. */
     private void startEditor(Platform modulePlatform, FoliaRegions regions) {
         NpcRuntime<Player, ItemStack> owners = living;
         java.util.function.Supplier<Map<String, EditorHost.Feature>> features = () -> {
@@ -657,17 +657,16 @@ final class AnimusBukkit {
                 available.put(plugin.getKey(), integrationRunning(plugin.getValue()) ? EditorHost.Feature.yes() : EditorHost.Feature.no(plugin.getValue() + " is not installed"));
             return available;
         };
-        EditorService service = new EditorService(runtime, new RuntimeEditorHost<>(new RuntimeEditorHost.Parts<>(runtime, commands, owners, extensions,
-                modulePlatform.name().toLowerCase(Locale.ROOT), art.arcane.animus.core.editor.EditorServerName.fallback(host.getServer().getMotd(), host.getServer().getWorldContainer().toPath()),
+        AnimusEditor service = new AnimusEditor(runtime, new RuntimeEditorHost<>(new RuntimeEditorHost.Parts<>(runtime, commands, owners, extensions,
+                modulePlatform.name().toLowerCase(Locale.ROOT), EditorServerName.fallback(host.getServer().getMotd(), host.getServer().getWorldContainer().toPath()),
                 features, new BukkitLookups(host.getServer())::read,
-                (Player player, String node) -> player.hasPermission(node), new BukkitEditorNotices(host, replies), (String message) -> host.getLogger().info(message),
+                (Player player, String node) -> player.hasPermission(node), UnaryOperator.identity(), new BukkitEditorNotices(host, replies), (String message) -> host.getLogger().info(message),
                 new BukkitEditorTerrain(host, regions), (java.util.UUID player, String node) -> BukkitOfflinePermission.check(host.getServer(), player, node),
                 AnimusBukkit::standing)), (String message) -> host.getLogger().info(message),
                 (String message) -> host.getLogger().warning(message));
         try {
             service.start();
             editor = service;
-            if (!service.problem().isEmpty()) host.getLogger().warning("Editor " + service.problem());
         } catch (IOException failure) {
             host.getLogger().warning("Editor could not start: " + failure.getMessage());
             service.close();
@@ -698,7 +697,7 @@ final class AnimusBukkit {
     }
 
     private String editorState() {
-        EditorService active = editor;
+        AnimusEditor active = editor;
         return active == null ? "off" : active.reach();
     }
 

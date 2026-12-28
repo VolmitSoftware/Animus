@@ -8,6 +8,7 @@ import art.arcane.animus.core.extension.ModuleHost;
 import art.arcane.animus.core.npc.NpcDefinition;
 import art.arcane.animus.core.runtime.NpcRuntime;
 import art.arcane.animus.core.runtime.ViewerPreviews;
+import art.arcane.volmlib.util.editor.service.EditorHost.Admin;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -23,6 +24,7 @@ import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 
 /**
  * The editor host every platform shares: it reaches the persisted NPC runtime, behaviors, modules and GUIs through their
@@ -34,17 +36,18 @@ import java.util.function.Supplier;
 public final class RuntimeEditorHost<P> implements EditorHost {
     /**
      * What the platform passes in. Applied changes reload through the runtime's {@link AnimusRuntime#catalogs()}; {@code terrain}
-     * may be null. {@code permitted} checks a node for an online player on their owner. {@code offlinePermission} answers for a
+     * may be null. {@code permitted} checks a node for an online player on their owner;
+     * {@code grantedBy} names what grants it. {@code offlinePermission} answers for a
      * player who is not online, from the server's operator list and permission plugin where it can; it runs on the asking
      * thread, never the server thread, and answers {@code UNKNOWN} when it cannot tell. {@code standing} reads where an online player
      * stands; it runs on that player's owner and may throw when the position cannot be read.
      */
     public record Parts<P>(AnimusRuntime runtime, Executor files, NpcRuntime<P, ?> living, ExtensionRuntime extensions, String platform, String serverName, Supplier<Map<String, Feature>> features,
-                           Supplier<Lookups> lookups, BiPredicate<P, String> permitted, EditorNoticeChannel notices, Consumer<String> log, EditorTerrain terrain,
+                           Supplier<Lookups> lookups, BiPredicate<P, String> permitted, UnaryOperator<String> grantedBy, EditorNoticeChannel notices, Consumer<String> log, EditorTerrain terrain,
                            BiFunction<UUID, String, Admin> offlinePermission, Function<P, Optional<Standing>> standing) {
         public Parts {
             Objects.requireNonNull(runtime); Objects.requireNonNull(files); Objects.requireNonNull(living); Objects.requireNonNull(lookups); Objects.requireNonNull(notices); Objects.requireNonNull(log);
-            Objects.requireNonNull(permitted); Objects.requireNonNull(offlinePermission); Objects.requireNonNull(standing);
+            Objects.requireNonNull(permitted); Objects.requireNonNull(grantedBy); Objects.requireNonNull(offlinePermission); Objects.requireNonNull(standing);
         }
     }
 
@@ -99,6 +102,8 @@ public final class RuntimeEditorHost<P> implements EditorHost {
         catch (RuntimeException failure) { offline = Admin.UNKNOWN; }
         result.accept(offline == null ? Admin.UNKNOWN : offline);
     }
+
+    @Override public String grantedBy(String node) { return parts.grantedBy().apply(node); }
 
     @Override public CompletionStage<Optional<Standing>> standing(UUID player) {
         CompletableFuture<Optional<Standing>> result = new CompletableFuture<>();

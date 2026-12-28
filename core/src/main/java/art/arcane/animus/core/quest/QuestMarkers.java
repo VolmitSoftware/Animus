@@ -7,9 +7,11 @@ import art.arcane.animus.core.text.RichText;
 import art.arcane.animus.core.virtual.VirtualNpcState;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -67,40 +69,21 @@ final class QuestMarkers<P> {
         if (!update.isEmpty()) transport.update(player, update);
     }
 
-    /** The marker each NPC near the viewer should carry: a task beats an offer. */
+    /** The marker each NPC near the viewer should carry. */
     private Map<UUID, String> wanted(P player, ScreenHost.Pose pose) {
         Map<UUID, String> wanted = new HashMap<>();
         QuestCatalog catalog = service.catalog();
-        UUID viewer = host.id(player);
-        QuestRecord record = service.store().record(viewer);
-        for (Map.Entry<String, QuestRecord.Active> entry : record.active().entrySet()) {
-            Optional<QuestDocument> quest = catalog.quest(entry.getKey());
-            if (quest.isEmpty()) continue;
-            QuestRecord.Active active = entry.getValue();
-            if (active.ready()) { quest.get().turnIn().flatMap(service::npc).ifPresent((UUID npc) -> near(wanted, npc, TASK, pose)); continue; }
-            Optional<QuestDocument.Stage> stage = QuestRules.stage(quest.get(), active);
-            if (stage.isEmpty()) continue;
-            for (int index : QuestRules.open(stage.get(), active)) {
-                QuestDocument.Objective objective = stage.get().objectives().get(index);
-                if (objective.type() == QuestDocument.Type.TALK || objective.type() == QuestDocument.Type.BRING)
-                    objective.npc().flatMap(service::npc).ifPresent((UUID npc) -> near(wanted, npc, TASK, pose));
-            }
-        }
-        if (!host.permitted(player, QuestPlay.USE)) return wanted;
-        for (Map.Entry<String, List<String>> entry : catalog.byNpc().entrySet()) {
-            Optional<UUID> npc = service.npc(entry.getKey());
-            if (npc.isEmpty() || wanted.containsKey(npc.get()) || !near(npc.get(), pose)) continue;
-            for (QuestDocument quest : catalog.offeredBy(entry.getKey())) {
-                if (record.active(quest.id()).isPresent() || service.play().refusal(player, quest).isPresent()) continue;
-                wanted.put(npc.get(), OFFER);
-                break;
-            }
+        List<String> tasks = QuestRules.tasks(service.store().record(host.id(player)).active(), catalog::quest);
+        boolean takes = host.permitted(player, QuestPlay.USE);
+        Set<String> npcs = new LinkedHashSet<>(tasks);
+        if (takes) npcs.addAll(catalog.byNpc().keySet());
+        for (String name : npcs) {
+            Optional<UUID> npc = service.npc(name);
+            if (npc.isEmpty() || TASK.equals(wanted.get(npc.get())) || !near(npc.get(), pose)) continue;
+            QuestRules.mark(name, tasks, takes ? catalog.offeredBy(name) : List.of(), (QuestDocument quest) -> service.play().refusal(player, quest).isEmpty())
+                    .ifPresent((QuestRules.Mark mark) -> wanted.put(npc.get(), mark == QuestRules.Mark.TASK ? TASK : OFFER));
         }
         return wanted;
-    }
-
-    private void near(Map<UUID, String> wanted, UUID npc, String text, ScreenHost.Pose pose) {
-        if (!wanted.containsKey(npc) && near(npc, pose)) wanted.put(npc, text);
     }
 
     private boolean near(UUID npc, ScreenHost.Pose pose) {

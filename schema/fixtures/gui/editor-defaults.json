@@ -1,5 +1,5 @@
 {
-  "description": "Documents and parts the GUI editors create, written by animus-web/test/gui_defaults_contract_test.dart (ANIMUS_WRITE_FIXTURES=1 dart test test/gui_defaults_contract_test.dart). Each must load in core.",
+  "description": "Documents and parts the GUI editors create, written by animus-web/app/test/gui_defaults_contract_test.dart (ANIMUS_WRITE_FIXTURES=1 dart test test/gui_defaults_contract_test.dart). Each must load in core.",
   "documents": [
     {
       "name": "new inventory",
@@ -327,7 +327,7 @@
               {
                 "type": "setSession",
                 "var": "choice",
-                "value": "'a'"
+                "value": "a"
               },
               {
                 "type": "give",

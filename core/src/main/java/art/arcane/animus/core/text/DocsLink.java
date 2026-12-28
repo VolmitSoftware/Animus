@@ -24,7 +24,6 @@ public enum DocsLink {
     COLLISIONS("13-migrating-from-citizens", "collision-modes"),
     PAIRING("14-web-editor", "pairing"),
     TOKENS("14-web-editor", "managing-tokens"),
-    CONNECTING("14-web-editor", "connecting-the-server"),
     DEBUG("17-debug-react-metrics", "animus-debug"),
     RECORDINGS("19-performance-recordings", "recording-a-performance");
 

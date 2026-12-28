@@ -1,6 +1,5 @@
 package art.arcane.animus.core.runtime;
 
-import art.arcane.animus.core.editor.EditorError;
 import art.arcane.animus.core.editor.EditorPreviews;
 import art.arcane.animus.core.mount.SeatGeometry;
 import art.arcane.animus.core.npc.EquipmentSlot;
@@ -12,6 +11,7 @@ import art.arcane.animus.core.presentation.BodyTransport;
 import art.arcane.animus.core.storage.DocumentStore;
 import art.arcane.animus.core.virtual.Vec3;
 import art.arcane.animus.core.virtual.WorldPosition;
+import art.arcane.volmlib.util.editor.service.EditorError;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;

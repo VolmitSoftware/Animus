@@ -4,5 +4,8 @@
   "serverKey": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
   "tokenId": "tok_0003IjKl",
   "secret": "ZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXp7fH1-f4CBgoM",
-  "expiresAt": "2026-11-04T12:10:00Z"
+  "expiresAt": "2026-11-04T12:10:00Z",
+  "scopes": [
+    "read"
+  ]
 }

@@ -26,11 +26,11 @@ import art.arcane.animus.core.command.AnimusCommandTree;
 import art.arcane.animus.core.command.AnimusDirector;
 import art.arcane.animus.core.command.CommandServices;
 import art.arcane.animus.core.command.BehaviorCommands;
+import art.arcane.animus.core.editor.AnimusEditor;
 import art.arcane.animus.core.editor.EditorCommands;
 import art.arcane.animus.core.editor.EditorHost;
-import art.arcane.animus.core.editor.EditorServerName;
-import art.arcane.animus.core.editor.EditorService;
 import art.arcane.animus.core.editor.RuntimeEditorHost;
+import art.arcane.volmlib.util.editor.service.EditorServerName;
 import art.arcane.animus.core.config.NpcRuntimeSettings;
 import art.arcane.animus.core.extension.ExtensionRuntime;
 import art.arcane.animus.core.extension.MutationLane;
@@ -104,7 +104,7 @@ public final class AnimusModRuntime {
         ModOnboarding onboarding;
         ModRecordings recordings;
         AnimusDirector commands;
-        volatile EditorService editor;
+        volatile AnimusEditor editor;
         final DebugWatch watch = new DebugWatch();
         art.arcane.animus.core.hotload.HotloadService hotload;
         art.arcane.animus.core.skin.SkinService skins;
@@ -256,14 +256,14 @@ public final class AnimusModRuntime {
             next.recordings = new ModRecordings(server, next.ticks, next.runtime, files, LOGGER::info, LOGGER::warn);
             DebugCommands debugCommands = new DebugCommands(() -> measured, owner.watch,
                     (String id) -> owner.runtime.isRunning() ? owner.runtime.npcs().find(id).map(NpcDefinition::uuid) : Optional.empty(),
-                    () -> { EditorService active = owner.editor; return active == null ? List.of("Editor: off") : active.status(); });
+                    () -> { AnimusEditor active = owner.editor; return active == null ? List.of("Editor: off") : active.status(); });
             next.commands = new AnimusCommandTree(new CommandServices(next.runtime, files, next.living, () -> owner.behaviors, next.extensions, next.builtins,
                     next.combat.control(), next.shops, next.guis, next.quests, new BuildCommands(() -> owner.builds, owner.builds::unavailable), new EditorCommands(() -> owner.editor, files),
                     debugCommands, new ModProof(), next.recordings.sessions(), () -> List.of(server.getPlayerNames()), () -> owner.stopping,
                     (String plugin) -> false)).director();
             measured.extra("combat.waiting", next.combat::waiting);
             measured.extra("combat.load", next.combat::load);
-            measured.extra("editor.streams", () -> { EditorService active = owner.editor; return active == null ? 0 : active.eventStreams(); });
+            measured.extra("editor.streams", () -> { AnimusEditor active = owner.editor; return active == null ? 0 : active.eventStreams(); });
             measured.listen((MetricsSnapshot snapshot) -> owner.watch.publish(snapshot, (UUID id, String line) -> {
                 ServerPlayer player = server.getPlayerList().getPlayer(id);
                 if (player == null || owner.stopping) return false;
@@ -321,7 +321,7 @@ public final class AnimusModRuntime {
         if (active.npcs != null) active.npcs.close();
         if (active.hotload != null) active.hotload.close();
         if (active.skins != null) active.skins.close();
-        EditorService editor = active.editor;
+        AnimusEditor editor = active.editor;
         active.editor = null;
         if (editor != null) editor.close();
         if (active.recordings != null) active.recordings.close();
@@ -353,7 +353,7 @@ public final class AnimusModRuntime {
         }
     }
 
-    /** The web editor API, the same as on Bukkit: the embedded listener and the relay client, both off until config.toml enables them. */
+    /** The web editor, the same as on Bukkit; its listener and relay client open once somebody paired. */
     private void startEditor(MinecraftServer server, Running next, Executor files) {
         java.util.function.Supplier<Map<String, EditorHost.Feature>> features = () -> Map.of(
                 "combat", EditorHost.Feature.yes(),
@@ -362,17 +362,16 @@ public final class AnimusModRuntime {
                 "modelengine", EditorHost.Feature.no("Model Engine is a Bukkit plugin"),
                 "libsdisguises", EditorHost.Feature.no("LibsDisguises is a Bukkit plugin"),
                 "mythicmobs", EditorHost.Feature.no("MythicMobs is a Bukkit plugin"));
-        EditorService service = new EditorService(next.runtime, new RuntimeEditorHost<>(new RuntimeEditorHost.Parts<>(next.runtime, files, next.living,
+        AnimusEditor service = new AnimusEditor(next.runtime, new RuntimeEditorHost<>(new RuntimeEditorHost.Parts<>(next.runtime, files, next.living,
                 next.extensions, platform.name().toLowerCase(java.util.Locale.ROOT), EditorServerName.fallback(server.getMotd(), server.getServerDirectory()),
                 features, new ModLookups(server)::read,
-                (ServerPlayer player, String node) -> VanillaRuntimeHost.permitted(player.permissions(), node), new ModEditorNotices(server), LOGGER::info,
+                (ServerPlayer player, String node) -> VanillaRuntimeHost.permitted(player.permissions(), node), ModPermissions::grantedBy, new ModEditorNotices(server), LOGGER::info,
                 new ModEditorTerrain(server), (java.util.UUID player, String node) -> ModOfflineAdmin.check(server, player, node),
                 (ServerPlayer player) -> Optional.of(new EditorHost.Standing(ModWorldKeys.key(player.level()), player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot())))),
                 LOGGER::info, LOGGER::warn);
         try {
             service.start();
             next.editor = service;
-            if (!service.problem().isEmpty()) LOGGER.warn("Editor {}", service.problem());
         } catch (IOException failure) {
             LOGGER.warn("Editor could not start: {}", failure.getMessage());
             service.close();

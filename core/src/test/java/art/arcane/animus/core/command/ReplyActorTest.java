@@ -16,7 +16,7 @@ class ReplyActorTest {
     private static final String TX = "0f1e2d3c-4b5a-4968-8776-655443322110";
 
     /** Keeps what reached the platform: plain tells and chip lines apart. */
-    private static final class Platform extends AnimusDirectorTest.Actor {
+    private static class Platform extends AnimusDirectorTest.Actor {
         final List<String> told = new ArrayList<>();
         final List<ChatLine> rich = new ArrayList<>();
         final List<CommandSound> sounds = new ArrayList<>();
@@ -32,6 +32,26 @@ class ReplyActorTest {
         RecentChanges changes = new RecentChanges();
         assertEquals(platform, new ReplyActor(platform, false, changes).origin());
         assertEquals(platform, ReplyActor.menu(ReplyActor.menu(platform, true, changes), true, changes).origin());
+    }
+
+    @Test void aWrapperIsTheConsoleOnlyWhenItsActorIs() {
+        for (boolean console : new boolean[] {true, false}) {
+            Platform platform = new Platform(true) {
+                @Override public boolean console() { return console; }
+                @Override public boolean typed() { return !console; }
+            };
+            ReplyActor reply = new ReplyActor(platform, false, new RecentChanges());
+            assertEquals(console, reply.console());
+            assertEquals(!console, reply.typed());
+        }
+    }
+
+    @Test void onlyTheConsolesFileWorkIsNobodys() {
+        Platform console = new Platform(false) { @Override public boolean console() { return true; } };
+        assertTrue(CommandGroup.acting(console).isEmpty());
+        Platform cow = new Platform(false) { @Override public boolean permitted(String node) { return !node.equals(PermissionNodes.EDITOR_COMMANDS); } };
+        art.arcane.animus.core.owner.ActingPlayer.Actor acting = CommandGroup.acting(cow).orElseThrow();
+        assertTrue(acting.player().isEmpty() && acting.admin() && !acting.commands(), acting.toString());
     }
 
     @Test void aSimplePlayerSeesUndoWithoutTheId() {

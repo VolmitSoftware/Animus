@@ -286,19 +286,9 @@ public final class HoloService<P, S> implements AutoCloseable {
         }
         if (!due) return;
         view.x = at[0]; view.y = at[1]; view.z = at[2];
-        List<HologramDocument.Line> lines = document.lines();
-        HoloParts.Style style = document.style();
-        if (!document.pages().isEmpty()) {
-            HologramDocument.Page page = page(view, base);
-            lines = page == null ? List.of() : page.lines();
-        }
-        for (HologramDocument.Variant variant : document.orderedVariants()) {
-            if (!GuiActions.test(variant.when(), base)) continue;
-            if (variant.lines().isPresent()) lines = variant.lines().get();
-            if (variant.style().isPresent()) style = variant.style().get();
-            break;
-        }
-        HologramRender.Render render = HologramRender.build(document, lines, style, base, (String text) -> fill(viewer, text), at[0], at[1], at[2]);
+        HologramRender.Shown shown = HologramRender.shown(document, view.page, base);
+        view.page = shown.page();
+        HologramRender.Render render = HologramRender.build(document, shown.lines(), shown.style(), base, (String text) -> fill(viewer, text), at[0], at[1], at[2]);
         view.displays.apply(viewer.player, render.entities());
         view.boxes = render.boxes();
         view.renderedAt = viewer.tick;
@@ -307,15 +297,6 @@ public final class HoloService<P, S> implements AutoCloseable {
 
     /** Text with the viewer's placeholders filled; on the viewer's owner. */
     String fill(Viewer viewer, String text) { return runtime.placeholders().fill(viewer.id, text); }
-
-    /** The viewer's page, or the first page they may read. */
-    private HologramDocument.Page page(HologramView view, GuiExpression.Scope scope) {
-        List<HologramDocument.Page> readable = view.document.pages().stream().filter((HologramDocument.Page page) -> page.show().test(scope)).toList();
-        if (readable.isEmpty()) return null;
-        for (HologramDocument.Page page : readable) if (page.id().equals(view.page)) return page;
-        view.page = readable.getFirst().id();
-        return readable.getFirst();
-    }
 
     /** Where an NPC's hologram stands for this viewer; empty while the NPC is inactive, elsewhere or hidden from them. */
     private Optional<double[]> npcAnchor(Viewer viewer, UUID npc, GuiBinding.Hologram bound, ScreenHost.Pose pose) {
@@ -375,21 +356,9 @@ public final class HoloService<P, S> implements AutoCloseable {
         @Override public void refresh() { view.renderedAt = Long.MIN_VALUE; }
         @Override public boolean navigate(GuiModel.Navigate navigate, String target) {
             if (navigate.mode() != GuiModel.NavigateMode.PAGE || view.document.pages().isEmpty()) return true;
-            GuiExpression.Scope scope = hologramScope(viewer, view);
-            List<HologramDocument.Page> readable = view.document.pages().stream().filter((HologramDocument.Page page) -> page.show().test(scope)).toList();
-            if (readable.isEmpty()) return true;
-            int at = 0;
-            for (int index = 0; index < readable.size(); index++) if (readable.get(index).id().equals(view.page)) at = index;
-            int next = switch (target.toLowerCase(Locale.ROOT)) {
-                case "next" -> Math.floorMod(at + 1, readable.size());
-                case "prev", "previous" -> Math.floorMod(at - 1, readable.size());
-                default -> {
-                    int found = at;
-                    for (int index = 0; index < readable.size(); index++) if (readable.get(index).id().equals(target)) found = index;
-                    yield found;
-                }
-            };
-            view.page = readable.get(next).id();
+            Optional<String> page = HologramRender.turned(view.document, view.page, target, hologramScope(viewer, view));
+            if (page.isEmpty()) return true;
+            view.page = page.get();
             view.renderedAt = Long.MIN_VALUE;
             return true;
         }

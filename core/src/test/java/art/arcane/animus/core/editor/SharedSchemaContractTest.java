@@ -136,11 +136,11 @@ class SharedSchemaContractTest {
         }
         List<String> defaults = new ArrayList<>();
         endpoints.getAsJsonObject("pairing").getAsJsonArray("defaultScopes").forEach((JsonElement scope) -> defaults.add(scope.getAsString()));
-        assertEquals(defaults, EditorScope.DEFAULT_PAIRING.stream().map(EditorScope::wireName).toList());
+        assertEquals(defaults, EditorHarness.DEFAULTS.stream().map(EditorScope::wireName).toList());
         for (JsonElement element : endpoints.getAsJsonArray("endpoints")) {
             JsonElement scope = element.getAsJsonObject().get("scope");
             if (scope.isJsonNull() || scope.getAsString().equals("apply:*")) continue;
-            assertTrue(EditorScope.parse(scope.getAsString()).isPresent(), scope.getAsString());
+            assertTrue(AnimusEditor.SPEC.scopes().parse(scope.getAsString()).isPresent(), scope.getAsString());
         }
         JsonObject schema = SharedFixtures.object(SharedFixtures.schemaDirectory().resolve("editor-v1.schema.json"));
         List<String> schemaScopes = new ArrayList<>();

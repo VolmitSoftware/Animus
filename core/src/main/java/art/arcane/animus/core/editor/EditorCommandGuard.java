@@ -7,12 +7,12 @@ import art.arcane.animus.core.npc.GroupDocument;
 import art.arcane.animus.core.npc.GroupMerge;
 import art.arcane.animus.core.schedule.ScheduleSettings;
 import art.arcane.animus.core.shop.ShopDocument;
+import art.arcane.animus.core.storage.JsonDocuments;
 import art.arcane.volmlib.util.editor.EditorTokens;
+import art.arcane.volmlib.util.editor.service.EditorError;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParseException;
-import com.google.gson.JsonParser;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -43,18 +43,26 @@ import java.util.TreeSet;
  *   <li>an NPC, with its trait groups merged as the registry merges them, or a trait group, that has {@code animus:schedule}
  *   arrival commands, {@code animus:health} death drops of items, experience or equipment, or a {@code rawTextBehaviors}
  *   behavior, whose raw command text can read the NPC's name and place;</li>
+ *   <li>an NPC, merged the same way, or a trait group, that names a behavior which itself needs the scope and that the stored
+ *   version does not name; its other edits need only their apply scope;</li>
+ *   <li>a chest GUI, menu or hologram that opens another GUI with an argument, or sets a session value, that a command, item
+ *   or money action of that other GUI reads;</li>
  *   <li>a {@code server-behaviors.json} that enables a behavior which itself needs the scope.</li>
  * </ul>
  */
 final class EditorCommandGuard {
     static final String COMMAND = "animus:command";
     private static final Set<String> VALUE_CAPABILITIES = Set.of("animus:give-item");
-    private static final Set<String> GUI_TYPES = Set.of("command", "give", "economy");
     private static final Set<String> QUEST_VALUE_REWARDS = Set.of("commands", "items", "money", "experience");
     private static final String RAW_TEXT_SHARED = "shares flags with a behavior that has a raw text grant";
+    /** Text {@link JsonDocuments} refuses: what it would run cannot be told, so it counts as running commands. */
+    static final String UNREADABLE = "cannot be read as JSON";
 
-    /** A stored document's text, for checks that read past the document being written: an NPC's groups, a list's behaviors. */
-    @FunctionalInterface interface Stored { Optional<String> read(DocumentKind kind, String id) throws IOException; }
+    /** The stored documents, for checks that read past the document being written: an NPC's groups, a list's behaviors, other GUIs. */
+    @FunctionalInterface interface Stored {
+        Optional<String> read(DocumentKind kind, String id) throws IOException;
+        default List<String> ids(DocumentKind kind) throws IOException { return List.of(); }
+    }
 
     /** The live registry's privileged keys, {@code [behaviors.actions] rawTextBehaviors} and the stored documents. */
     record Rules(Set<String> privileged, Set<String> rawTextBehaviors, Stored stored) {
@@ -66,19 +74,27 @@ final class EditorCommandGuard {
 
         /** Reads the store, so call on the file lane. */
         static Rules of(EditorHost host, EditorDocuments documents) {
-            return new Rules(EditorCommandGuard.privileged(host.capabilities()), Set.copyOf(host.rawTextBehaviors()), (DocumentKind kind, String id) -> {
-                try { return Optional.ofNullable(documents.read(documents.locate(kind, id)).content()); }
-                catch (EditorError notAnId) { return Optional.empty(); }
+            return new Rules(EditorCommandGuard.privileged(host.capabilities()), Set.copyOf(host.rawTextBehaviors()), new Stored() {
+                @Override public Optional<String> read(DocumentKind kind, String id) throws IOException {
+                    try { return Optional.ofNullable(documents.read(documents.locate(kind, id)).content()); }
+                    catch (EditorError notAnId) { return Optional.empty(); }
+                }
+                @Override public List<String> ids(DocumentKind kind) throws IOException {
+                    return documents.list(List.of(kind)).stream().map(EditorDocuments.Location::id).toList();
+                }
             });
         }
 
         /** The same rules reading {@code staged}, by data folder path, before the store. */
         Rules staged(Map<String, String> staged) {
-            return new Rules(privileged, rawTextBehaviors, (DocumentKind kind, String id) -> {
-                String path;
-                try { path = EditorDocuments.pathFor(kind, id); }
-                catch (EditorError notAnId) { return Optional.empty(); }
-                return staged.containsKey(path) ? Optional.of(staged.get(path)) : stored.read(kind, id);
+            return new Rules(privileged, rawTextBehaviors, new Stored() {
+                @Override public Optional<String> read(DocumentKind kind, String id) throws IOException {
+                    String path;
+                    try { path = EditorDocuments.pathFor(kind, id); }
+                    catch (EditorError notAnId) { return Optional.empty(); }
+                    return staged.containsKey(path) ? Optional.of(staged.get(path)) : stored.read(kind, id);
+                }
+                @Override public List<String> ids(DocumentKind kind) throws IOException { return stored.ids(kind); }
             });
         }
 
@@ -100,12 +116,12 @@ final class EditorCommandGuard {
         return keys;
     }
 
-    /** Why writing the document needs the scope, or empty when its apply scope is enough. */
-    static Optional<String> needsCommands(DocumentKind kind, String id, JsonElement source, Rules rules) throws IOException {
+    /** Why writing the document needs the scope, or empty when its apply scope is enough. {@code before} is its stored version. */
+    static Optional<String> needsCommands(DocumentKind kind, String id, JsonElement source, Optional<JsonObject> before, Rules rules) throws IOException {
         return switch (kind) {
             case BEHAVIOR -> behavior(id, source, rules);
-            case INVENTORY, MENU, HOLOGRAM -> BehaviorNodes.any(source, (JsonObject object) -> BehaviorNodes.text(object, "type").map(GUI_TYPES::contains).orElse(false))
-                    ? Optional.of("runs commands or creates items or money") : Optional.empty();
+            case INVENTORY, MENU, HOLOGRAM -> BehaviorNodes.any(source, GuiCommandValues::acts) ? Optional.of(GuiCommandValues.ACTS)
+                    : GuiCommandValues.passes(kind, id, source, rules.stored());
             case SHOP -> shop(id, source);
             case QUEST -> {
                 if (rules.rawTextNamespace(id)) yield Optional.of(RAW_TEXT_SHARED);
@@ -113,10 +129,17 @@ final class EditorCommandGuard {
                         && rewards.keySet().stream().anyMatch(QUEST_VALUE_REWARDS::contains)
                         ? Optional.of("runs commands or creates items, money or experience") : Optional.empty();
             }
-            case NPC -> source.isJsonObject() ? definition(effective(source.getAsJsonObject(), rules), rules) : Optional.empty();
+            case NPC -> {
+                if (!source.isJsonObject()) yield Optional.empty();
+                JsonObject merged = effective(source.getAsJsonObject(), rules);
+                Optional<String> why = definition(merged, rules);
+                yield why.isPresent() ? why : names(merged, before.isPresent() ? effective(before.get(), rules) : new JsonObject(), rules);
+            }
             case GROUP -> {
                 if (ScheduleSettings.runsCommands(source)) yield Optional.of("runs schedule arrival commands");
-                yield source.isJsonObject() && source.getAsJsonObject().get("values") instanceof JsonObject values ? definition(values, rules) : Optional.empty();
+                if (!source.isJsonObject() || !(source.getAsJsonObject().get("values") instanceof JsonObject values)) yield Optional.empty();
+                Optional<String> why = definition(values, rules);
+                yield why.isPresent() ? why : names(values, before.isPresent() && before.get().get("values") instanceof JsonObject old ? old : new JsonObject(), rules);
             }
             case SERVER_BEHAVIORS -> serverBehaviors(source, rules);
             default -> Optional.empty();
@@ -124,23 +147,30 @@ final class EditorCommandGuard {
     }
 
     /** Refuses a write of {@code kind} that runs commands or creates value unless the token holds the scope. */
-    static void require(EditorTokens.Token<EditorScope> token, DocumentKind kind, String id, JsonElement source, Rules rules) throws EditorError, IOException {
+    static void require(EditorTokens.Token<EditorScope> token, DocumentKind kind, String id, JsonElement source, Optional<JsonObject> before, Rules rules) throws EditorError, IOException {
         if (token.has(EditorScope.APPLY_COMMANDS)) return;
-        Optional<String> why = needsCommands(kind, id, source, rules);
-        if (why.isEmpty()) return;
-        throw EditorError.scopeMissing(EditorScope.APPLY_COMMANDS, kind.wireName() + " " + id + " " + why.get() + ", so changing it needs apply:commands;"
-                + " pair with /animus editor pair scopes=...,apply:commands, which needs " + EditorCommands.COMMANDS_PERMISSION + ".");
+        Optional<String> why = needsCommands(kind, id, source, before, rules);
+        if (why.isPresent()) throw refused(kind, id, why.get());
+    }
+
+    private static EditorError refused(DocumentKind kind, String id, String why) {
+        return EditorCodes.commandsMissing(kind.wireName() + " " + id + " " + why + ", so changing it needs apply:commands; pair with /animus editor pair scopes=...,apply:commands.");
     }
 
     /** {@link #require} for every document an apply or undo writes; deletions write nothing and need no more than their apply scope. */
     static EditorChanges.WriteCheck writes(EditorTokens.Token<EditorScope> token, Rules rules) {
-        return (DocumentKind kind, String id, String content) -> {
-            JsonElement source;
-            // Text that is not JSON never loads, so it cannot run a command either.
-            try { source = JsonParser.parseString(content); }
-            catch (JsonParseException unreadable) { return; }
-            require(token, kind, id, source, rules);
+        return (DocumentKind kind, String id, String content, Optional<String> before) -> {
+            if (token.has(EditorScope.APPLY_COMMANDS)) return;
+            JsonObject source;
+            try { source = JsonDocuments.object(content); }
+            catch (IOException unreadable) { throw refused(kind, id, UNREADABLE); }
+            require(token, kind, id, source, before.flatMap(EditorCommandGuard::readable), rules);
         };
+    }
+
+    private static Optional<JsonObject> readable(String content) {
+        try { return Optional.of(JsonDocuments.object(content)); }
+        catch (IOException unreadable) { return Optional.empty(); }
     }
 
     /**
@@ -149,9 +179,9 @@ final class EditorCommandGuard {
      */
     static void requireForImport(EditorTokens.Token<EditorScope> token, String step, List<String> grants, boolean commandGrants) throws EditorError {
         if (token.has(EditorScope.APPLY_COMMANDS) || step.equals("rollback")) return;
-        if (!grants.isEmpty()) throw EditorError.scopeMissing(EditorScope.APPLY_COMMANDS, "This import runs console commands as it did before, so applying it adds "
+        if (!grants.isEmpty()) throw EditorCodes.commandsMissing("This import runs console commands as it did before, so applying it adds "
                 + String.join(", ", grants) + " to [behaviors.actions] commandNamespaces, which needs apply:commands.");
-        if (commandGrants) throw EditorError.scopeMissing(EditorScope.APPLY_COMMANDS, "[behaviors.actions] lets some behaviors run commands and an import could add to them,"
+        if (commandGrants) throw EditorCodes.commandsMissing("[behaviors.actions] lets some behaviors run commands and an import could add to them,"
                 + " so this step needs apply:commands.");
     }
 
@@ -166,7 +196,7 @@ final class EditorCommandGuard {
             Optional<DocumentKind> kind = DocumentKind.forPath(document.getKey());
             if (kind.isEmpty()) continue;
             Optional<String> id = EditorDocuments.idFor(kind.get(), document.getKey());
-            if (id.isPresent()) check.writes(kind.get(), id.get(), document.getValue());
+            if (id.isPresent()) check.writes(kind.get(), id.get(), document.getValue(), rules.stored().read(kind.get(), id.get()));
         }
     }
 
@@ -204,16 +234,32 @@ final class EditorCommandGuard {
     private static Optional<String> serverBehaviors(JsonElement source, Rules rules) throws IOException {
         if (!source.isJsonObject() || !(source.getAsJsonObject().get("behaviors") instanceof JsonArray listed)) return Optional.empty();
         for (JsonElement behavior : listed) {
-            if (!behavior.isJsonPrimitive() || !behavior.getAsJsonPrimitive().isString()) continue;
-            Optional<String> stored = rules.stored().read(DocumentKind.BEHAVIOR, behavior.getAsString());
-            if (stored.isEmpty()) continue;
-            JsonElement parsed;
-            try { parsed = JsonParser.parseString(stored.get()); }
-            catch (JsonParseException unreadable) { continue; }
-            Optional<String> why = behavior(behavior.getAsString(), parsed, rules);
-            if (why.isPresent()) return Optional.of("enables " + behavior.getAsString() + ", which " + why.get());
+            Optional<String> why = stored(behavior, rules);
+            if (why.isPresent()) return Optional.of("enables " + why.get());
         }
         return Optional.empty();
+    }
+
+    /** An NPC or group that names a behavior starts what it does, so a name the stored version lacks is checked like the behavior itself. */
+    private static Optional<String> names(JsonObject definition, JsonObject before, Rules rules) throws IOException {
+        if (!(definition.get("behaviors") instanceof JsonArray listed)) return Optional.empty();
+        for (JsonElement behavior : listed) {
+            if (before.get("behaviors") instanceof JsonArray old && old.contains(behavior)) continue;
+            Optional<String> why = stored(behavior, rules);
+            if (why.isPresent()) return Optional.of("newly names " + why.get());
+        }
+        return Optional.empty();
+    }
+
+    /** The id of a stored behavior that needs the scope, with why. */
+    private static Optional<String> stored(JsonElement id, Rules rules) throws IOException {
+        if (!id.isJsonPrimitive() || !id.getAsJsonPrimitive().isString()) return Optional.empty();
+        Optional<String> stored = rules.stored().read(DocumentKind.BEHAVIOR, id.getAsString());
+        if (stored.isEmpty()) return Optional.empty();
+        Optional<String> why;
+        try { why = behavior(id.getAsString(), JsonDocuments.object(stored.get()), rules); }
+        catch (IOException unreadable) { why = Optional.of(UNREADABLE); }
+        return why.map((String reason) -> id.getAsString() + ", which " + reason);
     }
 
     /**

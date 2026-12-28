@@ -886,6 +886,8 @@ public final class Toolkit<P, S> implements AutoCloseable {
     private CommandActor actor(UUID id, Supplier<Optional<P>> online) {
         return ReplyActor.menu(new CommandActor() {
             @Override public boolean permitted(String node) { return online.get().map((P found) -> host().permitted(found, node)).orElse(false); }
+            @Override public String grantedBy(String node) { return host().grantedBy(node); }
+            @Override public boolean local() { return online.get().map(host()::local).orElse(false); }
             @Override public void tell(String message) { rich(ChatLine.parse(Palette.reply(message))); }
             @Override public void rich(ChatLine line) { online.get().ifPresent((P found) -> host().chat(found, line)); }
             @Override public Optional<UUID> player() { return Optional.of(id); }

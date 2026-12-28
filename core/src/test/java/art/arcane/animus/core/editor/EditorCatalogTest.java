@@ -54,7 +54,7 @@ class EditorCatalogTest {
     /** Sends every waiting frame and returns the catalog frames, each checked against the schema. */
     private List<JsonObject> drain() {
         int before = frames.size();
-        for (int tick = 0; tick < 200; tick++) harness.api.parts().events().tick();
+        for (int tick = 0; tick < 200; tick++) harness.frame();
         List<JsonObject> catalog = new ArrayList<>();
         for (JsonObject frame : frames.subList(before, frames.size())) {
             assertTrue(schema.check("event", frame).isEmpty(), () -> schema.check("event", frame) + " in " + frame);
@@ -138,7 +138,7 @@ class EditorCatalogTest {
                 assertTrue(seen.add(entry.getAsJsonObject().get("kind").getAsString() + ":" + entry.getAsJsonObject().get("id").getAsString()));
                 assertEquals("file", entry.getAsJsonObject().get("source").getAsString());
             }
-            assertTrue(bytes <= EditorEvents.CATALOG_FRAME_BYTES, "frame entries " + bytes);
+            assertTrue(bytes <= EditorFeed.CATALOG_FRAME_BYTES, "frame entries " + bytes);
         }
         assertEquals(written, seen.size());
         assertTrue(catalog.size() >= 2 && catalog.size() <= 20, catalog.size() + " frames");

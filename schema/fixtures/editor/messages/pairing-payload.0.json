@@ -6,5 +6,17 @@
   "tokenId": "tok_0001AbCd",
   "secret": "ZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXp7fH1-f4CBgoM",
   "expiresAt": "2026-11-04T12:10:00Z",
-  "label": "laptop"
+  "label": "laptop",
+  "scopes": [
+    "read",
+    "validate",
+    "preview",
+    "apply:npcs",
+    "apply:behaviors",
+    "apply:gui",
+    "apply:rigs",
+    "import",
+    "spawn",
+    "terrain"
+  ]
 }

@@ -1,5 +1,6 @@
 package art.arcane.animus.bukkit;
 
+import art.arcane.animus.bukkit.gui.BukkitScreens;
 import art.arcane.animus.core.command.CommandActor;
 import art.arcane.animus.core.command.CommandSound;
 import art.arcane.animus.core.command.Coordinates;
@@ -18,6 +19,7 @@ import org.bukkit.Location;
 import org.bukkit.SoundCategory;
 import org.bukkit.block.Block;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.ConsoleCommandSender;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
@@ -28,6 +30,7 @@ record BukkitActor(CommandSender sender, ReplyScheduler replies) implements Comm
         Objects.requireNonNull(sender); Objects.requireNonNull(replies);
     }
     @Override public boolean permitted(String node) { return sender.hasPermission(node); }
+    @Override public boolean local() { return sender instanceof Player player && BukkitScreens.loopback(player); }
     /**
      * Players see the brand pinks in hex, with transaction ids and links as click chips; the console gets the legacy
      * fallbacks, which every Bukkit console renders.
@@ -36,6 +39,7 @@ record BukkitActor(CommandSender sender, ReplyScheduler replies) implements Comm
     @Override public void plain(String line) { BukkitChat.send(sender, line); }
     @Override public void rich(ChatLine line) { BukkitChat.send(sender, line); }
     @Override public Optional<UUID> player() { return sender instanceof Player player ? Optional.of(player.getUniqueId()) : Optional.empty(); }
+    @Override public boolean console() { return sender instanceof ConsoleCommandSender; }
     @Override public boolean reply(Runnable action) { return replies.reply(sender, action); }
     @Override public Optional<WorldPosition> position() {
         if (!(sender instanceof Player player)) return Optional.empty();

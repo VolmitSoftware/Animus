@@ -2,6 +2,7 @@ package art.arcane.animus.core.editor;
 
 import art.arcane.animus.core.hotload.HotloadTargets;
 import art.arcane.animus.core.storage.JsonDocuments;
+import art.arcane.volmlib.util.editor.service.EditorError;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import java.io.IOException;

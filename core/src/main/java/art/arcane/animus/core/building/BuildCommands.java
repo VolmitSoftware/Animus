@@ -154,6 +154,10 @@ public final class BuildCommands {
     /** The actor as the service's owner may use it: every answer goes through the actor's own owner. */
     private record Answering(CommandActor actor, Consumer<String> reply) implements CommandActor {
         @Override public boolean permitted(String node) { return actor.permitted(node); }
+        @Override public String grantedBy(String node) { return actor.grantedBy(node); }
+        @Override public boolean local() { return actor.local(); }
+        @Override public boolean console() { return actor.console(); }
+        @Override public boolean typed() { return actor.typed(); }
         @Override public void tell(String message) { reply.accept(message); }
         @Override public void plain(String line) { if (!actor.reply(() -> actor.plain(line))) actor.plain(line); }
         @Override public void rich(ChatLine line) { if (!actor.reply(() -> actor.rich(line))) actor.rich(line); }

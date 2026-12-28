@@ -7,6 +7,7 @@ import art.arcane.animus.api.NpcHandle;
 import art.arcane.animus.core.BuildIdentity;
 import art.arcane.animus.core.behavior.builtin.BehaviorPlatform;
 import art.arcane.animus.core.behavior.builtin.Charges;
+import art.arcane.animus.core.behavior.builtin.EffectPlace;
 import art.arcane.animus.core.behavior.builtin.PlatformRefusals;
 import art.arcane.animus.core.behavior.ServerNpc;
 import art.arcane.animus.core.building.BuildService;
@@ -16,6 +17,7 @@ import art.arcane.animus.core.recording.Playback;
 import art.arcane.animus.core.runtime.NpcRuntime;
 import art.arcane.animus.core.runtime.PersistedNpcService;
 import art.arcane.animus.core.behavior.trigger.HiddenNpcs;
+import art.arcane.animus.core.virtual.Hitbox;
 import art.arcane.animus.core.virtual.Vec3;
 import art.arcane.animus.core.virtual.WorldPosition;
 import art.arcane.animus.api.Outcome;
@@ -25,6 +27,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.UUID;
 import java.util.concurrent.CompletionStage;
 import java.util.function.Consumer;
@@ -225,7 +228,7 @@ final class VanillaBehaviorPlatform implements BehaviorPlatform {
     }
     @Override public int playSound(NpcHandle npc, Audience audience, SoundEffect sound) {
         NpcRuntime.ActiveNpc active = requireVoice(npc);
-        WorldPosition at = bodyCenter(active);
+        WorldPosition at = effectPlace(active, OptionalDouble.empty());
         Holder<SoundEvent> event = sound(sound.sound());
         long seed = server.overworld().getRandom().nextLong();
         return deliver(active, audience, at, true, (ServerPlayer viewer) -> viewer.connection.send(new ClientboundSoundPacket(event, SoundSource.NEUTRAL,
@@ -239,9 +242,7 @@ final class VanillaBehaviorPlatform implements BehaviorPlatform {
     }
     @Override public int spawnParticle(NpcHandle npc, Audience audience, ParticleEffect effect) {
         NpcRuntime.ActiveNpc active = requireVoice(npc);
-        WorldPosition center = bodyCenter(active);
-        WorldPosition at = effect.height().isPresent()
-                ? new WorldPosition(center.world(), new Vec3(center.point().x(), active.state().bounds().min().y() + effect.height().getAsDouble(), center.point().z())) : center;
+        WorldPosition at = effectPlace(active, effect.height());
         SimpleParticleType particle = particle(effect.particle());
         ServerLevel level = ModWorldKeys.level(server, at.world());
         if (level == null) throw PlatformRefusals.worldUnavailable();
@@ -369,7 +370,7 @@ final class VanillaBehaviorPlatform implements BehaviorPlatform {
 
     @Override public int playSoundAtPlayer(UUID player, Audience audience, SoundEffect sound) {
         Holder<SoundEvent> event = sound(sound.sound());
-        Optional<WorldPosition> at = playerCenter(player);
+        Optional<WorldPosition> at = effectPlace(player, OptionalDouble.empty());
         if (at.isEmpty()) return 0;
         Vec3 point = at.get().point();
         long seed = server.overworld().getRandom().nextLong();
@@ -378,8 +379,7 @@ final class VanillaBehaviorPlatform implements BehaviorPlatform {
     }
     @Override public int spawnParticleAtPlayer(UUID player, Audience audience, ParticleEffect effect) {
         SimpleParticleType particle = particle(effect.particle());
-        Optional<WorldPosition> at = effect.height().isPresent() ? playerFeet(player).map((WorldPosition feet) ->
-                new WorldPosition(feet.world(), new Vec3(feet.point().x(), feet.point().y() + effect.height().getAsDouble(), feet.point().z()))) : playerCenter(player);
+        Optional<WorldPosition> at = effectPlace(player, effect.height());
         if (at.isEmpty()) return 0;
         ServerLevel level = ModWorldKeys.level(server, at.get().world());
         if (level == null) throw PlatformRefusals.worldUnavailable();
@@ -518,7 +518,7 @@ final class VanillaBehaviorPlatform implements BehaviorPlatform {
 
     @Override public void explode(NpcHandle npc, Explosion explosion) {
         NpcRuntime.ActiveNpc active = requireVoice(npc);
-        WorldPosition at = explosion.point().isPresent() ? new WorldPosition(active.state().position().world(), explosion.point().get()) : bodyCenter(active);
+        WorldPosition at = explosion.point().isPresent() ? new WorldPosition(active.state().position().world(), explosion.point().get()) : effectPlace(active, OptionalDouble.empty());
         String world = explosion.world().flatMap((String reference) -> ModWorldKeys.resolve(server, reference)).orElse(at.world());
         ServerLevel level = ModWorldKeys.level(server, world);
         if (level == null) throw PlatformRefusals.worldUnavailable();
@@ -610,13 +610,13 @@ final class VanillaBehaviorPlatform implements BehaviorPlatform {
         net.minecraft.world.phys.Vec3 at = player.position();
         return new WorldPosition(ModWorldKeys.key(player.level()), new Vec3(at.x(), at.y(), at.z()));
     }
-    private Optional<WorldPosition> playerCenter(UUID player) {
-        Optional<ServerPlayer> online = living.players().owned(player);
-        if (online.isEmpty()) return Optional.empty();
-        WorldPosition feet = position(online.get());
-        return Optional.of(new WorldPosition(feet.world(), new Vec3(feet.point().x(), feet.point().y() + online.get().getBbHeight() / 2, feet.point().z())));
+    private Optional<WorldPosition> effectPlace(UUID player, OptionalDouble height) {
+        return living.players().owned(player).map((ServerPlayer source) -> {
+            WorldPosition feet = position(source);
+            double bottom = feet.point().y();
+            return new WorldPosition(feet.world(), EffectPlace.at(feet.point(), bottom, bottom + source.getBbHeight(), height));
+        });
     }
-    private Optional<WorldPosition> playerFeet(UUID player) { return living.players().owned(player).map(VanillaBehaviorPlatform::position); }
     /** The audience player in the same world, or every player within the radius of the point. */
     private int deliverAt(WorldPosition at, Audience audience, Consumer<ServerPlayer> action) {
         if (audience.player().isPresent()) {
@@ -641,10 +641,10 @@ final class VanillaBehaviorPlatform implements BehaviorPlatform {
     private NpcRuntime.ActiveNpc require(NpcHandle npc) { return living.active(npc.uuid()).orElseThrow(PlatformRefusals::inactive); }
     /** Dialogue, sounds and particles also come from a combat NPC that has just died, so its death routine can announce it. */
     private NpcRuntime.ActiveNpc requireVoice(NpcHandle npc) { return living.voice(npc.uuid()).orElseThrow(PlatformRefusals::inactive); }
-    private static WorldPosition bodyCenter(NpcRuntime.ActiveNpc active) {
+    private static WorldPosition effectPlace(NpcRuntime.ActiveNpc active, OptionalDouble height) {
         WorldPosition position = active.state().position();
-        double y = (active.state().bounds().min().y() + active.state().bounds().max().y()) / 2;
-        return new WorldPosition(position.world(), new Vec3(position.point().x(), y, position.point().z()));
+        Hitbox bounds = active.state().bounds();
+        return new WorldPosition(position.world(), EffectPlace.at(position.point(), bounds.min().y(), bounds.max().y(), height));
     }
     /** The trigger player, or nearby players, leaving out any viewer the speaker is hidden from. Returns how many were reached. */
     private int deliver(NpcRuntime.ActiveNpc speaker, Audience audience, WorldPosition at, boolean sameWorldOnly, Consumer<ServerPlayer> action) {

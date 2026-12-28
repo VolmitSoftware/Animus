@@ -146,10 +146,10 @@ class EditorProtocolTest {
 
     @Test
     void documentsRead_folderLimitedToken_reportsGroupDenied() throws Exception {
-        String token = harness.token(new EditorTokens.Grant<>("", Optional.of(EditorHarness.ADMIN), EditorScope.DEFAULT_PAIRING, List.of("town"), Duration.ofDays(1)));
+        String token = harness.token(new EditorTokens.Grant<>("", Optional.of(EditorHarness.ADMIN), EditorHarness.DEFAULTS, List.of("town"), Duration.ofDays(1)));
         JsonObject answer = valid("documents-read-response", harness.send("POST", "/v1/documents/read", token, refs("npc", "examples/greeter", "shop", "shop:bakery"), false));
-        assertEquals("group-denied", answer.getAsJsonArray("errors").get(0).getAsJsonObject().get("code").getAsString());
-        assertEquals("group-denied", answer.getAsJsonArray("errors").get(1).getAsJsonObject().get("code").getAsString(), "a shop reaches NPCs in every folder");
+        assertEquals("folder-denied", answer.getAsJsonArray("errors").get(0).getAsJsonObject().get("code").getAsString());
+        assertEquals("folder-denied", answer.getAsJsonArray("errors").get(1).getAsJsonObject().get("code").getAsString(), "a shop reaches NPCs in every folder");
         assertEquals(0, answer.getAsJsonArray("documents").size());
     }
 
@@ -221,7 +221,7 @@ class EditorProtocolTest {
             assertTrue(EditorHarness.json(relay).getAsJsonObject("error").get("retryAfterMillis").getAsLong() > 0);
             assertEquals("1", relay.headers().get("Retry-After"));
             limited.clock.advance(Duration.ofSeconds(6));
-            limited.api.housekeeping();
+            limited.second();
             String tokenId = token.substring(4, token.indexOf('.'));
             assertEquals(List.of("Editor " + tokenId + ": 2 requests refused by the rate limit in the last 6 s ([editor] requestsPerSecond = 1, concurrentRequestsPerToken = 8)"),
                     limited.warnings);
@@ -233,7 +233,7 @@ class EditorProtocolTest {
         assertEquals("Town", valid("hello-response", harness.send("GET", "/v1/hello", null, null)).get("serverName").getAsString());
         try (EditorHarness named = new EditorHarness(directory.resolve("named"), settings(20, "&6Brick &lworks"))) {
             assertEquals("Brick works", valid("hello-response", named.send("GET", "/v1/hello", null, null)).get("serverName").getAsString());
-            EditorTokens.Pairing<EditorScope> pairing = named.api.parts().tokens().pair(EditorHarness.grant(EditorScope.DEFAULT_PAIRING));
+            EditorTokens.Pairing<EditorScope> pairing = named.context.tokens().pair(EditorHarness.grant(EditorHarness.DEFAULTS));
             JsonObject body = new JsonObject();
             body.addProperty("tokenId", pairing.tokenId());
             body.addProperty("secret", pairing.secret());
@@ -249,7 +249,7 @@ class EditorProtocolTest {
             assertEquals(200, harness.send("GET", "/v1/capabilities", token, null).status(), "used within its 7 days, week " + week);
         }
         String id = token.substring(4, token.indexOf('.'));
-        EditorTokens<EditorScope> reloaded = EditorLink.tokens(harness.store, harness.clock, (String line) -> {});
+        EditorTokens<EditorScope> reloaded = harness.reopened().tokens();
         assertEquals(harness.clock.instant().plus(Duration.ofDays(7)), reloaded.find(id).orElseThrow().expires(), "the slid expiry survives a restart");
         assertEquals(Duration.ofDays(7), reloaded.find(id).orElseThrow().lifetime());
         harness.clock.advance(Duration.ofDays(8));
@@ -279,10 +279,10 @@ class EditorProtocolTest {
 
     @Test
     void revoke_cancelsALinkNotOpenedYet() throws Exception {
-        EditorTokens.Pairing<EditorScope> pairing = harness.api.parts().tokens().pair(EditorHarness.grant(EditorScope.DEFAULT_PAIRING));
-        assertEquals(1, harness.api.parts().tokens().pendingPairings());
-        assertEquals(List.of(pairing.tokenId()), harness.api.revoke(pairing.tokenId(), "token-revoked"));
-        assertEquals(0, harness.api.parts().tokens().pendingPairings());
+        EditorTokens.Pairing<EditorScope> pairing = harness.context.tokens().pair(EditorHarness.grant(EditorHarness.DEFAULTS));
+        assertEquals(1, harness.context.tokens().pendingPairings());
+        assertEquals(List.of(pairing.tokenId()), harness.api.revoke(pairing.tokenId(), "by command"));
+        assertEquals(0, harness.context.tokens().pendingPairings());
         JsonObject body = new JsonObject();
         body.addProperty("tokenId", pairing.tokenId());
         body.addProperty("secret", pairing.secret());
@@ -294,8 +294,8 @@ class EditorProtocolTest {
 
     @Test
     void pairingFailures_areLoggedOnce_andToldToThePlayerWhoMadeTheLink() throws Exception {
-        EditorTokens.Pairing<EditorScope> pairing = harness.api.parts().tokens().pair(EditorHarness.grant(EditorScope.DEFAULT_PAIRING));
-        Map<String, String> foreign = Map.of("Origin", "https://evil.example", EditorReplies.PEER_HEADER, "127.0.0.1");
+        EditorTokens.Pairing<EditorScope> pairing = harness.context.tokens().pair(EditorHarness.grant(EditorHarness.DEFAULTS));
+        Map<String, String> foreign = Map.of("Origin", "https://evil.example", EditorHarness.PEER, "127.0.0.1");
         for (int attempt = 0; attempt < 2; attempt++)
             error("origin-not-allowed", 403, harness.request(new EditorRequest(EditorRequest.Transport.DIRECT, "GET", "/v1/hello", foreign, Optional.empty())));
         assertEquals(List.of("Editor refused origin https://evil.example: it is not in [editor] allowedOrigins"), harness.warnings);
@@ -316,7 +316,7 @@ class EditorProtocolTest {
             @Override public void close() {}
         };
         EditorEventStream stream = harness.api.openEvents(new EditorRequest(EditorRequest.Transport.DIRECT, "GET", "/v1/events",
-                Map.of("Authorization", "Bearer anm_tok_missing00.ZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXp7fH1-f4CBgoM", "Origin", EditorHarness.ORIGIN, EditorReplies.PEER_HEADER, "127.0.0.1"),
+                Map.of("Authorization", "Bearer anm_tok_missing00.ZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXp7fH1-f4CBgoM", "Origin", EditorHarness.ORIGIN, EditorHarness.PEER, "127.0.0.1"),
                 Optional.empty()), sink).toCompletableFuture().get(5, TimeUnit.SECONDS);
         assertFalse(stream.open());
         assertEquals(List.of("Editor refused an event stream from 127.0.0.1: unauthorized"), harness.warnings);
@@ -327,7 +327,7 @@ class EditorProtocolTest {
         String token = harness.token();
         assertEquals(200, harness.send("GET", "/v1/imports", token, null).status());
         List<String> scopes = new ArrayList<>();
-        for (EditorTokens.Token<EditorScope> held : harness.api.parts().tokens().list()) held.scopes().forEach((EditorScope scope) -> scopes.add(scope.wireName()));
+        for (EditorTokens.Token<EditorScope> held : harness.context.tokens().list()) held.scopes().forEach((EditorScope scope) -> scopes.add(scope.wireName()));
         assertTrue(scopes.containsAll(List.of("spawn", "import", "terrain")) && !scopes.contains("apply:commands"), scopes::toString);
     }
 }

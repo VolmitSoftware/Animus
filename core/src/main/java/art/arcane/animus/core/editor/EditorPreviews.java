@@ -2,6 +2,7 @@ package art.arcane.animus.core.editor;
 
 import art.arcane.animus.core.npc.NpcDefinition;
 import art.arcane.animus.core.storage.JsonDocuments;
+import art.arcane.volmlib.util.editor.service.EditorError;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -109,8 +110,8 @@ public final class EditorPreviews {
             JsonArray flat = new JsonArray();
             for (JsonElement entry : documents)
                 for (JsonElement diagnostic : entry.getAsJsonObject().getAsJsonArray("diagnostics")) flat.add(diagnostic);
-            throw new EditorError(refused ? EditorError.Code.PREVIEW_REFUSED : EditorError.Code.INVALID_REQUEST,
-                    refused ? "The preview would run something previews refuse: " + names(documents) : "Some documents are invalid: " + names(documents), -1, flat);
+            throw EditorCodes.diagnosed(refused ? EditorCodes.PREVIEW_REFUSED : EditorError.Code.INVALID_REQUEST,
+                    refused ? "The preview would run something previews refuse: " + names(documents) : "Some documents are invalid: " + names(documents), flat);
         }
         if (npcs.size() > maximumNpcs) throw new EditorError(EditorError.Code.TOO_LARGE, "A preview shows at most " + maximumNpcs + " NPCs.");
         return npcs;

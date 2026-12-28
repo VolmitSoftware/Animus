@@ -24,7 +24,7 @@ import java.util.regex.Pattern;
  * {@code animus:choices}, and each answer leads to a block through its {@code dialogue_choice} trigger. At most one
  * start, an {@code interaction} or {@code proximity} enter trigger, runs the entry block.
  *
- * <p>This mirrors {@code animus-web/lib/logic/conversation/conversation_json.dart} rule for rule, so a document either
+ * <p>This mirrors {@code animus-web/app/lib/logic/conversation/conversation_json.dart} rule for rule, so a document either
  * side writes reads the same on the other. Every step keeps the JSON it was read from, so keys the conversation does
  * not edit survive a rewrite.
  */

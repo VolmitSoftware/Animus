@@ -3,6 +3,8 @@ package art.arcane.animus.core.editor;
 import art.arcane.animus.api.Capabilities;
 import art.arcane.animus.core.npc.NpcDefinition;
 import art.arcane.animus.core.virtual.WorldPosition;
+import art.arcane.volmlib.util.editor.service.EditorHost.Admin;
+import art.arcane.volmlib.util.editor.service.EditorServerName;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -18,13 +20,6 @@ import java.util.function.Consumer;
  * API lives in core. Methods without a thread note may be called from any thread and must not block.
  */
 public interface EditorHost {
-    /**
-     * Whether the issuing admin still holds a permission node: {@code animus.editor.pair} for the token, {@code animus.editor.commands}
-     * for its {@code apply:commands} scope. {@code UNKNOWN} keeps what the node grants for at most
-     * {@link EditorApi#UNCONFIRMED_ADMIN} after the last confirmation.
-     */
-    enum Admin { ADMIN, NOT_ADMIN, UNKNOWN }
-
     /** One entry of {@code GET /v1/capabilities}. */
     record Feature(boolean available, String reason) {
         public static Feature yes() { return new Feature(true, null); }
@@ -80,6 +75,9 @@ public interface EditorHost {
 
     /** Reports whether the player still holds the permission node, online or offline where the platform can tell, on any thread. */
     void permission(UUID player, String node, Consumer<Admin> result);
+
+    /** What grants the node, in the words of a refusal: the node itself, or on mods {@code operator level 4}. */
+    default String grantedBy(String node) { return node; }
 
     /**
      * {@code [behaviors.actions] rawTextBehaviors}. Flags and quest stages are shared by a behavior namespace, so any behavior in

@@ -24,6 +24,7 @@ import art.arcane.animus.core.text.ChatLine;
 import art.arcane.animus.core.text.Palette;
 import art.arcane.animus.core.toolkit.Toolkit;
 import art.arcane.volmlib.util.event.ProtectionProbe;
+import java.net.InetSocketAddress;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -162,6 +163,12 @@ public final class BukkitScreens implements ScreenHost<Player, ItemStack>, Liste
         };
     }
     @Override public boolean permitted(Player player, String node) { return player.hasPermission(node); }
+    @Override public boolean local(Player player) { return loopback(player); }
+    /** The player's own address is a loopback one. */
+    public static boolean loopback(Player player) {
+        InetSocketAddress address = player.getAddress();
+        return address != null && address.getAddress() != null && address.getAddress().isLoopbackAddress();
+    }
     @Override public boolean takeLevels(Player player, int levels) {
         if (player.getLevel() < levels) return false;
         player.giveExpLevels(-levels);

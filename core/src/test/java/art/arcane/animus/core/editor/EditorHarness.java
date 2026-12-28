@@ -1,17 +1,20 @@
 package art.arcane.animus.core.editor;
 
 import art.arcane.animus.api.Capabilities;
+import art.arcane.animus.core.config.EditorRelaySettings;
 import art.arcane.animus.core.config.EditorSettings;
 import art.arcane.animus.core.npc.NpcDefinition;
 import art.arcane.animus.core.npc.NpcRepository;
 import art.arcane.animus.core.storage.DocumentStore;
-import art.arcane.animus.core.storage.JsonDocuments;
 import art.arcane.volmlib.util.editor.EditorTokens;
+import art.arcane.volmlib.util.editor.service.EditorContext;
+import art.arcane.volmlib.util.editor.service.EditorGate;
+import art.arcane.volmlib.util.editor.service.EditorHost.Admin;
+import art.arcane.volmlib.util.editor.service.ServiceTicks;
 import art.arcane.volmlib.util.editor.transport.EditorRequest;
 import art.arcane.volmlib.util.editor.transport.EditorResponse;
 import com.google.gson.JsonObject;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
@@ -39,8 +42,11 @@ import java.util.stream.Stream;
 
 /** A data folder copied from schema/fixtures/export with the editor API over it and a recording platform. */
 final class EditorHarness implements AutoCloseable {
+    static final String PEER = AnimusEditor.SPEC.product().peerHeader();
     static final UUID ADMIN = UUID.fromString("00000000-0000-0000-0000-0000000000a1");
     static final String ORIGIN = "https://animus.volmitsoftware.com";
+    /** What a pairing grants when the command names no scopes. */
+    static final List<EditorScope> DEFAULTS = AnimusEditor.SPEC.scopes().defaults();
 
     /** A clock tests move by hand. */
     static final class TestClock extends Clock {
@@ -64,6 +70,8 @@ final class EditorHarness implements AutoCloseable {
         final List<EditorNotice> notices = new java.util.concurrent.CopyOnWriteArrayList<>();
         boolean online = true, previews = true, rejectFiles, commandGrants;
         Admin admin = Admin.ADMIN, commands = Admin.ADMIN;
+        /** Nodes the admin lost, whatever {@link #admin} says. */
+        final Set<String> lost = new java.util.HashSet<>();
         List<String> rawTextBehaviors = List.of();
         List<String> activation = List.of(), reloadProblems = List.of();
         volatile EditorTerrain terrain;
@@ -115,7 +123,9 @@ final class EditorHarness implements AutoCloseable {
 
         @Override public boolean commandGrants() { return commandGrants; }
 
-        @Override public void permission(UUID player, String node, Consumer<Admin> result) { result.accept(node.equals(EditorCommands.COMMANDS_PERMISSION) ? commands : admin); }
+        @Override public void permission(UUID player, String node, Consumer<Admin> result) {
+            result.accept(lost.contains(node) ? Admin.NOT_ADMIN : node.equals(EditorCommands.COMMANDS_PERMISSION) ? commands : admin);
+        }
 
         @Override public List<String> rawTextBehaviors() { return rawTextBehaviors; }
 
@@ -171,7 +181,9 @@ final class EditorHarness implements AutoCloseable {
     final Host host = new Host();
     final ExecutorService lane = Executors.newSingleThreadExecutor();
     final ScheduledExecutorService timers = Executors.newSingleThreadScheduledExecutor();
-    final EditorApi api;
+    final EditorContext<EditorScope> context;
+    final AnimusEditorModule module;
+    final EditorGate<EditorScope> api;
     final EditorSettings settings;
     final NpcRepository npcs;
     /** The notice clock; {@link #flushNotices} moves it past the quiet window. */
@@ -180,7 +192,6 @@ final class EditorHarness implements AutoCloseable {
     final EditorCatalog catalog;
     /** Console lines the API logged. */
     final List<String> warnings = new java.util.concurrent.CopyOnWriteArrayList<>();
-    private final AutoCloseable writes;
     /** Whether the drop-in import sees Citizens as still running. */
     volatile boolean citizensRunning;
     final art.arcane.animus.core.migration.CitizensDropIn.Host importHost =
@@ -204,27 +215,41 @@ final class EditorHarness implements AutoCloseable {
         npcs = new NpcRepository(store);
         npcs.reload();
         EditorDocuments documents = new EditorDocuments(store, art.arcane.animus.core.config.RecordingSettings.DEFAULT::maximumFileBytes);
-        EditorEvents events = new EditorEvents();
-        EditorPreviews previews = new EditorPreviews(clock, (String id, String state) -> {
-            host.previews().ifPresent((EditorHost.PreviewPresenter presenter) -> presenter.end(id));
-            JsonObject event = new JsonObject();
-            event.addProperty("type", "preview");
-            event.addProperty("previewId", id);
-            event.addProperty("state", state);
-            events.publish(event);
+        context = context(root, settings, new AnimusEditor.LinkHost(host, "26.1.2", (String line) -> {}, warnings::add), clock, (Duration delay, Runnable task) -> {
+            // What waits longer than a moment, notices and catalog events, each test sends by hand.
+            if (delay.isZero()) timers.execute(task);
         });
-        notices = new EditorNotices(settings::notices, host.notices(), (String line) -> {}, () -> nanos, () -> false);
-        catalog = new EditorCatalog(documents, events);
-        writes = art.arcane.animus.core.storage.WriteNotices.listen(catalog);
-        catalog.prime();
-        api = new EditorApi(new EditorApi.Parts(settings, art.arcane.animus.core.config.EditorRelaySettings.DEFAULT, host, EditorLink.identity(store),
-                EditorLink.tokens(store, clock, (String line) -> {}), new EditorAudit(store, clock), documents, catalog, new EditorChanges(documents, clock, Duration.ofHours(settings.idempotencyHours()), art.arcane.animus.core.npc.NpcRepository.ModuleRules.NONE),
-                previews, events, notices, new EditorWarnings(warnings::add, clock), () -> npcs, () -> importHost, timers, clock, "26.1.2"));
+        notices = new EditorNotices(settings::notices, host.notices(), (String line) -> {}, () -> nanos, () -> false, context::later);
+        catalog = new EditorCatalog(documents, context);
+        catalog.scan();
+        module = new AnimusEditorModule(new AnimusEditorModule.Parts(settings, context, host, new EditorAudit(store, clock), documents, catalog,
+                new EditorChanges(documents, clock, Duration.ofHours(settings.idempotencyHours()), NpcRepository.ModuleRules.NONE), AnimusEditorModule.previews(host, context), notices, () -> npcs, () -> importHost));
+        api = new EditorGate<>(context, module);
     }
+
+    /** The shared editor state read again from what this one saved, as after a restart. */
+    EditorContext<EditorScope> reopened() throws IOException {
+        return context(root, settings, new AnimusEditor.LinkHost(host, "26.1.2", (String line) -> {}, warnings::add), clock, (Duration delay, Runnable task) -> {});
+    }
+
+    private static EditorContext<EditorScope> context(Path data, EditorSettings settings, AnimusEditor.LinkHost host, Clock clock, EditorContext.Later later) throws IOException {
+        return new EditorContext<>(AnimusEditor.SPEC, host, data, AnimusEditor.shared(settings, EditorRelaySettings.DEFAULT), AnimusEditor.WRITE, clock, host.files().orElseThrow(), later);
+    }
+
+    /** Sends what waits for the next frame of every open stream. */
+    void frame() { ServiceTicks.frame(context.streams()); }
+
+    /** One second of the service's clock: tokens, links and previews past their time end. */
+    void second() throws IOException {
+        ServiceTicks.second(api);
+        module.tick();
+    }
+
+    void recheckAdmins() { ServiceTicks.recheck(api); }
 
     /** Pairs and returns the bearer token. */
     String token(EditorTokens.Grant<EditorScope> grant) throws Exception {
-        EditorTokens.Pairing<EditorScope> pairing = api.parts().tokens().pair(grant);
+        EditorTokens.Pairing<EditorScope> pairing = context.tokens().pair(grant);
         JsonObject body = new JsonObject();
         body.addProperty("tokenId", pairing.tokenId());
         body.addProperty("secret", pairing.secret());
@@ -233,7 +258,7 @@ final class EditorHarness implements AutoCloseable {
         return json(response).get("token").getAsString();
     }
 
-    String token() throws Exception { return token(grant(EditorScope.DEFAULT_PAIRING)); }
+    String token() throws Exception { return token(grant(DEFAULTS)); }
 
     static EditorTokens.Grant<EditorScope> grant(List<EditorScope> scopes) { return new EditorTokens.Grant<>("laptop", Optional.of(ADMIN), scopes, List.of(), Duration.ofDays(7)); }
 
@@ -251,7 +276,7 @@ final class EditorHarness implements AutoCloseable {
         headers.put("Origin", ORIGIN);
         if (token != null) headers.put("Authorization", "Bearer " + token);
         if (count && (method.equals("POST") || method.equals("DELETE"))) headers.put("X-Animus-Counter", Long.toString(++counter));
-        headers.put(EditorReplies.PEER_HEADER, "127.0.0.1");
+        headers.put(PEER, "127.0.0.1");
         return new EditorRequest(EditorRequest.Transport.DIRECT, method, target, headers, Optional.ofNullable(body));
     }
 
@@ -281,8 +306,7 @@ final class EditorHarness implements AutoCloseable {
     String read(String path) throws IOException { return store.read(path); }
 
     @Override public void close() throws IOException {
-        try { writes.close(); }
-        catch (Exception ignored) { /* Removing a listener does not fail. */ }
+        module.close();
         lane.shutdownNow();
         timers.shutdownNow();
         store.close();

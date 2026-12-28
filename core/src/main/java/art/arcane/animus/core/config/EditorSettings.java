@@ -1,6 +1,7 @@
 package art.arcane.animus.core.config;
 
 import art.arcane.volmlib.util.editor.EditorAddresses;
+import art.arcane.volmlib.util.editor.service.EditorServiceSettings;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -8,7 +9,6 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -25,7 +25,6 @@ public record EditorSettings(boolean enabled, String serverName, String editorUr
                              int concurrentRequestsPerToken, int requestsPerSecond, int pairAttemptsPerMinute, int openConnections,
                              int eventFramesPerSecond, int previewsPerServer, int npcsPerPreview, int previewMinutes, int idempotencyHours, int terrainRadius,
                              EditorNotifySettings notices) {
-    private static final Set<String> LOOPBACK = Set.of("127.0.0.1", "localhost", "::1", "0:0:0:0:0:0:0:1");
     public static final EditorSettings DEFAULT = new EditorSettings(true, "", "https://animus.volmitsoftware.com", true, "127.0.0.1", 9797, "", List.of(), "", "",
             List.of("https://animus.volmitsoftware.com", "https://animus-editor.web.app", "https://animus-editor.firebaseapp.com"),
             7, 30, 4 * 1024 * 1024, 16 * 1024 * 1024, 512, 8, 20, 10, 64, 20, 4, 64, 15, 24, 160, EditorNotifySettings.DEFAULT);
@@ -42,7 +41,7 @@ public record EditorSettings(boolean enabled, String serverName, String editorUr
             if (EditorAddresses.literal(proxy).isEmpty()) throw new IllegalArgumentException("trustedProxies takes IP addresses such as 127.0.0.1, not " + proxy);
         trustedProxies = List.copyOf(trustedProxies);
         if (tlsCertificate.isEmpty() != tlsPrivateKey.isEmpty()) throw new IllegalArgumentException("tlsCertificate and tlsPrivateKey must be set together");
-        if (listenerEnabled && tlsCertificate.isEmpty() && !loopback(listenAddress))
+        if (listenerEnabled && tlsCertificate.isEmpty() && !EditorServiceSettings.loopback(listenAddress))
             throw new IllegalArgumentException("listenAddress " + listenAddress + " is not loopback; plain HTTP is served only on 127.0.0.1, so set tlsCertificate and tlsPrivateKey or use a TLS proxy in front of a loopback listener");
         if (allowedOrigins.size() > 32) throw new IllegalArgumentException("allowedOrigins allows at most 32 origins");
         for (String origin : allowedOrigins) origin(origin);
@@ -64,10 +63,6 @@ public record EditorSettings(boolean enabled, String serverName, String editorUr
         require("terrainRadius", terrainRadius, 0, 1024);
         java.util.Objects.requireNonNull(notices);
     }
-
-    public static boolean loopback(String host) { return LOOPBACK.contains(host.toLowerCase(Locale.ROOT)); }
-
-    public boolean tls() { return !tlsCertificate.isEmpty(); }
 
     /** Reads the table; the relay keys that share it are read by {@link EditorRelaySettings}, and unknown keys were dropped with a warning before. */
     public static EditorSettings parse(JsonObject table) {
@@ -132,7 +127,7 @@ public record EditorSettings(boolean enabled, String serverName, String editorUr
         URI uri = url("allowedOrigins", origin, Set.of("https", "http"));
         if (uri.getRawPath() != null && !uri.getRawPath().isEmpty() || uri.getRawQuery() != null || uri.getRawFragment() != null || origin.endsWith("/"))
             throw new IllegalArgumentException("allowedOrigins entries are scheme://host[:port] with no path: " + origin);
-        if (uri.getScheme().equals("http") && !loopback(uri.getHost()))
+        if (uri.getScheme().equals("http") && !EditorServiceSettings.loopback(uri.getHost()))
             throw new IllegalArgumentException("allowedOrigins accepts http:// only on loopback: " + origin);
     }
 

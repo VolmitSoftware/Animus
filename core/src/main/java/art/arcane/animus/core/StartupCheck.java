@@ -1,6 +1,6 @@
 package art.arcane.animus.core;
 
-import art.arcane.animus.core.editor.EditorService;
+import art.arcane.animus.core.editor.AnimusEditor;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -17,7 +17,7 @@ public final class StartupCheck {
      * @param shopProblem why shop counters started without saved data, or empty
      * @param editor the running editor, or null when it could not start
      */
-    public static SplashScreen.Startup check(AnimusRuntime runtime, boolean npcsAvailable, String shopProblem, EditorService editor, Consumer<String> warn) {
+    public static SplashScreen.Startup check(AnimusRuntime runtime, boolean npcsAvailable, String shopProblem, AnimusEditor editor, Consumer<String> warn) {
         List<String> failed = new ArrayList<>();
         int problems = runtime.npcs().diagnostics().size();
         if (problems > 0) {

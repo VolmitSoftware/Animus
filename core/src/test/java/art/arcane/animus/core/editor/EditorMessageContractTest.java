@@ -1,11 +1,16 @@
 package art.arcane.animus.core.editor;
 
+import art.arcane.volmlib.util.editor.EditorRefusal;
+import art.arcane.volmlib.util.editor.service.EditorError;
+import art.arcane.volmlib.util.editor.service.EditorReplies;
+import art.arcane.volmlib.util.editor.transport.EditorResponse;
 import com.google.gson.JsonObject;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
@@ -107,11 +112,15 @@ class EditorMessageContractTest {
     void errorCodes_matchSchemaEnumAndEndpointStatuses() throws IOException {
         JsonObject endpoints = SharedFixtures.object(SharedFixtures.schemaDirectory().resolve("editor-v1.endpoints.json"));
         JsonObject statuses = endpoints.getAsJsonObject("errorStatus");
-        assertEquals(statuses.size(), EditorError.Code.values().length);
-        for (EditorError.Code code : EditorError.Code.values()) assertEquals(statuses.get(code.wireName()).getAsInt(), code.status(), code.wireName());
+        List<EditorError.Code> codes = new ArrayList<>(EditorCodes.OWN);
+        codes.addAll(List.of(EditorError.Code.SCOPE_MISSING, EditorError.Code.FOLDER_DENIED, EditorError.Code.ORIGIN_NOT_ALLOWED));
+        for (EditorRefusal.Code code : EditorRefusal.Code.values()) codes.add(new EditorError.Code(code.wireName(), code.status()));
+        codes.add(new EditorError.Code("server-offline", 503)); // The relay's own answer.
+        assertEquals(statuses.keySet(), codes.stream().map(EditorError.Code::wireName).collect(Collectors.toSet()));
         SchemaValidator validator = validator();
-        for (EditorError.Code code : EditorError.Code.values()) {
-            art.arcane.volmlib.util.editor.transport.EditorResponse response = EditorReplies.error(new EditorError(code, "message", 100, null));
+        for (EditorError.Code code : codes) {
+            assertEquals(statuses.get(code.wireName()).getAsInt(), code.status(), code.wireName());
+            EditorResponse response = EditorReplies.error(new EditorError(code, "message", 100, null));
             assertTrue(validator.check("error-response", response.body().orElseThrow()).isEmpty(), code.wireName());
         }
     }
@@ -120,11 +129,11 @@ class EditorMessageContractTest {
     void scopeMissing_namesEveryScopeTheSchemaKnows() throws IOException {
         SchemaValidator validator = validator();
         for (EditorScope scope : EditorScope.values()) {
-            JsonObject body = EditorReplies.error(EditorError.scopeMissing(scope, "This token lacks " + scope.wireName() + ".")).body().orElseThrow().getAsJsonObject();
+            JsonObject body = EditorReplies.error(EditorError.scopeMissing(scope)).body().orElseThrow().getAsJsonObject();
             assertEquals(scope.wireName(), body.getAsJsonObject("error").get("scope").getAsString());
             assertTrue(validator.check("error-response", body).isEmpty(), scope.wireName());
         }
-        JsonObject unknown = EditorReplies.error(EditorError.scopeMissing(EditorScope.READ, "x")).body().orElseThrow().getAsJsonObject().deepCopy();
+        JsonObject unknown = EditorReplies.error(EditorError.scopeMissing(EditorScope.READ)).body().orElseThrow().getAsJsonObject().deepCopy();
         unknown.getAsJsonObject("error").addProperty("scope", "apply:everything");
         assertFalse(validator.check("error-response", unknown).isEmpty(), "the scope is one of the schema's scopes");
     }

@@ -1,0 +1,17 @@
+{
+  "tokenId": "tok_0002EfGh",
+  "label": "laptop",
+  "scopes": [
+    "read",
+    "validate",
+    "apply:npcs"
+  ],
+  "folders": [
+    "guards",
+    "town/market"
+  ],
+  "expiresAt": "2026-11-11T12:00:00.123456Z",
+  "lifetimeSeconds": 604800,
+  "serverName": "Town",
+  "fingerprint": "sha256:630dcd2966c4336691125448bbb25b4ff412a49c732db2c8abc1b8581bd710dd"
+}

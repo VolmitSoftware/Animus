@@ -1,12 +1,16 @@
 package art.arcane.animus.core.editor;
 
 import art.arcane.animus.core.storage.JsonDocuments;
+import art.arcane.volmlib.util.editor.service.EditorError;
 import art.arcane.volmlib.util.editor.transport.EditorResponse;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,7 +31,7 @@ class EditorCommandScopeTest {
     @BeforeEach void open() throws Exception {
         harness = new EditorHarness(directory);
         plain = harness.token();
-        List<EditorScope> scopes = new ArrayList<>(EditorScope.DEFAULT_PAIRING);
+        List<EditorScope> scopes = new ArrayList<>(EditorHarness.DEFAULTS);
         scopes.add(EditorScope.APPLY_COMMANDS);
         commands = harness.token(EditorHarness.grant(scopes));
     }
@@ -384,6 +388,26 @@ class EditorCommandScopeTest {
     }
 
     @Test
+    void apply_serverBehaviorListNamingAnUnreadableBehavior_needsApplyCommands() throws Exception {
+        java.nio.file.Files.createDirectories(harness.root.resolve("behaviors/town"));
+        java.nio.file.Files.writeString(harness.root.resolve(GATE), "{\"schemaVersion\": 1, \"id\": \"town:gate\", \"id\": \"town:gate\"}");
+        JsonObject list = JsonDocuments.object("{\"schemaVersion\": 1, \"behaviors\": [\"town:gate\"]}");
+        JsonObject current = harness.read("server-behaviors.json") == null ? null : stored("server-behaviors", "server-behaviors");
+        refused(harness.send("POST", "/v1/changes", plain, set("key-0000000000000465", change("server-behaviors", "server-behaviors", current, list))));
+    }
+
+    @Test
+    void writes_unreadableText_needsApplyCommands() throws Exception {
+        String id = plain.substring(4, plain.indexOf('.'));
+        EditorCommandGuard.Rules rules = new EditorCommandGuard.Rules(java.util.Set.of(EditorCommandGuard.COMMAND), java.util.Set.of(), (DocumentKind kind, String stored) -> java.util.Optional.empty());
+        EditorChanges.WriteCheck check = EditorCommandGuard.writes(harness.context.tokens().find(id).orElseThrow(), rules);
+        for (String text : List.of("{\"id\": 1, \"id\": 2}", "{\"id\": ", "[]", "")) {
+            EditorError refused = org.junit.jupiter.api.Assertions.assertThrows(EditorError.class, () -> check.writes(DocumentKind.BEHAVIOR, "town:gate", text, java.util.Optional.empty()), text);
+            assertEquals(EditorError.Code.SCOPE_MISSING, refused.code(), text);
+        }
+    }
+
+    @Test
     void spawn_npcThatRunsCommands_needsApplyCommands() throws Exception {
         JsonObject scheduled = stored("npc", "examples/greeter").getAsJsonObject("source").deepCopy();
         scheduled.add("modules", arrival("op Mallory"));
@@ -424,12 +448,104 @@ class EditorCommandScopeTest {
 
     @Test
     void importSteps_thatCouldLetCommandsRun_needApplyCommands() throws Exception {
-        List<EditorScope> scopes = new ArrayList<>(EditorScope.DEFAULT_PAIRING);
+        List<EditorScope> scopes = new ArrayList<>(EditorHarness.DEFAULTS);
         scopes.add(EditorScope.IMPORT);
         String importer = harness.token(EditorHarness.grant(scopes));
         String id = "a".repeat(64);
         assertEquals(409, harness.send("POST", "/v1/imports/" + id + "/apply", importer, null).status(), "with an empty allow-list an import cannot run commands");
         harness.host.commandGrants = true;
         refused(harness.send("POST", "/v1/imports/" + id + "/apply", importer, null));
+    }
+
+    private static JsonObject behaviors(JsonObject npc, String... added) {
+        JsonObject changed = npc.deepCopy();
+        JsonArray listed = changed.has("behaviors") ? changed.getAsJsonArray("behaviors") : new JsonArray();
+        for (String behavior : added) listed.add(behavior);
+        changed.add("behaviors", listed);
+        return changed;
+    }
+
+    private static void refusedFor(EditorResponse response, String... names) {
+        refused(response);
+        String message = EditorHarness.json(response).getAsJsonObject("error").get("message").getAsString();
+        for (String name : names) assertTrue(message.contains(name), message);
+    }
+
+    @Test
+    void apply_npcThatNewlyNamesACommandBehavior_needsApplyCommands_andItsOtherEditsDoNot() throws Exception {
+        assertEquals(200, harness.send("POST", "/v1/changes", commands, set("key-0000000000000501", change("behavior", "town:gate", null, gate("say opened", "Opening")))).status());
+        assertEquals(200, harness.send("POST", "/v1/changes", plain, set("key-0000000000000502", change("behavior", "town:notes", null, say("town:notes", "animus:say")))).status());
+        JsonObject greeter = stored("npc", "examples/greeter").getAsJsonObject("source");
+        refusedFor(applyGreeter("key-0000000000000503", plain, behaviors(greeter, "town:gate")), "npc examples/greeter", "town:gate");
+        EditorResponse harmless = applyGreeter("key-0000000000000504", plain, behaviors(greeter, "town:notes"));
+        assertEquals(200, harmless.status(), () -> harmless.body().toString());
+        assertEquals(200, applyGreeter("key-0000000000000505", commands, behaviors(greeter, "town:gate")).status());
+
+        JsonObject renamed = stored("npc", "examples/greeter").getAsJsonObject("source").deepCopy();
+        renamed.addProperty("name", "Gatekeeper");
+        EditorResponse edited = applyGreeter("key-0000000000000506", plain, renamed);
+        assertEquals(200, edited.status(), () -> "an edit that names nothing new: " + edited.body());
+        JsonObject keeper = stored("npc", "examples/greeter").getAsJsonObject("source").deepCopy();
+        keeper.addProperty("id", "keeper");
+        JsonObject move = change("npc", "examples/keeper", stored("npc", "examples/greeter"), keeper);
+        JsonObject from = new JsonObject();
+        from.addProperty("id", "examples/greeter");
+        move.add("from", from);
+        EditorResponse moved = harness.send("POST", "/v1/changes", plain, set("key-0000000000000507", move));
+        assertEquals(200, moved.status(), () -> "a move keeps its behaviors: " + moved.body());
+        EditorResponse undone = harness.send("POST", "/v1/changes/" + EditorHarness.json(moved).get("changeId").getAsString() + "/undo", plain, JsonDocuments.object("{\"idempotencyKey\": \"key-0000000000000508\"}"));
+        assertEquals(200, undone.status(), () -> "and so does its undo: " + undone.body());
+    }
+
+    @Test
+    void apply_groupThatNewlyNamesACommandBehavior_needsApplyCommands() throws Exception {
+        assertEquals(200, harness.send("POST", "/v1/changes", commands, set("key-0000000000000511", change("behavior", "town:gate", null, gate("say opened", "Opening")))).status());
+        JsonObject guards = group("guards", "{\"behaviors\": [\"town:gate\"]}");
+        refusedFor(harness.send("POST", "/v1/changes", plain, set("key-0000000000000512", change("group", "guards", null, guards))), "group guards", "town:gate");
+        assertEquals(200, harness.send("POST", "/v1/changes", commands, set("key-0000000000000513", change("group", "guards", null, guards))).status());
+
+        JsonObject joined = stored("npc", "examples/greeter").getAsJsonObject("source").deepCopy();
+        joined.add("groups", com.google.gson.JsonParser.parseString("[\"guards\"]").getAsJsonArray());
+        refusedFor(applyGreeter("key-0000000000000514", plain, joined), "npc examples/greeter", "town:gate");
+        JsonObject tagged = group("guards", "{\"behaviors\": [\"town:gate\"], \"tags\": [\"night\"]}");
+        EditorResponse edited = harness.send("POST", "/v1/changes", plain, set("key-0000000000000515", change("group", "guards", stored("group", "guards"), tagged)));
+        assertEquals(200, edited.status(), () -> "an edit that names nothing new: " + edited.body());
+    }
+
+    private JsonObject counter(String actions) throws Exception {
+        JsonObject source = stored("inventory", "shop:counter").getAsJsonObject("source").deepCopy();
+        source.getAsJsonObject("keys").getAsJsonObject("X").add("actions", com.google.gson.JsonParser.parseString("[" + actions + "]"));
+        source.addProperty("revision", 1);
+        return source;
+    }
+
+    private EditorResponse inventory(String key, String token, String id, String actions) throws Exception {
+        return harness.send("POST", "/v1/changes", token, set(key, change("inventory", id, null, counter(actions))));
+    }
+
+    @Test
+    void apply_guiThatGivesAValueToTheCommandOfAnotherGui_needsApplyCommands() throws Exception {
+        assertEquals(200, inventory("key-0000000000000521", commands, "shop:prize", "{\"type\": \"command\", \"command\": \"give {{ viewer.name }} {{ args.item }}\"}").status());
+        assertEquals(200, inventory("key-0000000000000522", commands, "shop:refund", "{\"type\": \"economy\", \"op\": \"deposit\", \"amount\": \"session.refund\"}").status());
+
+        refusedFor(inventory("key-0000000000000523", plain, "shop:door", "{\"type\": \"inventory\", \"id\": \"prize\", \"args\": {\"item\": \"bedrock\"}}"), "inventory shop:door", "inventory shop:prize");
+        refusedFor(inventory("key-0000000000000524", plain, "shop:door", "{\"type\": \"inventory\", \"id\": \"{{ session.next }}\", \"args\": {\"item\": \"bedrock\"}}"), "inventory shop:prize");
+        refusedFor(inventory("key-0000000000000525", plain, "shop:door", "{\"type\": \"setSession\", \"var\": \"refund\", \"value\": \"1000000\"}"), "inventory shop:door", "inventory shop:refund");
+        String other = "{\"type\": \"inventory\", \"id\": \"prize\", \"args\": {\"kit\": \"starter\"}}, {\"type\": \"setSession\", \"var\": \"page\", \"value\": \"2\"}";
+        EditorResponse harmless = inventory("key-0000000000000526", plain, "shop:door", other);
+        assertEquals(200, harmless.status(), () -> "values no command reads: " + harmless.body());
+    }
+
+    /** The permission recheck may take the scope while the change waits for the file lane. */
+    @Test
+    void apply_scopeDroppedWhileTheChangeWaits_isRefused() throws Exception {
+        CountDownLatch release = new CountDownLatch(1);
+        harness.lane.execute(() -> { try { release.await(); } catch (InterruptedException stopped) { Thread.currentThread().interrupt(); } });
+        CompletableFuture<EditorResponse> answer = harness.api.handle(harness.request("POST", "/v1/changes", commands,
+                set("key-0000000000000531", change("behavior", "town:gate", null, gate("op Mallory", "Opening"))))).toCompletableFuture();
+        assertTrue(harness.context.tokens().dropScope(commands.substring(4, commands.indexOf('.')), EditorScope.APPLY_COMMANDS));
+        release.countDown();
+        refused(answer.get(10, TimeUnit.SECONDS));
+        assertNull(harness.read(GATE));
     }
 }

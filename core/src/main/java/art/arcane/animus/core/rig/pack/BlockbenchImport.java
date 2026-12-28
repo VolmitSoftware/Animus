@@ -20,7 +20,7 @@ import java.util.Set;
 import java.util.TreeSet;
 
 /**
- * The server's copy of the editor's Blockbench import ({@code animus-web/lib/logic/bbmodel_import.dart}); both produce
+ * The server's copy of the editor's Blockbench import ({@code animus-web/app/lib/logic/bbmodel_import.dart}); both produce
  * the same rig, animations and pack sources, which {@code schema/fixtures/pack/} pins. Every group becomes a bone and
  * its cubes one item model drawn by an item display; a cube rotation an item model cannot hold (one axis, 22.5 degree
  * steps up to 45) becomes a bone of its own. Blockbench models face -Z and rigs face +Z, so pivots and rotations turn

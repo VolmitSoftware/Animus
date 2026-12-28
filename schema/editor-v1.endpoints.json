@@ -6,7 +6,8 @@
     "authorization": "Authorization: Bearer <token> on every request except hello and pair.",
     "counter": "X-Animus-Counter: a strictly increasing integer per token on every mutating request (POST and DELETE except pair, documents/read, which only reads, and DELETE /v1/token). A value at or below the last accepted one is refused with counter-replayed.",
     "retry": "A rate-limited (429) or busy (503) answer carries error.retryAfterMillis and Retry-After in whole seconds, on the direct path and in the relay response frame alike. Wait that long and send the same request again.",
-    "origin": "Origin must equal one of [editor] allowedOrigins exactly, or the request is refused with origin-not-allowed."
+    "origin": "Origin must equal one of [editor] allowedOrigins exactly, or the request is refused with origin-not-allowed.",
+    "challenge": "X-Animus-Challenge on hello: 32 random bytes, base64url without padding. A direct answer then carries X-Animus-Server-Key, the raw Ed25519 public key, and X-Animus-Proof, its signature over relay.proofPrefix and the challenge. On the relay the hello response frame carries both."
   },
   "changeSets": {
     "write": "A change with source writes the document; baseRevision and baseHash null create one that must not exist yet.",
@@ -29,6 +30,7 @@
     {"method": "POST", "path": "/v1/validate", "scope": "validate", "request": "validate-request", "responses": {"200": "validate-response"}},
     {"method": "POST", "path": "/v1/previews", "scope": "preview", "request": "preview-request", "responses": {"200": "preview-response", "409": "error-response", "422": "error-response"}},
     {"method": "DELETE", "path": "/v1/previews/{previewId}", "scope": "preview", "request": null, "responses": {"204": null, "404": "error-response"}},
+    {"method": "GET", "path": "/v1/token", "scope": null, "description": "The bearer token's own scopes, folders and lifetime.", "request": null, "responses": {"200": "token-response", "401": "error-response"}},
     {"method": "DELETE", "path": "/v1/token", "scope": null, "counter": false, "description": "The bearer token revokes itself: its event streams close and its previews end. Not rate limited; a token already revoked answers 204 again.", "request": null, "responses": {"204": null, "401": "error-response"}},
     {"method": "POST", "path": "/v1/changes", "scope": "apply:*", "request": "change-set", "responses": {"200": "change-applied", "409": "change-conflict", "422": "change-invalid"}},
     {"method": "GET", "path": "/v1/changes/{idempotencyKey}", "scope": "read", "request": null, "responses": {"200": "change-status-response"}},
@@ -47,9 +49,9 @@
   ],
   "errorStatus": {
     "unauthorized": 401, "token-expired": 401, "token-revoked": 401, "pairing-invalid": 401, "pairing-used": 401, "pairing-revoked": 401, "pairing-expired": 410,
-    "scope-missing": 403, "group-denied": 403, "origin-not-allowed": 403, "counter-replayed": 409,
+    "scope-missing": 403, "folder-denied": 403, "origin-not-allowed": 403, "counter-replayed": 409,
     "not-found": 404, "invalid-request": 400, "too-large": 413, "rate-limited": 429, "busy": 503,
-    "conflict": 409, "preview-refused": 422, "player-offline": 409, "gloss-unavailable": 422,
+    "conflict": 409, "preview-refused": 422, "player-offline": 409,
     "unsupported-protocol": 400, "server-offline": 503, "timeout": 504, "internal": 500, "world-unloaded": 404
   },
   "kinds": {
@@ -109,6 +111,7 @@
     "agentPath": "/agent",
     "appPath": "/app",
     "challengePrefix": "animus-relay/1 ",
+    "proofPrefix": "animus-editor-proof/1 ",
     "streamPath": "/v1/events",
     "closeCode": 4008,
     "relayHeaders": ["Origin", "X-Forwarded-For"],

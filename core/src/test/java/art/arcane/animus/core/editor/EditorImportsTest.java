@@ -51,7 +51,7 @@ class EditorImportsTest {
         headers.put("Origin", EditorHarness.ORIGIN);
         headers.put("Authorization", "Bearer " + token);
         headers.put("X-Animus-Counter", Long.toString(harness.nextCounter()));
-        headers.put(EditorReplies.PEER_HEADER, "127.0.0.1");
+        headers.put(EditorHarness.PEER, "127.0.0.1");
         return harness.request(new EditorRequest(transport, "POST", "/v1/imports" + query, headers, Optional.of(new JsonPrimitive(Base64.getEncoder().encodeToString(bytes)))));
     }
 
@@ -158,7 +158,7 @@ class EditorImportsTest {
         String reader = harness.token(EditorHarness.grant(List.of(EditorScope.READ)));
         assertEquals("scope-missing", error(harness.send("GET", "/v1/imports", reader, null)));
         String grouped = harness.token(new EditorTokens.Grant<>("", Optional.of(EditorHarness.ADMIN), IMPORTER, List.of("town"), Duration.ofDays(1)));
-        assertEquals("group-denied", error(harness.send("POST", "/v1/imports/stage", grouped, new JsonObject())));
+        assertEquals("folder-denied", error(harness.send("POST", "/v1/imports/stage", grouped, new JsonObject())));
     }
 
     /** One plain Citizens NPC: nothing in it runs commands. */
@@ -203,7 +203,7 @@ class EditorImportsTest {
         assertTrue(error.get("message").getAsString().contains("hands out goods for nothing"), error.toString());
         assertFalse(Files.exists(harness.root.resolve("shops/dtltraders")), "a refused import installs no shop");
         assertFalse(Files.exists(harness.root.resolve("npcs/citizens")), "a refused import installs no NPC");
-        List<EditorScope> withCommands = new ArrayList<>(EditorScope.DEFAULT_PAIRING);
+        List<EditorScope> withCommands = new ArrayList<>(EditorHarness.DEFAULTS);
         withCommands.add(EditorScope.APPLY_COMMANDS);
         ok(harness.send("POST", "/v1/imports/" + importId + "/apply", harness.token(EditorHarness.grant(withCommands)), null));
         assertTrue(Files.isDirectory(harness.root.resolve("shops/dtltraders")));

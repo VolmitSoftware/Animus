@@ -1,6 +1,7 @@
 package art.arcane.animus.core.quest;
 
 import art.arcane.animus.core.behavior.ArgumentTemplate;
+import art.arcane.animus.core.behavior.BehaviorExpression;
 import art.arcane.animus.core.behavior.BehaviorState;
 import art.arcane.animus.core.behavior.builtin.BehaviorPlatform.ChoiceOption;
 import art.arcane.animus.core.behavior.builtin.DialogueFormat;
@@ -133,17 +134,8 @@ final class QuestPlay<P, S> {
     /** Why the player cannot take the quest now, or empty when they can. */
     Optional<String> refusal(P player, QuestDocument quest) {
         UUID id = host.id(player);
-        QuestRecord record = store.record(id);
-        if (record.active(quest.id()).isPresent()) return Optional.of("You are already on this quest.");
-        Optional<Instant> wait = QuestRules.waitUntil(quest, record.finished(quest.id()), Instant.now(), ZoneId.systemDefault());
-        if (wait.isPresent()) return Optional.of(wait.get().equals(Instant.MAX) ? "You have finished this quest."
-                : "You can take this quest again in " + QuestRules.duration(Instant.now().until(wait.get(), java.time.temporal.ChronoUnit.SECONDS)) + ".");
-        QuestDocument.Requirements needs = quest.requirements();
-        if (needs.permission().isPresent() && !host.permitted(player, needs.permission().get())) return Optional.of("You may not take this quest.");
-        for (String before : needs.quests())
-            if (record.finished(before).isEmpty()) return Optional.of("Finish " + service.catalog().quest(before).map(QuestDocument::title).orElse(before) + "&r first.");
-        if (needs.condition().isPresent() && !state.holds(id, quest, needs.condition().get())) return Optional.of("You are not ready for this quest yet.");
-        return Optional.empty();
+        return QuestRules.refusal(quest, store.record(id), Instant.now(), ZoneId.systemDefault(), (String node) -> host.permitted(player, node),
+                (String before) -> service.catalog().quest(before).map(QuestDocument::title).orElse(before), (BehaviorExpression condition) -> state.holds(id, quest, condition));
     }
 
     // ---- NPC clicks ----------------------------------------------------------------------------------------------

@@ -7,6 +7,7 @@ import art.arcane.animus.core.skin.SkinSigner;
 import art.arcane.animus.core.storage.JsonDocuments;
 import art.arcane.animus.core.toolkit.SkinLookup;
 import art.arcane.volmlib.util.editor.EditorTokens;
+import art.arcane.volmlib.util.editor.service.EditorError;
 import art.arcane.volmlib.util.editor.transport.EditorRequest;
 import art.arcane.volmlib.util.editor.transport.EditorResponse;
 import com.google.gson.JsonElement;
@@ -37,12 +38,12 @@ final class EditorSkinRoutes {
 
     private record Job(String token, CompletableFuture<JsonObject> skin, long started) {}
 
-    private final Supplier<EditorApi.Parts> parts;
+    private final Supplier<AnimusEditorModule.Parts> parts;
     private final Map<String, Job> jobs = new ConcurrentHashMap<>();
 
-    EditorSkinRoutes(Supplier<EditorApi.Parts> parts) { this.parts = parts; }
+    EditorSkinRoutes(Supplier<AnimusEditorModule.Parts> parts) { this.parts = parts; }
 
-    CompletionStage<EditorResponse> sign(EditorRequest request, EditorTokens.Token<EditorScope> token, String[] segments) throws EditorError {
+    CompletionStage<EditorResponse> sign(EditorRequest request, EditorTokens.Token<EditorScope> token) throws EditorError {
         JsonObject body = EditorMessages.body(request);
         EditorMessages.fields(body, "$", Set.of("image", "url", "player", "mineskin", "slim", "label"));
         if (SOURCES.stream().filter(body::has).count() != 1) throw EditorMessages.invalid("$: send exactly one of image, url, player or mineskin");
@@ -101,8 +102,7 @@ final class EditorSkinRoutes {
         return text;
     }
 
-    CompletionStage<EditorResponse> status(EditorRequest request, EditorTokens.Token<EditorScope> token, String[] segments) throws EditorError {
-        String id = segments[2];
+    CompletionStage<EditorResponse> status(String id, EditorTokens.Token<EditorScope> token) throws EditorError {
         Job job = id.matches(JOB) ? jobs.get(id) : null;
         if (job == null || !job.token().equals(token.id())) throw new EditorError(EditorError.Code.NOT_FOUND, "No skin signing job " + (id.length() > 40 ? id.substring(0, 40) : id) + ".");
         JsonObject response = new JsonObject();

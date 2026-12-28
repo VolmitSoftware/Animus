@@ -1,9 +1,9 @@
 package art.arcane.animus.core.config;
 
+import art.arcane.volmlib.util.editor.service.EditorServiceSettings;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.Locale;
-import java.util.Set;
 
 /**
  * The relay client's keys in the {@code [editor]} table of {@code config.toml}. The server connects out to {@code relayUrl}
@@ -13,11 +13,10 @@ import java.util.Set;
  */
 public record EditorRelaySettings(boolean enabled, String url, int reconnectMinSeconds, int reconnectMaxSeconds, int frameBytes,
                                   int concurrentRequests) {
-    public static final String DEFAULT_URL = "wss://animus-relay-823521865655.us-central1.run.app";
+    public static final String DEFAULT_URL = "wss://gloss-relay-437930007071.us-central1.run.app";
     /** The relay's own {@code MAX_FRAME_BYTES}: a larger frame makes it drop the whole server connection. */
     public static final int RELAY_FRAME_BYTES = 1024 * 1024;
     public static final EditorRelaySettings DEFAULT = new EditorRelaySettings(true, DEFAULT_URL, 1, 60, RELAY_FRAME_BYTES, 64);
-    private static final Set<String> LOOPBACK = Set.of("127.0.0.1", "localhost", "[::1]", "::1");
 
     public EditorRelaySettings {
         url = url.strip();
@@ -38,14 +37,8 @@ public record EditorRelaySettings(boolean enabled, String url, int reconnectMinS
         String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(Locale.ROOT);
         if (host.isEmpty() || uri.getRawUserInfo() != null || uri.getRawQuery() != null || uri.getRawFragment() != null)
             throw new IllegalArgumentException("relayUrl must be wss://host[:port][/path] without user, query or fragment");
-        if (!scheme.equals("wss") && !(scheme.equals("ws") && LOOPBACK.contains(host)))
+        if (!scheme.equals("wss") && !(scheme.equals("ws") && EditorServiceSettings.loopback(host)))
             throw new IllegalArgumentException("relayUrl must use wss:// (ws:// only on 127.0.0.1 or localhost)");
-    }
-
-    /** The relay's server path, {@code relayUrl} followed by {@code /agent}. */
-    public URI agentUri() {
-        String base = url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
-        return URI.create(base + "/agent");
     }
 
     private static void require(String field, int value, int minimum, int maximum) {

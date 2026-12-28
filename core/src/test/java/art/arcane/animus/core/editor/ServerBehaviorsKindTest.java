@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import art.arcane.animus.core.behavior.catalog.ServerBehaviorList;
 import art.arcane.animus.core.hotload.HotloadTargets;
+import art.arcane.volmlib.util.editor.service.EditorError;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonParser;
 import java.util.Optional;

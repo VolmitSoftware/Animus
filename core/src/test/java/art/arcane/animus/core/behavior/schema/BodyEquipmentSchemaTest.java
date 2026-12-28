@@ -22,7 +22,7 @@ class BodyEquipmentSchemaTest {
     private static final Pattern CASE = Pattern.compile("((?:'[a-z0-9_:]+'\\s*\\|\\|\\s*)*'[a-z0-9_:]+')\\s*=>\\s*const <NpcSlot>\\[([^\\]]*)\\]");
 
     @Test void theEditorDrawsTheSameSlotsTheServerSends() throws Exception {
-        String dart = Files.readString(RepositoryFiles.root().resolve("animus-web/lib/mc/npc/npc_look.dart"));
+        String dart = Files.readString(RepositoryFiles.root().resolve("animus-web/app/lib/mc/npc/npc_look.dart"));
         int start = dart.indexOf("List<NpcSlot> mcDrawnSlots(");
         assertTrue(start >= 0, "mcDrawnSlots moved");
         String block = dart.substring(start, dart.indexOf("};", start));

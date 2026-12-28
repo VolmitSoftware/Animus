@@ -1,18 +1,16 @@
 package art.arcane.animus.mod;
 
-import art.arcane.animus.core.editor.EditorHost;
-import art.arcane.animus.core.editor.OfflinePermission;
+import art.arcane.volmlib.util.editor.service.EditorHost.Admin;
+import art.arcane.volmlib.util.editor.service.OfflinePermission;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.permissions.Permissions;
 import net.minecraft.server.players.NameAndId;
 
 /**
  * A permission node for a player who is not online, for the editor's token recheck. The server's operator list answers the
- * same way the online check does: an operator at the gamemaster level (2) or above holds every node, so a level 1 operator
- * does not. A permission mod can grant the node's permission atom where the server cannot see while the player is offline,
+ * same way the online check does: an operator holds the nodes of {@link ModPermissions#level}. A permission mod can grant the node's permission atom where the server cannot see while the player is offline,
  * so with one installed a no stays unknown.
  */
 final class ModOfflineAdmin {
@@ -21,10 +19,10 @@ final class ModOfflineAdmin {
 
     private ModOfflineAdmin() {}
 
-    static EditorHost.Admin check(MinecraftServer server, UUID player, String node) {
+    static Admin check(MinecraftServer server, UUID player, String node) {
         boolean byDefault = ModPermissions.everyone(node)
-                || server.getProfilePermissions(new NameAndId(player, "")).hasPermission(Permissions.COMMANDS_GAMEMASTER);
-        return OfflinePermission.decide(byDefault, Optional.empty(), PERMISSION_MODS.stream().anyMatch(ModOfflineAdmin::present));
+                || server.getProfilePermissions(new NameAndId(player, "")).hasPermission(VanillaRuntimeHost.operator(node));
+        return OfflinePermission.held(node, List.of(), (String asked) -> byDefault, (String asked) -> Optional.empty(), PERMISSION_MODS.stream().anyMatch(ModOfflineAdmin::present));
     }
 
     private static boolean present(String type) {

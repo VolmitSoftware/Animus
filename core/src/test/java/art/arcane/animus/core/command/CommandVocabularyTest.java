@@ -47,7 +47,8 @@ class CommandVocabularyTest {
             "core/src/main/java/art/arcane/animus/core/runtime/DocumentReads.java", "core/src/main/java/art/arcane/animus/core/runtime/ViewerPresenter.java",
             "core/src/main/java/art/arcane/animus/core/runtime/RigTurns.java", "core/src/main/java/art/arcane/animus/core/runtime/RuntimeReport.java",
             "core/src/main/java/art/arcane/animus/core/editor/EditorImportRoutes.java",
-            "core/src/main/java/art/arcane/animus/core/editor/EditorApi.java", "core/src/main/java/art/arcane/animus/core/editor/RuntimeEditorHost.java",
+            "core/src/main/java/art/arcane/animus/core/editor/AnimusEditor.java", "core/src/main/java/art/arcane/animus/core/editor/AnimusEditorModule.java",
+            "core/src/main/java/art/arcane/animus/core/editor/EditorDocumentRoutes.java", "core/src/main/java/art/arcane/animus/core/editor/RuntimeEditorHost.java",
             "bukkit/src/main/java/art/arcane/animus/bukkit/runtime/RegionNpcRuntime.java");
 
     @Test void replyStringsKeepTheVocabulary() throws IOException {

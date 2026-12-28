@@ -5,6 +5,7 @@ import art.arcane.animus.core.npc.NpcDefinition;
 import art.arcane.animus.core.storage.DocumentStore;
 import art.arcane.animus.core.storage.JsonDocumentTree;
 import art.arcane.animus.core.storage.JsonDocuments;
+import art.arcane.volmlib.util.editor.service.EditorError;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -75,7 +76,7 @@ public final class EditorChanges {
         if (replay.isPresent()) return replay.get();
         JsonArray conflicts = new JsonArray(), invalid = new JsonArray(), applied = new JsonArray(), deleted = new JsonArray();
         List<DocumentStore.Change> writes = new ArrayList<>();
-        Map<EditorDocuments.Location, String> written = new LinkedHashMap<>();
+        Map<EditorDocuments.Location, Written> written = new LinkedHashMap<>();
         List<EditorDocuments.Location> removed = new ArrayList<>();
         JsonArray touched = new JsonArray();
         Set<DocumentKind> kinds = EnumSet.noneOf(DocumentKind.class);
@@ -118,7 +119,7 @@ public final class EditorChanges {
             String content = change.kind() == DocumentKind.RECORDING && !EditorDocuments.hasErrors(diagnostics) ? recording(source) : JsonDocuments.write(source);
             String hash = "sha256:" + JsonDocuments.hash(content);
             writes.add(new DocumentStore.Change(location.path(), plain(current.content()), content));
-            written.put(location, content);
+            written.put(location, new Written(content, Optional.ofNullable(base.content())));
             JsonObject version = version(change.kind(), change.id(), revision, hash);
             if (origin != null) version.add("from", moved(origin.id()));
             applied.add(version);
@@ -139,7 +140,8 @@ public final class EditorChanges {
             remember(set.idempotencyKey(), requestHash, tokenId, "invalid", null, new JsonArray(), body);
             return new Outcome(422, body, Set.of(), false, false, new JsonArray());
         }
-        for (Map.Entry<EditorDocuments.Location, String> document : written.entrySet()) check.writes(document.getKey().kind(), document.getKey().id(), document.getValue());
+        for (Map.Entry<EditorDocuments.Location, Written> document : written.entrySet())
+            check.writes(document.getKey().kind(), document.getKey().id(), document.getValue().content(), document.getValue().before());
         String transaction = UUID.randomUUID().toString();
         JsonObject body = appliedBody(transaction, set.idempotencyKey(), applied);
         writes.add(record(set.idempotencyKey(), requestHash, tokenId, "applied", transaction, touched, body));
@@ -232,8 +234,10 @@ public final class EditorChanges {
         List<EditorDocuments.Location> removed = new ArrayList<>();
         for (DocumentStore.Change write : writes) {
             EditorDocuments.Location location = byPath.get(write.path());
-            if (write.content() != null) check.writes(location.kind(), location.id(), write.content());
-            else removed.add(location);
+            if (write.content() == null) { removed.add(location); continue; }
+            String partner = movedBack.get(location.kind().wireName() + "\n" + location.id());
+            EditorDocuments.Stored before = documents.read(partner == null ? location : documents.locate(location.kind(), partner));
+            check.writes(location.kind(), location.id(), write.content(), Optional.ofNullable(before.content()));
         }
         String transaction = UUID.randomUUID().toString();
         JsonArray versions = new JsonArray();
@@ -267,8 +271,13 @@ public final class EditorChanges {
     /** Checks that the token may apply every kind and NPC id of a change before an undo runs; {@code npcIds} names only its NPC documents. */
     @FunctionalInterface public interface ScopeCheck { void check(Set<DocumentKind> kinds, List<String> npcIds) throws EditorError; }
 
-    /** Checks a document an apply or undo is about to write, as the exact text it stores, before anything is written. */
-    @FunctionalInterface public interface WriteCheck { void writes(DocumentKind kind, String id, String content) throws EditorError, IOException; }
+    /**
+     * Checks a document an apply or undo is about to write, as the exact text it stores, before anything is written.
+     * {@code before} is what the store holds of it now, at its old id for a move.
+     */
+    @FunctionalInterface public interface WriteCheck { void writes(DocumentKind kind, String id, String content, Optional<String> before) throws EditorError, IOException; }
+
+    private record Written(String content, Optional<String> before) {}
 
     /** {@code GET /v1/changes/{key}}. */
     public synchronized JsonObject status(String key) throws IOException {

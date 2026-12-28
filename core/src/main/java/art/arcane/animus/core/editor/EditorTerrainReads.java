@@ -1,28 +1,30 @@
 package art.arcane.animus.core.editor;
 
 import art.arcane.animus.core.npc.NpcDefinition;
-import art.arcane.animus.core.storage.NpcPaths;
 import art.arcane.animus.core.npc.NpcRepository;
+import art.arcane.animus.core.storage.NpcPaths;
 import art.arcane.animus.core.virtual.WorldPosition;
 import art.arcane.volmlib.util.editor.EditorTokens;
+import art.arcane.volmlib.util.editor.service.EditorError;
+import art.arcane.volmlib.util.editor.service.EditorReplies;
 import art.arcane.volmlib.util.editor.transport.EditorRequest;
 import art.arcane.volmlib.util.editor.transport.EditorResponse;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
-import com.google.gson.JsonParser;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashMap;
-import java.util.LinkedHashSet;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -58,12 +60,12 @@ final class EditorTerrainReads {
     static final int MAX_LIVE = 4096;
     private static final int ROUTE_BYTES = 64 * 1024;
 
-    private final Supplier<EditorApi.Parts> parts;
+    private final Supplier<AnimusEditorModule.Parts> parts;
     private volatile Map<String, NpcDefinition> indexedFrom;
     private volatile ReachIndex indexed = ReachIndex.EMPTY;
     private volatile Live lived;
 
-    EditorTerrainReads(Supplier<EditorApi.Parts> parts) { this.parts = parts; }
+    EditorTerrainReads(Supplier<AnimusEditorModule.Parts> parts) { this.parts = parts; }
 
     /** The {@code terrain} feature of {@code GET /v1/capabilities}. */
     EditorHost.Feature feature() {
@@ -115,7 +117,7 @@ final class EditorTerrainReads {
 
     private static EditorTerrain.World world(EditorTerrain source, String reference) throws EditorError {
         if (reference == null || reference.isBlank() || reference.length() > 256) throw EditorMessages.invalid("world: a world name is required.");
-        return source.world(reference).orElseThrow(() -> new EditorError(EditorError.Code.WORLD_UNLOADED, "World " + reference + " is not loaded on the server."));
+        return source.world(reference).orElseThrow(() -> new EditorError(EditorCodes.WORLD_UNLOADED, "World " + reference + " is not loaded on the server."));
     }
 
     private static Map<String, String> query(EditorRequest request, Set<String> fields) throws EditorError {
@@ -141,7 +143,7 @@ final class EditorTerrainReads {
                 .handle((Void done, Throwable failure) -> {
                     if (failure != null) {
                         Throwable cause = failure instanceof CompletionException && failure.getCause() != null ? failure.getCause() : failure;
-                        if (cause instanceof TimeoutException) throw new CompletionException(new EditorError(EditorError.Code.TIMEOUT, "The terrain read did not finish in " + READ_SECONDS + " s."));
+                        if (cause instanceof TimeoutException) throw new CompletionException(new EditorError(EditorCodes.TIMEOUT, "The terrain read did not finish in " + READ_SECONDS + " s."));
                         throw new CompletionException(cause);
                     }
                     return reads.stream().map(CompletableFuture::join).toList();
@@ -240,7 +242,7 @@ final class EditorTerrainReads {
      */
     private ReachIndex live(int radius) {
         Live last = lived;
-        long now = parts.get().clock().millis();
+        long now = parts.get().context().clock().millis();
         NpcRepository repository = parts.get().npcs().get();
         Map<String, NpcDefinition> current = repository == null ? Map.of() : repository.snapshot();
         if (last != null && last.radius() == radius && last.from() == current && now >= last.read() && now - last.read() < LIVE_MILLIS) return last.index();
@@ -267,7 +269,7 @@ final class EditorTerrainReads {
         String id = query.get("npc");
         if (id == null || !NpcPaths.file("npcs/" + id + ".json")) throw EditorMessages.invalid("npc: an NPC id such as town/guard is required.");
         String folder = id.contains("/") ? id.substring(0, id.lastIndexOf('/')) : "";
-        if (!token.reaches(folder)) throw new EditorError(EditorError.Code.GROUP_DENIED, "This token cannot reach NPC folder npcs/" + folder + ".");
+        if (!token.reaches(folder)) throw new EditorError(EditorError.Code.FOLDER_DENIED, "This token cannot reach NPC folder npcs/" + folder + ".");
         NpcRepository repository = parts.get().npcs().get();
         NpcDefinition definition = repository == null ? null : repository.find(id.substring(id.lastIndexOf('/') + 1)).filter((NpcDefinition found) -> found.qualifiedId().equals(id)).orElse(null);
         if (definition == null) throw new EditorError(EditorError.Code.NOT_FOUND, "No NPC " + id + ".");

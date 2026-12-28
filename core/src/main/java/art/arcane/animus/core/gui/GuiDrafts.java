@@ -2,10 +2,10 @@ package art.arcane.animus.core.gui;
 
 import art.arcane.animus.core.editor.DocumentKind;
 import art.arcane.animus.core.editor.EditorDocuments;
-import art.arcane.animus.core.editor.EditorError;
 import art.arcane.animus.core.storage.DocumentStore;
 import art.arcane.animus.core.storage.JsonDocuments;
 import art.arcane.animus.core.virtual.WorldPosition;
+import art.arcane.volmlib.util.editor.service.EditorError;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import java.io.IOException;

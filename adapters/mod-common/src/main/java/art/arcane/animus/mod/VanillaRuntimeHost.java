@@ -155,14 +155,17 @@ final class VanillaRuntimeHost implements RuntimeHost<ServerPlayer, ItemStack> {
     @Override public void waypointReached(UUID npc, String id, UUID route, int waypoint, WorldPosition at) {}
 
     /**
-     * {@code animus.status} is open; every other node needs an operator or a granted permission atom, and the
+     * {@code animus.status} is open; every other node needs its {@link #operator} level or a granted permission atom, and the
      * {@code animus:admin} atom grants every node under it.
      */
     static boolean permitted(PermissionSet permissions, String node) {
         if (ModPermissions.everyone(node)) return true;
         if (art.arcane.animus.core.command.PermissionNodes.granted((String asked) -> atom(permissions, asked), node)) return true;
-        return permissions.hasPermission(Permissions.COMMANDS_GAMEMASTER);
+        return permissions.hasPermission(operator(node));
     }
+
+    /** The operator level that grants a node, as {@link ModPermissions#level} counts it. */
+    static Permission operator(String node) { return ModPermissions.level(node) == 4 ? Permissions.COMMANDS_OWNER : Permissions.COMMANDS_GAMEMASTER; }
 
     /** Granted by a permission mod through the node's atom; an operator's level grants no atom. */
     static boolean granted(PermissionSet permissions, String node) { return atom(permissions, node); }

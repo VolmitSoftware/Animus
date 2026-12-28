@@ -5,7 +5,6 @@ import art.arcane.animus.core.behavior.catalog.ServerBehaviorList;
 import art.arcane.animus.core.command.PermissionNodes;
 import art.arcane.animus.core.editor.DocumentKind;
 import art.arcane.animus.core.editor.EditorDocuments;
-import art.arcane.animus.core.editor.EditorError;
 import art.arcane.animus.core.npc.GroupDocument;
 import art.arcane.animus.core.npc.GroupMerge;
 import art.arcane.animus.core.npc.NpcDefinition;
@@ -15,6 +14,7 @@ import art.arcane.animus.core.shop.ShopDocument;
 import art.arcane.animus.core.storage.DocumentStore;
 import art.arcane.animus.core.storage.NpcPaths;
 import art.arcane.animus.core.text.Placeholders;
+import art.arcane.volmlib.util.editor.service.EditorError;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -147,7 +147,8 @@ public final class OwnerWrites implements DocumentStore.CommitCheck {
                 throw new IOException(NpcOwnership.OWNER_REFUSAL);
             return;
         }
-        Optional<UUID> self = Optional.of(actor.player());
+        Optional<UUID> self = actor.player();
+        if (self.isEmpty()) throw new IOException("Only an admin can change " + path);
         if (NpcPaths.file(path)) {
             String id = NpcPaths.idOf(path);
             if (previous != null && !OwnerNeeds.owner(previous).equals(self)) throw new IOException(id + " is not yours; you can change only NPCs you own");
@@ -157,7 +158,7 @@ public final class OwnerWrites implements DocumentStore.CommitCheck {
                 throw new IOException(previous == null ? "A new NPC is owned by whoever makes it" : NpcOwnership.OWNER_REFUSAL);
             return;
         }
-        if (path.startsWith(ShopCatalog.SHOP_FOLDER + "/")) { shop(actor.player(), path, change.content()); return; }
+        if (path.startsWith(ShopCatalog.SHOP_FOLDER + "/")) { shop(self.get(), path, change.content()); return; }
         if (SHARED.stream().noneMatch(path::startsWith)) throw new IOException("Only an admin can change " + path);
         if (store.read(path) == null) return;
         String id = sharedId(path);

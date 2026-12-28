@@ -1,11 +1,12 @@
 package art.arcane.animus.mod;
 
+import art.arcane.animus.core.command.PermissionNodes;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
 /**
  * Permission nodes on mod servers. {@code animus.status}, {@code animus.build.donate}, {@code animus.quests.use} and {@code animus.seat} are open to everyone. Every other node is granted to
- * operators, or by a permission mod through the vanilla permission atom whose identifier is the node with its first
+ * operators of its {@link #level}, or by a permission mod through the vanilla permission atom whose identifier is the node with its first
  * dot as the namespace separator: {@code animus.ride.town} is {@code animus:ride.town}.
  */
 final class ModPermissions {
@@ -18,6 +19,12 @@ final class ModPermissions {
     private ModPermissions() {}
 
     public static boolean everyone(String node) { return STATUS.equals(node) || BUILD_DONATE.equals(node) || QUESTS_USE.equals(node) || SEAT.equals(node); }
+
+    /** The operator level that grants a node: 4 for {@code animus.editor.commands}, which amounts to the console, else 2. */
+    public static int level(String node) { return PermissionNodes.EDITOR_COMMANDS.equals(node) ? 4 : 2; }
+
+    /** What grants a node, in the words of a refusal. */
+    public static String grantedBy(String node) { return "operator level " + level(node); }
 
     /** The permission atom identifier for a node, or empty when the node cannot name one. */
     public static Optional<String> atom(String node) {

@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "counter-replayed",
+    "message": "X-Animus-Counter must exceed 5.",
+    "counter": 5
+  }
+}

@@ -77,6 +77,10 @@ public final class ReplyActor implements CommandActor {
     @Override public ChatLine line(String message) { return actor.line(message); }
     @Override public CommandActor origin() { return actor.origin(); }
     @Override public boolean permitted(String node) { return actor.permitted(node); }
+    @Override public String grantedBy(String node) { return actor.grantedBy(node); }
+    @Override public boolean local() { return actor.local(); }
+    @Override public boolean console() { return actor.console(); }
+    @Override public boolean typed() { return actor.typed(); }
     @Override public Optional<UUID> player() { return actor.player(); }
     @Override public boolean reply(Runnable action) { return actor.reply(action); }
     @Override public Optional<WorldPosition> position() { return actor.position(); }

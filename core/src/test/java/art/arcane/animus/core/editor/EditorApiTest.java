@@ -100,7 +100,7 @@ class EditorApiTest {
     @Test
     void hello_withoutToken_answersServerIdentity() throws Exception {
         JsonObject body = valid("hello-response", harness.send("GET", "/v1/hello", null, null));
-        assertEquals(harness.api.parts().identity().fingerprint(), body.get("fingerprint").getAsString());
+        assertEquals(harness.context.identity().fingerprint(), body.get("fingerprint").getAsString());
         assertEquals("paper", body.get("platform").getAsString());
     }
 
@@ -109,7 +109,7 @@ class EditorApiTest {
         String challenge = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8";
         Map<String, String> headers = Map.of("Origin", EditorHarness.ORIGIN, "X-Animus-Challenge", challenge);
         EditorResponse hello = harness.request(new EditorRequest(EditorRequest.Transport.DIRECT, "GET", "/v1/hello", headers, Optional.empty()));
-        String serverKey = harness.api.parts().identity().serverKey();
+        String serverKey = harness.context.identity().serverKey();
         assertEquals(serverKey, hello.headers().get("X-Animus-Server-Key"));
         assertTrue(verifies(serverKey, "animus-editor-proof/1 " + challenge, Base64.getUrlDecoder().decode(hello.headers().get("X-Animus-Proof"))));
         assertTrue(hello.headers().get("Access-Control-Expose-Headers").contains("X-Animus-Proof"));
@@ -135,7 +135,7 @@ class EditorApiTest {
 
     @Test
     void pair_secretUsedOnce_issuesTokenThenRefuses() throws Exception {
-        EditorTokens.Pairing<EditorScope> pairing = harness.api.parts().tokens().pair(EditorHarness.grant(EditorScope.DEFAULT_PAIRING));
+        EditorTokens.Pairing<EditorScope> pairing = harness.context.tokens().pair(EditorHarness.grant(EditorHarness.DEFAULTS));
         JsonObject body = new JsonObject();
         body.addProperty("tokenId", pairing.tokenId());
         body.addProperty("secret", pairing.secret());
@@ -147,13 +147,13 @@ class EditorApiTest {
         body.addProperty("secret", "ZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXp7fH1-f4CBgoM");
         // A wrong secret learns nothing about the link.
         error("pairing-invalid", 401, harness.send("POST", "/v1/pair", null, body, false));
-        String tokens = harness.read(EditorLink.TOKENS_PATH);
+        String tokens = harness.read("state/editor/tokens.json");
         assertFalse(tokens.contains(paired.get("token").getAsString().substring(20)), "the token secret is never stored");
     }
 
     @Test
     void pair_afterTenMinutes_isExpired() throws Exception {
-        EditorTokens.Pairing<EditorScope> pairing = harness.api.parts().tokens().pair(EditorHarness.grant(EditorScope.DEFAULT_PAIRING));
+        EditorTokens.Pairing<EditorScope> pairing = harness.context.tokens().pair(EditorHarness.grant(EditorHarness.DEFAULTS));
         harness.clock.advance(Duration.ofMinutes(11));
         JsonObject body = new JsonObject();
         body.addProperty("tokenId", pairing.tokenId());
@@ -207,7 +207,7 @@ class EditorApiTest {
     private static EditorRequest pairFrom(String address, JsonObject body) {
         Map<String, String> headers = new LinkedHashMap<>();
         headers.put("Origin", EditorHarness.ORIGIN);
-        headers.put(EditorReplies.PEER_HEADER, address);
+        headers.put(EditorHarness.PEER, address);
         return new EditorRequest(EditorRequest.Transport.DIRECT, "POST", "/v1/pair", headers, Optional.of(body));
     }
 
@@ -221,7 +221,7 @@ class EditorApiTest {
     void request_expiredOrRevokedToken_saysWhy() throws Exception {
         String token = harness.token();
         String id = token.substring(4, token.indexOf('.'));
-        harness.api.revoke(id, "token-revoked");
+        harness.api.revoke(id, "by command");
         error("token-revoked", 401, harness.send("GET", "/v1/catalog", token, null));
         String other = harness.token();
         harness.clock.advance(Duration.ofDays(8));
@@ -229,15 +229,13 @@ class EditorApiTest {
     }
 
     @Test
-    void request_tokenUsedEveryFewDays_stillExpiresAtItsAgeCap() throws Exception {
+    void request_tokenUsedEveryFewDays_lastsWhileItIsUsed() throws Exception {
         String token = harness.token();
-        Duration age = Duration.ZERO;
-        while (age.plus(Duration.ofDays(6)).compareTo(EditorApi.MAXIMUM_TOKEN_AGE) < 0) {
+        for (int week = 0; week < 20; week++) {
             harness.clock.advance(Duration.ofDays(6));
-            age = age.plus(Duration.ofDays(6));
-            assertEquals(200, harness.send("GET", "/v1/catalog", token, null).status());
+            assertEquals(200, harness.send("GET", "/v1/catalog", token, null).status(), "after " + (week + 1) * 6 + " days");
         }
-        harness.clock.advance(Duration.ofDays(6));
+        harness.clock.advance(Duration.ofDays(8));
         error("token-expired", 401, harness.send("GET", "/v1/catalog", token, null));
     }
 
@@ -245,7 +243,7 @@ class EditorApiTest {
     void request_tokenPrunedAfterExpiry_stillSaysExpired() throws Exception {
         String token = harness.token();
         harness.clock.advance(Duration.ofDays(8));
-        harness.api.housekeeping();
+        harness.second();
         error("token-expired", 401, harness.send("GET", "/v1/catalog", token, null));
     }
 
@@ -262,7 +260,7 @@ class EditorApiTest {
         CompletableFuture<EditorResponse> apply = harness.api.handle(harness.request("POST", "/v1/changes", token, set("key-0000000000000031",
                 change("npc", "examples/greeter", current, renamed(current, "Late"))))).toCompletableFuture();
         CompletableFuture<EditorResponse> read = harness.api.handle(harness.request("GET", "/v1/documents/npc/examples/greeter", token, null)).toCompletableFuture();
-        harness.api.revoke(token.substring(4, token.indexOf('.')), "token-revoked");
+        harness.api.revoke(token.substring(4, token.indexOf('.')), "by command");
         hold.countDown();
         error("token-revoked", 401, apply.get(5, TimeUnit.SECONDS));
         error("token-revoked", 401, read.get(5, TimeUnit.SECONDS));
@@ -492,7 +490,7 @@ class EditorApiTest {
     @Test
     void adminPosition_isOfflineForAConsolePairingOrAPlayerTheServerCannotRead() throws Exception {
         harness.host.standing = Optional.of(new EditorHost.Standing("world", 0.5, 64, 0.5, 0f, 0f));
-        String console = harness.token(new EditorTokens.Grant<>("console", Optional.empty(), EditorScope.DEFAULT_PAIRING, List.of(), Duration.ofDays(7)));
+        String console = harness.token(new EditorTokens.Grant<>("console", Optional.empty(), EditorHarness.DEFAULTS, List.of(), Duration.ofDays(7)));
         assertEquals("{\"online\":false}", valid("admin-position-response", harness.send("GET", "/v1/admin/position", console, null)).toString());
         assertTrue(harness.host.stood.isEmpty(), "a console pairing has no player to ask about");
         harness.host.standing = Optional.empty();
@@ -519,28 +517,28 @@ class EditorApiTest {
 
     @Test
     void catalog_groupLimitedToken_hidesOtherGroups() throws Exception {
-        String token = harness.token(new EditorTokens.Grant<>("", Optional.of(EditorHarness.ADMIN), EditorScope.DEFAULT_PAIRING, List.of("town"), Duration.ofDays(1)));
+        String token = harness.token(new EditorTokens.Grant<>("", Optional.of(EditorHarness.ADMIN), EditorHarness.DEFAULTS, List.of("town"), Duration.ofDays(1)));
         JsonObject body = valid("catalog-response", harness.send("GET", "/v1/catalog?kind=npc", token, null));
         assertEquals(0, body.getAsJsonArray("documents").size());
-        error("group-denied", 403, harness.send("GET", "/v1/documents/npc/examples/greeter", token, null));
+        error("folder-denied", 403, harness.send("GET", "/v1/documents/npc/examples/greeter", token, null));
     }
 
     @Test
     void folderLimitedToken_neitherReadsNorWritesWhatReachesEveryFolder() throws Exception {
-        String token = harness.token(new EditorTokens.Grant<>("", Optional.of(EditorHarness.ADMIN), EditorScope.DEFAULT_PAIRING, List.of("town"), Duration.ofDays(1)));
+        String token = harness.token(new EditorTokens.Grant<>("", Optional.of(EditorHarness.ADMIN), EditorHarness.DEFAULTS, List.of("town"), Duration.ofDays(1)));
         for (String kind : List.of("behavior", "pack", "shop", "inventory", "hologram", "text-animation"))
             assertEquals(0, valid("catalog-response", harness.send("GET", "/v1/catalog?kind=" + kind, token, null)).getAsJsonArray("documents").size(), kind);
-        error("group-denied", 403, harness.send("GET", "/v1/documents/behavior/shop:keeper", token, null));
-        error("group-denied", 403, harness.send("GET", "/v1/documents/shop/shop:bakery", token, null));
+        error("folder-denied", 403, harness.send("GET", "/v1/documents/behavior/shop:keeper", token, null));
+        error("folder-denied", 403, harness.send("GET", "/v1/documents/shop/shop:bakery", token, null));
         JsonObject group = new JsonObject();
         group.addProperty("schemaVersion", 2);
         group.addProperty("id", "crew");
         group.add("values", new JsonObject());
-        error("group-denied", 403, harness.send("POST", "/v1/changes", token, set("key-0000000000000090", change("group", "crew", null, group))));
+        error("folder-denied", 403, harness.send("POST", "/v1/changes", token, set("key-0000000000000090", change("group", "crew", null, group))));
         JsonObject root = greeter().getAsJsonObject("source").deepCopy();
         root.addProperty("id", "stray");
         root.addProperty("group", "");
-        error("group-denied", 403, harness.send("POST", "/v1/changes", token, set("key-0000000000000091", change("npc", "stray", null, root))));
+        error("folder-denied", 403, harness.send("POST", "/v1/changes", token, set("key-0000000000000091", change("npc", "stray", null, root))));
         assertFalse(valid("catalog-response", harness.send("GET", "/v1/catalog?kind=behavior", harness.token(), null)).getAsJsonArray("documents").isEmpty(),
                 "an unlimited token still reads them");
     }
@@ -597,7 +595,7 @@ class EditorApiTest {
 
     /** A shop that trades changes only with apply:commands. */
     private String shopEditor() throws Exception {
-        List<EditorScope> scopes = new java.util.ArrayList<>(EditorScope.DEFAULT_PAIRING);
+        List<EditorScope> scopes = new java.util.ArrayList<>(EditorHarness.DEFAULTS);
         scopes.add(EditorScope.APPLY_COMMANDS);
         return harness.token(EditorHarness.grant(scopes));
     }
@@ -677,7 +675,7 @@ class EditorApiTest {
         long before = current.get("revision").getAsLong();
         JsonObject applied = valid("change-applied", harness.send("POST", "/v1/changes", token, set("key-0000000000000041", change("npc", "examples/greeter", current, renamed(current, "First")))));
         assertEquals(before + 1, applied.getAsJsonArray("documents").get(0).getAsJsonObject().get("revision").getAsLong());
-        for (int tick = 0; tick < 4; tick++) harness.api.parts().events().tick();
+        for (int tick = 0; tick < 4; tick++) harness.frame();
         JsonObject undo = new JsonObject();
         undo.addProperty("idempotencyKey", "key-0000000000000042");
         EditorResponse undone = harness.send("POST", "/v1/changes/" + applied.get("changeId").getAsString() + "/undo", token, undo);
@@ -691,7 +689,7 @@ class EditorApiTest {
         JsonObject read = greeter();
         assertEquals(before + 2, read.get("revision").getAsLong());
         assertEquals(version.get("hash"), read.get("hash"));
-        for (int tick = 0; tick < 4; tick++) harness.api.parts().events().tick();
+        for (int tick = 0; tick < 4; tick++) harness.frame();
         List<JsonObject> heard = new ArrayList<>();
         for (JsonObject frame : sink.frames) {
             if (!frame.get("type").getAsString().equals("catalog")) continue;
@@ -759,7 +757,7 @@ class EditorApiTest {
         String stored = harness.read("npcs/town/market/greeter.json");
         assertNotNull(stored);
         assertEquals("sha256:" + JsonDocuments.hash(stored), version.get("hash").getAsString());
-        for (int tick = 0; tick < 4; tick++) harness.api.parts().events().tick();
+        for (int tick = 0; tick < 4; tick++) harness.frame();
         JsonObject catalog = sink.frames.stream().filter((JsonObject frame) -> frame.get("type").getAsString().equals("catalog")).findFirst().orElseThrow();
         assertTrue(schema.check("event", catalog).isEmpty(), catalog::toString);
         assertEquals("town/market/greeter", catalog.getAsJsonArray("documents").get(0).getAsJsonObject().get("id").getAsString());
@@ -866,7 +864,7 @@ class EditorApiTest {
         request.add("documents", documents);
         error("preview-refused", 422, harness.send("POST", "/v1/previews", token, request));
 
-        String console = harness.token(new EditorTokens.Grant<>("", Optional.empty(), EditorScope.DEFAULT_PAIRING, List.of(), Duration.ofDays(1)));
+        String console = harness.token(new EditorTokens.Grant<>("", Optional.empty(), EditorHarness.DEFAULTS, List.of(), Duration.ofDays(1)));
         JsonObject current = greeter();
         JsonObject npcPreview = new JsonObject();
         JsonArray npcs = new JsonArray();
@@ -911,9 +909,9 @@ class EditorApiTest {
         request.add("documents", documents);
         valid("preview-response", harness.send("POST", "/v1/previews", harness.token(), request));
         harness.clock.advance(Duration.ofMinutes(16));
-        harness.api.housekeeping();
+        harness.second();
         assertEquals(1, harness.host.ended.size());
-        assertEquals(0, harness.api.parts().previews().count());
+        assertEquals(0, harness.module.parts().previews().count());
     }
 
     /** A sink that records frames. */
@@ -936,10 +934,10 @@ class EditorApiTest {
         assertTrue(stream.open());
         JsonObject current = greeter();
         assertEquals(200, harness.send("POST", "/v1/changes", token, set("key-0000000000000008", change("npc", "examples/greeter", current, renamed(current, "Evented")))).status());
-        for (int tick = 0; tick < 4; tick++) harness.api.parts().events().tick();
-        assertEquals(List.of("change", "catalog"), sink.frames.stream().map((JsonObject frame) -> frame.get("type").getAsString()).toList());
+        for (int tick = 0; tick < 4; tick++) harness.frame();
+        assertEquals(List.of("open", "change", "catalog"), sink.frames.stream().map((JsonObject frame) -> frame.get("type").getAsString()).toList());
         for (JsonObject frame : sink.frames) assertTrue(schema.check("event", frame).isEmpty(), frame::toString);
-        harness.api.revoke(token.substring(4, token.indexOf('.')), "token-revoked");
+        harness.api.revoke(token.substring(4, token.indexOf('.')), "by command");
         assertEquals("closing", sink.frames.getLast().get("type").getAsString());
         assertTrue(schema.check("event", sink.frames.getLast()).isEmpty());
         assertTrue(sink.closed);
@@ -959,7 +957,7 @@ class EditorApiTest {
         headers.put("Authorization", "Bearer " + bearer);
         if (transport == EditorRequest.Transport.DIRECT) {
             headers.put("Origin", EditorHarness.ORIGIN);
-            headers.put(EditorReplies.PEER_HEADER, "127.0.0.1");
+            headers.put(EditorHarness.PEER, "127.0.0.1");
         } else headers.put("X-Forwarded-For", "127.0.0.1");
         return harness.api.openEvents(new EditorRequest(transport, "GET", "/v1/events", headers, Optional.empty()), new Frames()).toCompletableFuture().get(5, TimeUnit.SECONDS);
     }

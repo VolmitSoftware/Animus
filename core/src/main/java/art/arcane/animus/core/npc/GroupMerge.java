@@ -17,7 +17,7 @@ import java.util.TreeMap;
  * The effective definition of an NPC that lists trait groups. Groups apply in list order, then the NPC's own fields:
  * objects merge key by key, recursively, and {@code attributes} ids lose any {@code minecraft:} namespace first; {@code behaviors} and {@code tags} append without duplicates; other arrays and
  * scalars replace. A group's {@code skins} pool sets one {@code skin} picked by a stable hash of the NPC UUID, which the
- * NPC's own {@code skin} still overrides. {@code animus-web/lib/logic/npc/group_merge.dart} implements the same rules.
+ * NPC's own {@code skin} still overrides. {@code animus-web/app/lib/logic/npc/group_merge.dart} implements the same rules.
  */
 public final class GroupMerge {
     /** The provenance source of the NPC's own fields. */

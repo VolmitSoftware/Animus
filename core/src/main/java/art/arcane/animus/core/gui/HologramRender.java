@@ -6,6 +6,7 @@ import art.arcane.animus.core.presentation.DisplayEntity;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -39,6 +40,48 @@ final class HologramRender {
     }
 
     record Render(Map<String, DisplayEntity> entities, Map<String, Box> boxes, int rows) {}
+
+    /** What one viewer sees of a hologram: their page, its lines and the style. */
+    record Shown(String page, List<HologramDocument.Line> lines, HoloParts.Style style) {}
+
+    /** The page asked for, or the first one the viewer may read, with the first variant that applies laid over it. */
+    static Shown shown(HologramDocument document, String asked, GuiExpression.Scope scope) {
+        String page = asked;
+        List<HologramDocument.Line> lines = document.lines();
+        HoloParts.Style style = document.style();
+        if (!document.pages().isEmpty()) {
+            List<HologramDocument.Page> readable = readable(document, scope);
+            if (readable.isEmpty()) lines = List.of();
+            else {
+                HologramDocument.Page chosen = readable.stream().filter((HologramDocument.Page candidate) -> candidate.id().equals(asked)).findFirst().orElse(readable.getFirst());
+                page = chosen.id();
+                lines = chosen.lines();
+            }
+        }
+        for (HologramDocument.Variant variant : document.orderedVariants()) {
+            if (!GuiActions.test(variant.when(), scope)) continue;
+            lines = variant.lines().orElse(lines);
+            style = variant.style().orElse(style);
+            break;
+        }
+        return new Shown(page, lines, style);
+    }
+
+    /** The page a click on a hologram turns to; empty when the viewer may read none. */
+    static Optional<String> turned(HologramDocument document, String page, String target, GuiExpression.Scope scope) {
+        List<String> readable = readable(document, scope).stream().map(HologramDocument.Page::id).toList();
+        if (readable.isEmpty()) return Optional.empty();
+        int at = Math.max(0, readable.indexOf(page));
+        return Optional.of(readable.get(switch (target.toLowerCase(Locale.ROOT)) {
+            case "next" -> Math.floorMod(at + 1, readable.size());
+            case "prev", "previous" -> Math.floorMod(at - 1, readable.size());
+            default -> readable.contains(target) ? readable.indexOf(target) : at;
+        }));
+    }
+
+    private static List<HologramDocument.Page> readable(HologramDocument document, GuiExpression.Scope scope) {
+        return document.pages().stream().filter((HologramDocument.Page page) -> page.show().test(scope)).toList();
+    }
 
     /** {@code fill} fills the viewer's placeholders in each rendered text line, before it is coloured. */
     static Render build(HologramDocument document, List<HologramDocument.Line> lines, HoloParts.Style style, GuiExpression.Scope scope,

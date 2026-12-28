@@ -2,6 +2,8 @@ package art.arcane.animus.core.editor;
 
 import art.arcane.animus.core.storage.JsonDocuments;
 import art.arcane.volmlib.util.editor.EditorTokens;
+import art.arcane.volmlib.util.editor.service.EditorError;
+import art.arcane.volmlib.util.editor.service.EditorReplies;
 import art.arcane.volmlib.util.editor.transport.EditorRequest;
 import art.arcane.volmlib.util.editor.transport.EditorResponse;
 import com.google.gson.JsonArray;
@@ -36,17 +38,17 @@ final class EditorDocumentRoutes {
         }
     }
 
-    private final EditorApi api;
+    private final AnimusEditorModule api;
 
-    EditorDocumentRoutes(EditorApi api) { this.api = api; }
+    EditorDocumentRoutes(AnimusEditorModule api) { this.api = api; }
 
     /** The most entry bytes one answer carries on this request's path. */
     private int budget(EditorRequest request) {
         if (request.transport() != EditorRequest.Transport.RELAY) return ANSWER_BYTES;
-        return Math.max(RELAY_MARGIN, Math.min(ANSWER_BYTES, api.parts().relay().frameBytes() - RELAY_MARGIN));
+        return Math.max(RELAY_MARGIN, Math.min(ANSWER_BYTES, api.parts().context().settings().relayFrameBytes() - RELAY_MARGIN));
     }
 
-    CompletionStage<EditorResponse> catalog(EditorRequest request, EditorTokens.Token<EditorScope> token, String[] segments) throws EditorError {
+    CompletionStage<EditorResponse> catalog(EditorRequest request, EditorTokens.Token<EditorScope> token) throws EditorError {
         Map<String, String> query = EditorReplies.query(request);
         EditorMessages.fields(EditorMessages.queryObject(query), "$query", Set.of("kind", "after"));
         Set<DocumentKind> kinds = EnumSet.allOf(DocumentKind.class);
@@ -57,14 +59,14 @@ final class EditorDocumentRoutes {
         Optional<String> after = rawAfter == null || rawAfter.isEmpty() ? Optional.empty() : Optional.of(EditorMessages.cursor(rawAfter));
         Set<DocumentKind> chosen = kinds;
         int budget = budget(request);
-        return api.files(token, () -> {
+        return api.files(token, (EditorTokens.Token<EditorScope> now) -> {
             JsonArray documents = new JsonArray();
             String next = null;
             int bytes = 0;
             for (EditorCatalog.Entry entry : api.parts().catalog().current(chosen)) {
                 String key = entry.kind().ordinal() + "\n" + entry.path();
                 if (after.isPresent() && EditorMessages.compareCursor(key, after.get()) <= 0) continue;
-                if (!EditorApi.visible(token, entry.kind(), entry.id())) continue;
+                if (!AnimusEditorModule.visible(token, entry.kind(), entry.id())) continue;
                 JsonObject json = entry.json();
                 int size = size(json);
                 if (documents.size() == PAGE_ENTRIES || !documents.isEmpty() && bytes + size > budget) {
@@ -81,14 +83,14 @@ final class EditorDocumentRoutes {
         });
     }
 
-    CompletionStage<EditorResponse> document(EditorRequest request, EditorTokens.Token<EditorScope> token, String[] segments) throws EditorError {
+    CompletionStage<EditorResponse> document(String[] segments, EditorTokens.Token<EditorScope> token) throws EditorError {
         DocumentKind kind = DocumentKind.parse(segments[1]).orElseThrow(() -> new EditorError(EditorError.Code.NOT_FOUND, "Unknown kind " + segments[1] + "."));
         List<String> pieces = new ArrayList<>();
-        for (int index = 2; index < segments.length; index++) pieces.add(EditorApi.decode(segments[index]));
+        for (int index = 2; index < segments.length; index++) pieces.add(AnimusEditorModule.decode(segments[index]));
         String id = String.join("/", pieces);
         if (!id.matches(EditorMessages.DOCUMENT_ID)) throw EditorMessages.invalid("'" + id + "' is not a document id.");
-        EditorApi.group(token, kind, id);
-        return api.files(token, () -> EditorResponse.json(200, body(kind, id).orElseThrow(() -> new EditorError(EditorError.Code.NOT_FOUND, "No " + kind.wireName() + " " + id + "."))));
+        AnimusEditorModule.reach(token, kind, id);
+        return api.files(token, (EditorTokens.Token<EditorScope> now) -> EditorResponse.json(200, body(kind, id).orElseThrow(() -> new EditorError(EditorError.Code.NOT_FOUND, "No " + kind.wireName() + " " + id + "."))));
     }
 
     /**
@@ -96,13 +98,13 @@ final class EditorDocumentRoutes {
      * reported in {@code errors}; refs past the budget come back in {@code remaining}. A single document larger than the
      * budget comes alone, unless it is larger than the relay frame.
      */
-    CompletionStage<EditorResponse> read(EditorRequest request, EditorTokens.Token<EditorScope> token, String[] segments) throws EditorError {
+    CompletionStage<EditorResponse> read(EditorRequest request, EditorTokens.Token<EditorScope> token) throws EditorError {
         JsonObject body = EditorMessages.body(request);
         EditorMessages.fields(body, "$", Set.of("refs"));
         List<Ref> refs = refs(body);
         int budget = budget(request);
-        long alone = request.transport() == EditorRequest.Transport.RELAY ? Math.max(RELAY_MARGIN, api.parts().relay().frameBytes() - RELAY_MARGIN) : Long.MAX_VALUE;
-        return api.files(token, () -> {
+        long alone = request.transport() == EditorRequest.Transport.RELAY ? Math.max(RELAY_MARGIN, api.parts().context().settings().relayFrameBytes() - RELAY_MARGIN) : Long.MAX_VALUE;
+        return api.files(token, (EditorTokens.Token<EditorScope> now) -> {
             JsonArray documents = new JsonArray(), errors = new JsonArray(), remaining = new JsonArray();
             int bytes = 0;
             for (Ref ref : refs) {
@@ -110,7 +112,7 @@ final class EditorDocumentRoutes {
                 if (ref.kind().isEmpty()) { errors.add(error(ref, EditorError.Code.INVALID_REQUEST, "Unknown kind " + ref.kindName() + ".")); continue; }
                 DocumentKind kind = ref.kind().get();
                 if (!ref.id().matches(EditorMessages.DOCUMENT_ID)) { errors.add(error(ref, EditorError.Code.INVALID_REQUEST, "'" + ref.id() + "' is not a document id.")); continue; }
-                if (!EditorApi.visible(token, kind, ref.id())) { errors.add(error(ref, EditorError.Code.GROUP_DENIED, EditorApi.unreachable(kind, ref.id()))); continue; }
+                if (!AnimusEditorModule.visible(token, kind, ref.id())) { errors.add(error(ref, EditorError.Code.FOLDER_DENIED, AnimusEditorModule.unreachable(kind, ref.id()))); continue; }
                 Optional<JsonObject> answer;
                 try { answer = body(kind, ref.id()); }
                 catch (EditorError refused) { errors.add(error(ref, refused.code(), refused.getMessage())); continue; }

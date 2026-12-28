@@ -104,6 +104,8 @@ final class ModScreens implements ScreenHost<ServerPlayer, ItemStack> {
         };
     }
     @Override public boolean permitted(ServerPlayer player, String node) { return VanillaRuntimeHost.permitted(player.permissions(), node); }
+    @Override public String grantedBy(String node) { return ModPermissions.grantedBy(node); }
+    @Override public boolean local(ServerPlayer player) { return ModActor.local(player); }
     @Override public boolean takeLevels(ServerPlayer player, int levels) {
         if (player.experienceLevel < levels) return false;
         player.giveExperienceLevels(-levels);

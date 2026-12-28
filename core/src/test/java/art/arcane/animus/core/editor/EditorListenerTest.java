@@ -4,6 +4,8 @@ import art.arcane.animus.core.config.EditorSettings;
 import art.arcane.animus.core.storage.JsonDocuments;
 import art.arcane.volmlib.util.editor.EditorAddresses;
 import art.arcane.volmlib.util.editor.EditorListener;
+import art.arcane.volmlib.util.editor.ListenerSettings;
+import art.arcane.volmlib.util.editor.service.EditorStreams;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import java.io.ByteArrayOutputStream;
@@ -50,17 +52,22 @@ class EditorListenerTest {
         return new EditorSettings(true, "", d.editorUrl(), true, "127.0.0.1", port, "", List.of(), certificate, key, d.allowedOrigins(), 7, 30, 4096, 16384, 512, 8, 20, 10, 64, 20, 4, 64, 15, 24, 160, art.arcane.animus.core.config.EditorNotifySettings.DEFAULT);
     }
 
+    private static EditorListener listener(EditorSettings settings, EditorHarness harness) {
+        return new EditorListener(AnimusEditor.SPEC.product(), new ListenerSettings(settings.listenAddress(), settings.port(), settings.tlsCertificate(), settings.tlsPrivateKey(), settings.openConnections(),
+                settings.trustedProxies(), settings.requestBodyBytes(), "/v1/imports", settings.importBodyBytes()), harness.root, harness.api, (String line) -> {});
+    }
+
     @Test
     void http_helloPreflightAndBounds() throws Exception {
         EditorSettings settings = settings(0, "", "");
         try (EditorHarness harness = new EditorHarness(directory, settings);
-             EditorListener listener = new EditorListener(EditorLink.PRODUCT, EditorLink.listener(settings), harness.root, harness.api, (String line) -> {})) {
+             EditorListener listener = listener(settings, harness)) {
             listener.start();
             HttpClient client = HttpClient.newHttpClient();
             String base = "http://127.0.0.1:" + listener.port() + "/animus";
             HttpResponse<String> hello = client.send(HttpRequest.newBuilder(URI.create(base + "/v1/hello")).build(), HttpResponse.BodyHandlers.ofString());
             assertEquals(200, hello.statusCode());
-            assertEquals(harness.api.parts().identity().fingerprint(), JsonDocuments.object(hello.body()).get("fingerprint").getAsString());
+            assertEquals(harness.context.identity().fingerprint(), JsonDocuments.object(hello.body()).get("fingerprint").getAsString());
             HttpResponse<String> preflight = client.send(HttpRequest.newBuilder(URI.create(base + "/v1/changes")).method("OPTIONS", HttpRequest.BodyPublishers.noBody())
                     .header("Origin", EditorHarness.ORIGIN).header("Access-Control-Request-Method", "POST").build(), HttpResponse.BodyHandlers.ofString());
             assertEquals(204, preflight.statusCode());
@@ -87,7 +94,7 @@ class EditorListenerTest {
     void http_documentBody_keepsNullFields() throws Exception {
         EditorSettings settings = settings(0, "", "");
         try (EditorHarness harness = new EditorHarness(directory, settings);
-             EditorListener listener = new EditorListener(EditorLink.PRODUCT, EditorLink.listener(settings), harness.root, harness.api, (String line) -> {})) {
+             EditorListener listener = listener(settings, harness)) {
             Files.createDirectories(harness.root.resolve("recordings"));
             Files.copy(SharedFixtures.fixture("recordings/market-loop.json"), harness.root.resolve("recordings/market-loop.json"));
             listener.start();
@@ -102,7 +109,7 @@ class EditorListenerTest {
     void http_forgetTwice_answersNoContentBothTimes() throws Exception {
         EditorSettings settings = settings(0, "", "");
         try (EditorHarness harness = new EditorHarness(directory, settings);
-             EditorListener listener = new EditorListener(EditorLink.PRODUCT, EditorLink.listener(settings), harness.root, harness.api, (String line) -> {})) {
+             EditorListener listener = listener(settings, harness)) {
             listener.start();
             String token = harness.token();
             HttpClient client = HttpClient.newHttpClient();
@@ -125,7 +132,7 @@ class EditorListenerTest {
     void websocket_authFrameThenEvents() throws Exception {
         EditorSettings settings = settings(0, "", "");
         try (EditorHarness harness = new EditorHarness(directory, settings);
-             EditorListener listener = new EditorListener(EditorLink.PRODUCT, EditorLink.listener(settings), harness.root, harness.api, (String line) -> {})) {
+             EditorListener listener = listener(settings, harness)) {
             listener.start();
             String token = harness.token();
             LinkedBlockingQueue<String> frames = new LinkedBlockingQueue<>();
@@ -145,18 +152,20 @@ class EditorListenerTest {
                     }).get(20, TimeUnit.SECONDS);
             socket.sendText("{\"type\":\"auth\",\"token\":\"" + token + "\"}", true).get(20, TimeUnit.SECONDS);
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
-            while (harness.api.parts().events().open() == 0 && System.nanoTime() < deadline) Thread.sleep(10);
-            assertEquals(1, harness.api.parts().events().open());
+            while (harness.context.streams().open() == 0 && System.nanoTime() < deadline) Thread.sleep(10);
+            assertEquals(1, harness.context.streams().open());
+            harness.frame();
+            assertEquals("open", JsonDocuments.object(frames.poll(20, TimeUnit.SECONDS)).get("type").getAsString());
             JsonObject event = new JsonObject();
             event.addProperty("type", "preview");
             event.addProperty("previewId", "prev_00000001");
             event.addProperty("state", "expired");
-            harness.api.parts().events().publish(event);
-            harness.api.parts().events().tick();
+            harness.context.streams().publish(event);
+            harness.frame();
             String frame = frames.poll(20, TimeUnit.SECONDS);
             assertNotNull(frame);
             assertEquals("expired", JsonDocuments.object(frame).get("state").getAsString());
-            harness.api.revoke(token.substring(4, token.indexOf('.')), "token-revoked");
+            harness.api.revoke(token.substring(4, token.indexOf('.')), "by command");
             assertEquals("closing", JsonDocuments.object(frames.poll(20, TimeUnit.SECONDS)).get("type").getAsString());
             assertEquals(1000, closed.get(20, TimeUnit.SECONDS));
         }
@@ -166,7 +175,7 @@ class EditorListenerTest {
     void websocket_slowConsumerAtQueueLimit_closesWithLimitReason() throws Exception {
         EditorSettings settings = settings(0, "", "");
         try (EditorHarness harness = new EditorHarness(directory, settings);
-             EditorListener listener = new EditorListener(EditorLink.PRODUCT, EditorLink.listener(settings), harness.root, harness.api, (String line) -> {})) {
+             EditorListener listener = listener(settings, harness)) {
             listener.start();
             String token = harness.token();
             LinkedBlockingQueue<String> frames = new LinkedBlockingQueue<>();
@@ -186,21 +195,21 @@ class EditorListenerTest {
                     }).get(20, TimeUnit.SECONDS);
             socket.sendText("{\"type\":\"auth\",\"token\":\"" + token + "\"}", true).get(20, TimeUnit.SECONDS);
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
-            while (harness.api.parts().events().open() == 0 && System.nanoTime() < deadline) Thread.sleep(10);
-            assertEquals(1, harness.api.parts().events().open());
+            while (harness.context.streams().open() == 0 && System.nanoTime() < deadline) Thread.sleep(10);
+            assertEquals(1, harness.context.streams().open());
             // No tick drains the stream: it falls a whole queue behind, then one more event overflows it.
-            for (int i = 0; i <= EditorEvents.QUEUE_LIMIT; i++) {
+            for (int i = 0; i <= EditorStreams.QUEUE_LIMIT; i++) {
                 JsonObject event = new JsonObject();
                 event.addProperty("type", "preview");
                 event.addProperty("previewId", "prev_" + String.format("%08d", i));
                 event.addProperty("state", "expired");
-                harness.api.parts().events().publish(event);
+                harness.context.streams().publish(event);
             }
             JsonObject closing = JsonDocuments.object(frames.poll(20, TimeUnit.SECONDS));
             assertEquals("closing", closing.get("type").getAsString(), "the backlog is dropped, not sent ahead of the reason");
             assertEquals("limit", closing.get("reason").getAsString());
             assertEquals(1000, closed.get(20, TimeUnit.SECONDS), "a clean close, not a protocol error");
-            assertEquals(0, harness.api.parts().events().open());
+            assertEquals(0, harness.context.streams().open());
         }
     }
 
@@ -208,7 +217,7 @@ class EditorListenerTest {
     void websocket_clientThatStopsReading_isDroppedWithoutStallingOtherStreams() throws Exception {
         EditorSettings settings = settings(0, "", "");
         try (EditorHarness harness = new EditorHarness(directory, settings);
-             EditorListener listener = new EditorListener(EditorLink.PRODUCT, EditorLink.listener(settings), harness.root, harness.api, (String line) -> {})) {
+             EditorListener listener = listener(settings, harness)) {
             listener.start();
             String token = harness.token();
             AtomicInteger delivered = new AtomicInteger();
@@ -230,9 +239,10 @@ class EditorListenerTest {
                 output.write(maskedText("{\"type\":\"auth\",\"token\":\"" + token + "\"}"));
                 output.flush();
                 long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
-                while (harness.api.parts().events().open() < 2 && System.nanoTime() < deadline) Thread.sleep(10);
-                assertEquals(2, harness.api.parts().events().open());
+                while (harness.context.streams().open() < 2 && System.nanoTime() < deadline) Thread.sleep(10);
+                assertEquals(2, harness.context.streams().open());
                 // The slow socket never reads again: its send buffers fill while the fast one keeps up.
+                harness.frame(); // Each stream's open frame.
                 int events = 160;
                 CompletableFuture<Void> pacing = CompletableFuture.runAsync(() -> {
                     for (int i = 0; i < events; i++) {
@@ -242,8 +252,8 @@ class EditorListenerTest {
                         JsonObject event = new JsonObject();
                         event.addProperty("type", "change");
                         event.add("result", result);
-                        harness.api.parts().events().publish(event);
-                        harness.api.parts().events().tick();
+                        harness.context.streams().publish(event);
+                        harness.frame();
                         // Paced like the frame timer: the reading browser stays a few frames behind at most.
                         long wait = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
                         while (delivered.get() < i - 4 && System.nanoTime() < wait) Thread.onSpinWait();
@@ -251,9 +261,9 @@ class EditorListenerTest {
                 });
                 pacing.get(20, TimeUnit.SECONDS);
                 deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
-                while ((delivered.get() < events || harness.api.parts().events().open() != 1) && System.nanoTime() < deadline) Thread.sleep(10);
-                assertEquals(events, delivered.get(), "the reading stream got every event");
-                assertEquals(1, harness.api.parts().events().open(), "the stream that stopped reading was dropped");
+                while ((delivered.get() < events + 1 || harness.context.streams().open() != 1) && System.nanoTime() < deadline) Thread.sleep(10);
+                assertEquals(events + 1, delivered.get(), "the reading stream got its open frame and every event");
+                assertEquals(1, harness.context.streams().open(), "the stream that stopped reading was dropped");
             }
         }
     }
@@ -275,7 +285,7 @@ class EditorListenerTest {
     void apply_connectionDroppedMidApply_resolvesThroughChangeStatus() throws Exception {
         EditorSettings settings = settings(0, "", "");
         try (EditorHarness harness = new EditorHarness(directory, settings);
-             EditorListener listener = new EditorListener(EditorLink.PRODUCT, EditorLink.listener(settings), harness.root, harness.api, (String line) -> {})) {
+             EditorListener listener = listener(settings, harness)) {
             listener.start();
             String token = harness.token();
             String key = "key-0000000000000042";
@@ -308,8 +318,8 @@ class EditorListenerTest {
                 output.write(body);
                 output.flush();
                 long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
-                while (!harness.api.parts().changes().pending(key) && System.nanoTime() < deadline) Thread.sleep(10);
-                assertTrue(harness.api.parts().changes().pending(key));
+                while (!harness.module.parts().changes().pending(key) && System.nanoTime() < deadline) Thread.sleep(10);
+                assertTrue(harness.module.parts().changes().pending(key));
             }
             // The editor never saw the answer; after reconnecting it asks for the key's status instead of sending again.
             HttpClient http = HttpClient.newHttpClient();
@@ -333,7 +343,7 @@ class EditorListenerTest {
     void websocket_badToken_isClosed() throws Exception {
         EditorSettings settings = settings(0, "", "");
         try (EditorHarness harness = new EditorHarness(directory, settings);
-             EditorListener listener = new EditorListener(EditorLink.PRODUCT, EditorLink.listener(settings), harness.root, harness.api, (String line) -> {})) {
+             EditorListener listener = listener(settings, harness)) {
             listener.start();
             CompletableFuture<Integer> closed = new CompletableFuture<>();
             WebSocket socket = HttpClient.newHttpClient().newWebSocketBuilder()
@@ -360,7 +370,7 @@ class EditorListenerTest {
     void tls_operatorPemFiles_serveHttps() throws Exception {
         EditorSettings settings = tlsSettings();
         try (EditorHarness harness = new EditorHarness(directory, settings);
-             EditorListener listener = new EditorListener(EditorLink.PRODUCT, EditorLink.listener(settings), harness.root, harness.api, (String line) -> {})) {
+             EditorListener listener = listener(settings, harness)) {
             listener.start();
             SSLContext trustAll = SSLContext.getInstance("TLS");
             trustAll.init(null, new TrustManager[]{new X509TrustManager() {
@@ -381,7 +391,7 @@ class EditorListenerTest {
     void tls_trickledHandshake_isCutOff() throws Exception {
         EditorSettings settings = tlsSettings();
         try (EditorHarness harness = new EditorHarness(directory, settings);
-             EditorListener listener = new EditorListener(EditorLink.PRODUCT, EditorLink.listener(settings), harness.root, harness.api, (String line) -> {})) {
+             EditorListener listener = listener(settings, harness)) {
             listener.start();
             byte[] hello = new byte[64];
             System.arraycopy(new byte[]{0x16, 0x03, 0x01, 0x02, 0x00, 0x01, 0x00, 0x01, (byte) 0xfc, 0x03, 0x03}, 0, hello, 0, 11);
@@ -395,7 +405,7 @@ class EditorListenerTest {
     void websocket_trickledAuthFrame_isClosedUnauthorized() throws Exception {
         EditorSettings settings = settings(0, "", "");
         try (EditorHarness harness = new EditorHarness(directory, settings);
-             EditorListener listener = new EditorListener(EditorLink.PRODUCT, EditorLink.listener(settings), harness.root, harness.api, (String line) -> {})) {
+             EditorListener listener = listener(settings, harness)) {
             listener.start();
             String token = harness.token();
             try (Socket client = new Socket("127.0.0.1", listener.port())) {
@@ -461,7 +471,7 @@ class EditorListenerTest {
     void http_tokenIsCheckedBeforeTheBodyIsRead() throws Exception {
         EditorSettings settings = settings(0, "", "");
         try (EditorHarness harness = new EditorHarness(directory, settings);
-             EditorListener listener = new EditorListener(EditorLink.PRODUCT, EditorLink.listener(settings), harness.root, harness.api, (String line) -> {})) {
+             EditorListener listener = listener(settings, harness)) {
             listener.start();
             try (Socket client = new Socket("127.0.0.1", listener.port())) {
                 String status = statusLine(client, "POST /animus/v1/validate HTTP/1.1\r\nHost: x\r\nContent-Length: 4000\r\n\r\n");
@@ -483,7 +493,7 @@ class EditorListenerTest {
     void http_slowHeadIsCutOff() throws Exception {
         EditorSettings settings = settings(0, "", "");
         try (EditorHarness harness = new EditorHarness(directory, settings);
-             EditorListener listener = new EditorListener(EditorLink.PRODUCT, EditorLink.listener(settings), harness.root, harness.api, (String line) -> {})) {
+             EditorListener listener = listener(settings, harness)) {
             listener.start();
             try (Socket client = new Socket("127.0.0.1", listener.port())) {
                 client.setSoTimeout(20_000);
@@ -509,7 +519,7 @@ class EditorListenerTest {
     void http_slowOpenBodyIsCutOff() throws Exception {
         EditorSettings settings = settings(0, "", "");
         try (EditorHarness harness = new EditorHarness(directory, settings);
-             EditorListener listener = new EditorListener(EditorLink.PRODUCT, EditorLink.listener(settings), harness.root, harness.api, (String line) -> {})) {
+             EditorListener listener = listener(settings, harness)) {
             listener.start();
             try (Socket client = new Socket("127.0.0.1", listener.port())) {
                 client.setSoTimeout(20_000);
@@ -542,7 +552,7 @@ class EditorListenerTest {
     void http_oneAddressCannotHoldEveryConnection() throws Exception {
         EditorSettings settings = settings(0, "", "");
         try (EditorHarness harness = new EditorHarness(directory, settings);
-             EditorListener listener = new EditorListener(EditorLink.PRODUCT, EditorLink.listener(settings), harness.root, harness.api, (String line) -> {})) {
+             EditorListener listener = listener(settings, harness)) {
             listener.start();
             List<Socket> held = new java.util.ArrayList<>();
             try {

@@ -1,6 +1,6 @@
 package art.arcane.animus.core.owner;
 
-import art.arcane.animus.core.editor.EditorHost;
+import art.arcane.volmlib.util.editor.service.EditorHost.Admin;
 import java.time.Duration;
 import java.util.Map;
 import java.util.Objects;
@@ -26,19 +26,19 @@ public final class SeenOwnerPermissions implements OwnerPermissions {
     static final Duration EXPIRES = Duration.ofMinutes(5);
     private record Seen(Answer answer, long at) {}
     private final Function<UUID, Optional<Predicate<String>>> online;
-    private final BiFunction<UUID, String, EditorHost.Admin> offline;
+    private final BiFunction<UUID, String, Admin> offline;
     private final Executor lookups;
     private final LongSupplier clock;
     private final Map<String, Seen> seen = new ConcurrentHashMap<>();
     private final Set<String> pending = ConcurrentHashMap.newKeySet();
 
     /** {@code online}: the nodes of a player who is online now, safe to ask from any thread; {@code offline} may block. */
-    public SeenOwnerPermissions(Function<UUID, Optional<Predicate<String>>> online, BiFunction<UUID, String, EditorHost.Admin> offline, Executor lookups) {
+    public SeenOwnerPermissions(Function<UUID, Optional<Predicate<String>>> online, BiFunction<UUID, String, Admin> offline, Executor lookups) {
         this(online, offline, lookups, System::nanoTime);
     }
 
     /** {@code clock}: nanoseconds. */
-    SeenOwnerPermissions(Function<UUID, Optional<Predicate<String>>> online, BiFunction<UUID, String, EditorHost.Admin> offline, Executor lookups, LongSupplier clock) {
+    SeenOwnerPermissions(Function<UUID, Optional<Predicate<String>>> online, BiFunction<UUID, String, Admin> offline, Executor lookups, LongSupplier clock) {
         this.online = Objects.requireNonNull(online); this.offline = Objects.requireNonNull(offline); this.lookups = Objects.requireNonNull(lookups);
         this.clock = Objects.requireNonNull(clock);
     }

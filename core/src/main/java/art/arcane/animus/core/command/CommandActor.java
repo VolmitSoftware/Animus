@@ -15,10 +15,18 @@ public interface CommandActor {
     /** Shown when more edits wait than [files] maximumOperations allows; scripts should pause briefly and send the command again. */
     String BUSY = "File queue full ([files] maximumOperations edits are waiting); wait a moment and send it again";
     boolean permitted(String node);
+    /** What grants the node, in the words of a refusal: the node itself, or on mods {@code operator level 4}. */
+    default String grantedBy(String node) { return node; }
+    /** The player plays on the computer the server runs on; false for the console. */
+    default boolean local() { return false; }
     /** One reply line in the Animus look; plain text gets the {@code [Animus]} prefix. */
     void tell(String message);
-    /** The player's UUID, or empty for the console. */
+    /** The player's UUID; empty for the console, a command block and any other source without one. */
     Optional<UUID> player();
+    /** The server's own console typed the command. RCON, command blocks, functions and other entities are not it. */
+    default boolean console() { return false; }
+    /** {@link #player()} typed the command, and nobody else through a command block, a function or {@code /execute as}. */
+    default boolean typed() { return player().isPresent(); }
     /** Runs the action on the actor's owner later. False when it cannot be accepted. */
     boolean reply(Runnable action);
 

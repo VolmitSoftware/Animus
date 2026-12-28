@@ -38,6 +38,7 @@ import art.arcane.animus.core.presentation.BodyLook;
 import art.arcane.animus.core.presentation.BodyRules;
 import art.arcane.animus.core.presentation.BodySkin;
 import art.arcane.animus.core.presentation.BodyTransport;
+import art.arcane.animus.core.presentation.SpeechBubble;
 import art.arcane.animus.core.recording.Playback;
 import art.arcane.animus.core.recording.RecordingRun;
 import art.arcane.animus.core.recording.RecordingSource;
@@ -853,8 +854,7 @@ public final class PersistedNpcService<P, I> implements NpcRuntime<P, I>, BuildN
     /** The bubble's text goes out in place on the body's top row; the body is never shown again for it. */
     @Override public void bubble(String id, String text, int ticks) {
         Value value = navigable(id);
-        value.bubble = text;
-        value.bubbleUntil = tickNumber + Math.max(1, ticks);
+        value.bubble = SpeechBubble.said(text, ticks, tickNumber);
         value.bubbleRevision++;
         bubbles.add(value);
     }
@@ -862,7 +862,7 @@ public final class PersistedNpcService<P, I> implements NpcRuntime<P, I>, BuildN
     private void endBubbles() {
         for (java.util.Iterator<Value> shown = bubbles.iterator(); shown.hasNext(); ) {
             Value value = shown.next();
-            if (value.bubble != null && value.bubbleUntil > tickNumber) continue;
+            if (value.bubble != null && !value.bubble.over(tickNumber)) continue;
             shown.remove();
             if (value.bubble == null) continue;
             value.bubble = null;
@@ -1217,8 +1217,8 @@ public final class PersistedNpcService<P, I> implements NpcRuntime<P, I>, BuildN
         final DragonMotion dragonMotion = new DragonMotion(); int dragonPhase = DragonBody.PHASE_HOVERING;
         CompletableFuture<Void> routeWatch;
         String displayName; BodySkin displaySkin; DocumentReads<P, I>.AppearanceRead appearanceTask;
-        /** The speech bubble shown over the body, or null, and the tick it ends on. */
-        String bubble; long bubbleUntil, bubbleRevision;
+        /** The speech bubble shown over the body, or null. */
+        SpeechBubble bubble; long bubbleRevision;
         final Map<EquipmentSlot, I> equipment = new EnumMap<>(EquipmentSlot.class);
         long equipmentRevision;
         final String rigId; NpcRig<I> rig; String rigProblem; long rigGeneration;

@@ -1,9 +1,13 @@
 package art.arcane.animus.core.editor.relay;
 
-import art.arcane.animus.core.editor.EditorLink;
+import art.arcane.animus.core.config.EditorRelaySettings;
+import art.arcane.animus.core.editor.AnimusEditor;
 import art.arcane.volmlib.util.editor.EditorIdentity;
 import art.arcane.volmlib.util.editor.EditorLog;
 import art.arcane.volmlib.util.editor.relay.EditorRelayClient;
+import art.arcane.volmlib.util.editor.relay.RelaySettings;
+import art.arcane.volmlib.util.editor.service.EditorStreams;
+import art.arcane.volmlib.util.editor.service.ServiceTicks;
 import art.arcane.volmlib.util.editor.transport.EditorEventSink;
 import art.arcane.volmlib.util.editor.transport.EditorEventStream;
 import art.arcane.volmlib.util.editor.transport.EditorRequest;
@@ -13,9 +17,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import art.arcane.animus.core.config.EditorRelaySettings;
-import art.arcane.animus.core.editor.DocumentKind;
-import art.arcane.animus.core.editor.EditorEvents;
 import art.arcane.animus.core.editor.SharedFixtures;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -57,14 +58,14 @@ class EditorRelayClientTest {
         relay.close();
     }
 
-    private EditorRelaySettings settings(int frameBytes, int concurrent) {
-        return new EditorRelaySettings(true, relay.url(), 1, 2, frameBytes, concurrent);
+    private RelaySettings settings(int frameBytes, int concurrent) {
+        return new RelaySettings(true, relay.url(), 1, 2, frameBytes, concurrent);
     }
 
-    private FakeRelay.Session connect(EditorRelaySettings settings, Duration idle) throws Exception { return connect(handler, settings, idle); }
+    private FakeRelay.Session connect(RelaySettings settings, Duration idle) throws Exception { return connect(handler, settings, idle); }
 
-    private FakeRelay.Session connect(EditorRequestHandler requests, EditorRelaySettings settings, Duration idle) throws Exception {
-        client = new EditorRelayClient(EditorLink.PRODUCT, EditorLink.relay(settings), identity, requests, LOG, Duration.ofSeconds(2), idle);
+    private FakeRelay.Session connect(EditorRequestHandler requests, RelaySettings settings, Duration idle) throws Exception {
+        client = new EditorRelayClient(AnimusEditor.SPEC.product(), settings, identity, requests, LOG, Duration.ofSeconds(2), idle);
         client.start();
         FakeRelay.Session session = relay.accept(WAIT);
         session.register(NONCE);
@@ -96,7 +97,7 @@ class EditorRelayClientTest {
 
     @Test
     void shouldRegisterWithTheSignedChallengeUnderItsFingerprint() throws Exception {
-        client = new EditorRelayClient(EditorLink.PRODUCT, EditorLink.relay(settings(1024 * 1024, 64)), identity, handler, LOG, Duration.ofSeconds(2), Duration.ofSeconds(90));
+        client = new EditorRelayClient(AnimusEditor.SPEC.product(), settings(1024 * 1024, 64), identity, handler, LOG, Duration.ofSeconds(2), Duration.ofSeconds(90));
         client.start();
         FakeRelay.Session session = relay.accept(WAIT);
         JsonObject register = session.register(NONCE);
@@ -163,7 +164,7 @@ class EditorRelayClientTest {
         assertEquals(identity.serverKey(), headers.get("X-Animus-Server-Key").getAsString());
         byte[] signature = Base64.getUrlDecoder().decode(headers.get("X-Animus-Proof").getAsString());
         assertTrue(verifies(identity.serverKey(), "animus-editor-proof/1 " + challenge, signature));
-        assertFalse(verifies(identity.serverKey(), EditorLink.PRODUCT.relayChallengePrefix() + challenge, signature));
+        assertFalse(verifies(identity.serverKey(), AnimusEditor.SPEC.product().relayChallengePrefix() + challenge, signature));
     }
 
     @Test
@@ -218,16 +219,24 @@ class EditorRelayClientTest {
         assertEquals(4, close.get("id").getAsLong());
     }
 
+    /** Accepts the browser's stream as the editor does: its first frame waits for the next tick. */
+    private static void open(EditorStreams events, String token, FakeHandler.Stream stream) {
+        EditorStreams.Opening opening = events.open(token, stream.sink());
+        JsonObject first = new JsonObject();
+        first.addProperty("type", "open");
+        opening.ready(first, EditorStreams.Feed.ALL);
+        stream.opened().complete(new EditorEventStream(EditorResponse.json(200, new JsonObject()), opening::remove));
+    }
+
     @Test
     void shouldForwardTheLimitReasonThenCloseWhenARelayedStreamFallsBehind() throws Exception {
         FakeRelay.Session session = connect();
         session.send(request(6, "GET", "/v1/events"));
         FakeHandler.Stream stream = handler.streams.poll(5, TimeUnit.SECONDS);
-        EditorEvents events = new EditorEvents();
-        Runnable remove = events.add("tok", stream.sink(), (DocumentKind kind, String id) -> true);
-        stream.opened().complete(new EditorEventStream(EditorResponse.json(200, new JsonObject()), remove));
+        EditorStreams events = new EditorStreams();
+        open(events, "tok", stream);
         assertEquals(200, session.next(WAIT).get("status").getAsInt());
-        for (int i = 0; i <= EditorEvents.QUEUE_LIMIT; i++) {
+        for (int i = 0; i <= EditorStreams.QUEUE_LIMIT; i++) {
             JsonObject event = new JsonObject();
             event.addProperty("type", "preview");
             event.addProperty("previewId", "prev_" + String.format("%08d", i));
@@ -249,12 +258,11 @@ class EditorRelayClientTest {
     @Test
     void shouldEndOnlyTheRevokedSessionsRelayedStream() throws Exception {
         FakeRelay.Session session = connect();
-        EditorEvents events = new EditorEvents();
+        EditorStreams events = new EditorStreams();
         for (long id : new long[]{7, 8}) {
             session.send(request(id, "GET", "/v1/events"));
             FakeHandler.Stream stream = handler.streams.poll(5, TimeUnit.SECONDS);
-            Runnable remove = events.add(id == 7 ? "revoked" : "kept", stream.sink(), (DocumentKind kind, String npc) -> true);
-            stream.opened().complete(new EditorEventStream(EditorResponse.json(200, new JsonObject()), remove));
+            open(events, id == 7 ? "revoked" : "kept", stream);
             assertEquals(200, session.next(WAIT).get("status").getAsInt());
         }
         events.close("revoked", "token-revoked");
@@ -269,7 +277,9 @@ class EditorRelayClientTest {
         event.addProperty("previewId", "prev_00000001");
         event.addProperty("state", "expired");
         events.publish(event);
-        events.tick();
+        ServiceTicks.frame(events);
+        assertEquals("open", session.next(WAIT).getAsJsonObject("event").get("type").getAsString());
+        ServiceTicks.frame(events);
         JsonObject next = session.next(WAIT);
         assertEquals(8, next.get("id").getAsLong(), "the other session keeps streaming");
         assertEquals(1, events.open());
@@ -323,7 +333,8 @@ class EditorRelayClientTest {
 
     @Test
     void shouldAnswerAReplyOverTheRelaysLimitWithTooLargeEvenWhenConfiguredHigher() throws Exception {
-        FakeRelay.Session session = connect(settings(8 * 1024 * 1024, 64), Duration.ofSeconds(90));
+        int configured = new EditorRelaySettings(true, "wss://relay.example.com", 1, 60, 8 * 1024 * 1024, 64).frameBytes();
+        FakeRelay.Session session = connect(settings(configured, 64), Duration.ofSeconds(90));
         session.send(request(1, "GET", "/v1/catalog"));
         JsonObject body = new JsonObject();
         body.addProperty("padding", "x".repeat(1024 * 1024 + 1));
@@ -416,7 +427,7 @@ class EditorRelayClientTest {
 
     @Test
     void shouldReconnectWhenRegistrationNeverCompletes() throws Exception {
-        client = new EditorRelayClient(EditorLink.PRODUCT, EditorLink.relay(settings(1024 * 1024, 64)), identity, handler, LOG, Duration.ofMillis(500), Duration.ofSeconds(90));
+        client = new EditorRelayClient(AnimusEditor.SPEC.product(), settings(1024 * 1024, 64), identity, handler, LOG, Duration.ofMillis(500), Duration.ofSeconds(90));
         client.start();
         FakeRelay.Session silent = relay.accept(WAIT);
         assertTrue(silent.awaitClosed(WAIT));
@@ -426,7 +437,7 @@ class EditorRelayClientTest {
 
     @Test
     void shouldReconnectWhenTheRelayRefusesTheSignature() throws Exception {
-        client = new EditorRelayClient(EditorLink.PRODUCT, EditorLink.relay(settings(1024 * 1024, 64)), identity, handler, LOG, Duration.ofSeconds(2), Duration.ofSeconds(90));
+        client = new EditorRelayClient(AnimusEditor.SPEC.product(), settings(1024 * 1024, 64), identity, handler, LOG, Duration.ofSeconds(2), Duration.ofSeconds(90));
         client.start();
         FakeRelay.Session session = relay.accept(WAIT);
         JsonObject challenge = new JsonObject();
@@ -440,7 +451,7 @@ class EditorRelayClientTest {
 
     @Test
     void shouldNotConnectWhenDisabled() throws Exception {
-        client = new EditorRelayClient(EditorLink.PRODUCT, EditorLink.relay(new EditorRelaySettings(false, relay.url(), 1, 2, 1024 * 1024, 64)), identity, handler, LOG);
+        client = new EditorRelayClient(AnimusEditor.SPEC.product(), new RelaySettings(false, relay.url(), 1, 2, 1024 * 1024, 64), identity, handler, LOG);
         client.start();
         assertTrue(relay.noConnection(Duration.ofMillis(500)));
     }

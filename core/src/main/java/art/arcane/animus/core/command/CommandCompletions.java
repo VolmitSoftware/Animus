@@ -1,7 +1,7 @@
 package art.arcane.animus.core.command;
 
 import art.arcane.animus.api.Capabilities;
-import art.arcane.animus.core.editor.EditorScope;
+import art.arcane.animus.core.editor.AnimusEditor;
 import art.arcane.animus.core.extension.ModuleHooks;
 import art.arcane.animus.core.extension.ModuleHost;
 import art.arcane.animus.core.gui.exchange.GlossIds;
@@ -132,7 +132,7 @@ final class CommandCompletions {
             case "converter" -> tree.runtime().moduleHooks().converters().stream().map((ModuleHooks.Converter converter) -> converter.descriptor().key().toString()).toList();
             case "input", "patch" -> List.of("{}");
             case "token" -> services.editor().revocable();
-            case "scopes" -> Arrays.stream(EditorScope.values()).map(EditorScope::wireName).toList();
+            case "scopes" -> AnimusEditor.SPEC.scopes().names();
             case "expires" -> List.of("30m", "12h", "1d", "7d", "30d");
             case "label" -> List.of("laptop", "desktop");
             case "player" -> services.players().get();

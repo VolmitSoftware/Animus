@@ -5,6 +5,7 @@ import art.arcane.animus.core.config.EditorNotifySettings.Kind;
 import art.arcane.animus.core.text.Palette;
 import art.arcane.animus.core.text.RichText;
 import art.arcane.volmlib.util.editor.EditorTokens;
+import art.arcane.volmlib.util.editor.service.EditorContext;
 import art.arcane.volmlib.util.editor.transport.EditorResponse;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -25,8 +26,8 @@ import java.util.function.Supplier;
 
 /**
  * In-game notices of what the web editor changed on the server. Events of one kind from one token merge until
- * {@link #QUIET} passes without another, or for at most {@link #LONGEST}, so a burst is one sound and one line. The editor
- * service calls {@link #tick} on its timer. With {@code /animus debug mode} on, each event is also logged as it arrives.
+ * {@link #QUIET} passes without another, or for at most {@link #LONGEST}, so a burst is one sound and one line. With
+ * {@code /animus debug mode} on, each event is also logged as it arrives.
  */
 public final class EditorNotices {
     public static final Duration QUIET = Duration.ofMillis(400), LONGEST = Duration.ofSeconds(3);
@@ -103,14 +104,16 @@ public final class EditorNotices {
     private final Consumer<String> log;
     private final LongSupplier nanos;
     private final BooleanSupplier debug;
+    private final EditorContext.Later later;
     private final Map<String, Group> groups = new LinkedHashMap<>();
 
-    public EditorNotices(Supplier<EditorNotifySettings> settings, EditorNoticeChannel channel, Consumer<String> log, LongSupplier nanos, BooleanSupplier debug) {
+    public EditorNotices(Supplier<EditorNotifySettings> settings, EditorNoticeChannel channel, Consumer<String> log, LongSupplier nanos, BooleanSupplier debug, EditorContext.Later later) {
         this.settings = Objects.requireNonNull(settings);
         this.channel = Objects.requireNonNull(channel);
         this.log = Objects.requireNonNull(log);
         this.nanos = Objects.requireNonNull(nanos);
         this.debug = Objects.requireNonNull(debug);
+        this.later = Objects.requireNonNull(later);
     }
 
     /** Queues an event; any thread. */
@@ -126,10 +129,11 @@ public final class EditorNotices {
             event.transaction().ifPresent(group.transactions::add);
             group.problems.addAll(event.problems());
         }
+        later.after(QUIET, this::tick);
     }
 
     /** Sends every group that has been quiet for {@link #QUIET} or open for {@link #LONGEST}. */
-    public void tick() {
+    void tick() {
         long now = nanos.getAsLong();
         List<Group> due = new ArrayList<>();
         synchronized (this) {

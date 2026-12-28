@@ -7,7 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import art.arcane.animus.core.storage.DocumentStore;
 import java.io.IOException;
-import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
@@ -24,7 +23,7 @@ class EditorRelaySettingsTest {
             assertEquals(EditorRelaySettings.DEFAULT, PluginSettings.load(store).relay());
             String toml = Files.readString(root.resolve("config.toml"));
             assertTrue(toml.contains("[editor]"), toml);
-            assertTrue(toml.contains("relayUrl = \"wss://animus-relay-823521865655.us-central1.run.app\""), toml);
+            assertTrue(toml.contains("relayUrl = \"wss://gloss-relay-437930007071.us-central1.run.app\""), toml);
             assertTrue(toml.contains("relayEnabled = true"), toml);
         }
     }
@@ -45,7 +44,6 @@ class EditorRelaySettingsTest {
             EditorRelaySettings relay = PluginSettings.load(store).relay();
             assertFalse(relay.enabled());
             assertEquals(new EditorRelaySettings(false, "ws://127.0.0.1:8080/", 2, 30, 65536, 8), relay);
-            assertEquals(URI.create("ws://127.0.0.1:8080/agent"), relay.agentUri());
         }
     }
 
@@ -71,10 +69,5 @@ class EditorRelaySettingsTest {
         try (DocumentStore store = new DocumentStore(root)) {
             assertEquals(1024 * 1024, PluginSettings.load(store).relay().frameBytes(), "a larger frame would make the relay drop the whole connection");
         }
-    }
-
-    @Test
-    void shouldAppendTheAgentPath() {
-        assertEquals(URI.create("wss://relay.example.com/base/agent"), new EditorRelaySettings(true, "wss://relay.example.com/base", 1, 60, 65536, 1).agentUri());
     }
 }

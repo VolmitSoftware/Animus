@@ -3,9 +3,7 @@ package art.arcane.animus.core.editor;
 import art.arcane.animus.core.behavior.catalog.BehaviorPath;
 import art.arcane.animus.core.owner.ActingPlayer;
 import art.arcane.animus.core.storage.DocumentStore;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonParseException;
-import com.google.gson.JsonParser;
+import art.arcane.animus.core.storage.JsonDocuments;
 import java.io.IOException;
 import java.util.HashSet;
 import java.util.List;
@@ -37,15 +35,14 @@ public final class InGameCommandGuard implements DocumentStore.CommitCheck {
             String id;
             try { id = BehaviorPath.idFor(change.path()); }
             catch (IllegalArgumentException notABehavior) { continue; }
-            JsonElement source;
-            try { source = JsonParser.parseString(change.content()); }
-            catch (JsonParseException unreadable) { continue; }
             if (rules == null) {
                 Set<String> keys = new HashSet<>(privileged.get());
                 keys.add(EditorCommandGuard.COMMAND);
                 rules = new EditorCommandGuard.Rules(keys, rawTextBehaviors.get(), (DocumentKind kind, String other) -> Optional.empty());
             }
-            Optional<String> why = EditorCommandGuard.needsCommands(DocumentKind.BEHAVIOR, id, source, rules);
+            Optional<String> why;
+            try { why = EditorCommandGuard.needsCommands(DocumentKind.BEHAVIOR, id, JsonDocuments.object(change.content()), Optional.empty(), rules); }
+            catch (IOException unreadable) { why = Optional.of(EditorCommandGuard.UNREADABLE); }
             if (why.isPresent()) throw new IOException("Behavior " + id + " " + why.get() + "; changing it needs " + EditorCommands.COMMANDS_PERMISSION + " or the console");
         }
     }

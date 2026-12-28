@@ -138,6 +138,7 @@ public final class RuntimeCatalogs implements CatalogReloads {
             @Override public boolean permitted(String node) { return true; }
             @Override public void tell(String message) { parts.log().accept("Catalog reload: " + message); }
             @Override public Optional<UUID> player() { return Optional.empty(); }
+            @Override public boolean console() { return true; }
             @Override public boolean reply(Runnable action) { action.run(); return true; }
         };
     }

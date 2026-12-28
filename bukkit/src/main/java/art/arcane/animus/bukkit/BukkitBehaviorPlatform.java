@@ -16,6 +16,7 @@ import art.arcane.animus.api.Outcome;
 import art.arcane.animus.core.BuildIdentity;
 import art.arcane.animus.core.behavior.builtin.BehaviorPlatform;
 import art.arcane.animus.core.behavior.builtin.CommandPlaceholders;
+import art.arcane.animus.core.behavior.builtin.EffectPlace;
 import art.arcane.animus.core.behavior.builtin.PlatformRefusals;
 import art.arcane.animus.core.building.BuildService;
 import art.arcane.animus.core.extension.CapabilityRefusal;
@@ -24,11 +25,13 @@ import art.arcane.animus.core.npc.EquipmentSlot;
 import art.arcane.animus.core.recording.Playback;
 import art.arcane.animus.core.gui.GuiBinding;
 import art.arcane.animus.core.gui.HoloService;
+import art.arcane.animus.core.virtual.Hitbox;
 import art.arcane.animus.core.virtual.Vec3;
 import art.arcane.animus.core.virtual.WorldPosition;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.UUID;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -302,14 +305,13 @@ final class BukkitBehaviorPlatform implements BehaviorPlatform {
 
     @Override public int playSound(NpcHandle npc, Audience audience, SoundEffect sound) {
         NpcRuntime.ActiveNpc active = requireVoice(npc);
-        Location at = bodyCenter(active);
+        Location at = effectPlace(active, OptionalDouble.empty());
         return deliver(living.players(), living.hidden(), active, audience, position(at), true, (Player viewer) -> viewer.playSound(at, sound.sound(), sound.volume(), sound.pitch()));
     }
 
     @Override public int spawnParticle(NpcHandle npc, Audience audience, ParticleEffect effect) {
         NpcRuntime.ActiveNpc active = requireVoice(npc);
-        Location at = bodyCenter(active);
-        if (effect.height().isPresent()) at.setY(active.state().bounds().min().y() + effect.height().getAsDouble());
+        Location at = effectPlace(active, effect.height());
         Particle particle = particle(effect.particle());
         return deliver(living.players(), living.hidden(), active, audience, position(at), true,
                 (Player viewer) -> viewer.spawnParticle(particle, at, effect.count(), effect.spread(), effect.spread(), effect.spread()));
@@ -353,9 +355,10 @@ final class BukkitBehaviorPlatform implements BehaviorPlatform {
         return new Location(world, position.point().x(), position.point().y(), position.point().z());
     }
 
-    private Location bodyCenter(NpcRuntime.ActiveNpc active) {
+    private Location effectPlace(NpcRuntime.ActiveNpc active, OptionalDouble height) {
         Location at = location(active);
-        at.setY((active.state().bounds().min().y() + active.state().bounds().max().y()) / 2);
+        Hitbox bounds = active.state().bounds();
+        at.setY(EffectPlace.at(active.state().position().point(), bounds.min().y(), bounds.max().y(), height).y());
         return at;
     }
     private static WorldPosition position(Location at) {
@@ -703,7 +706,7 @@ final class BukkitBehaviorPlatform implements BehaviorPlatform {
 
     @Override public void explode(NpcHandle npc, Explosion explosion) {
         NpcRuntime.ActiveNpc active = requireVoice(npc);
-        Location at = explosion.point().isPresent() ? new Location(location(active).getWorld(), explosion.point().get().x(), explosion.point().get().y(), explosion.point().get().z()) : bodyCenter(active);
+        Location at = explosion.point().isPresent() ? new Location(location(active).getWorld(), explosion.point().get().x(), explosion.point().get().y(), explosion.point().get().z()) : effectPlace(active, OptionalDouble.empty());
         if (explosion.world().isPresent()) {
             World world = server.getWorld(explosion.world().get());
             if (world == null) throw PlatformRefusals.worldUnavailable();

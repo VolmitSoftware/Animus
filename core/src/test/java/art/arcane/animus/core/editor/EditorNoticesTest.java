@@ -35,7 +35,7 @@ class EditorNoticesTest {
     private final AtomicReference<EditorNotifySettings> settings = new AtomicReference<>(EditorNotifySettings.DEFAULT);
     private long nanos;
     private boolean debug;
-    private final EditorNotices notices = new EditorNotices(settings::get, channel, log::add, () -> nanos, () -> debug);
+    private final EditorNotices notices = new EditorNotices(settings::get, channel, log::add, () -> nanos, () -> debug, (Duration delay, Runnable task) -> {});
 
     private static EditorNotices.Who brian() { return new EditorNotices.Who("tok_abcdefgh", "laptop", Optional.of(BRIAN)); }
 

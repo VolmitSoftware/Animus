@@ -2,7 +2,7 @@ package art.arcane.animus.core.owner;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import art.arcane.animus.core.editor.EditorHost;
+import art.arcane.volmlib.util.editor.service.EditorHost;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;

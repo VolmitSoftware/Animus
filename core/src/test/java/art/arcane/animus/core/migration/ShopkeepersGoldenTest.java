@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.*;
  *
  * <p>After an intended converter change, regenerate the expected trees from the worktree root with
  * {@code ./gradlew :core:test --tests 'art.arcane.animus.core.migration.ShopkeepersGoldenTest' -Danimus.regenerateGolden=true},
- * review the diff, then run animus-web's {@code dart test test/shopkeepers_converter_test.dart}.
+ * review the diff, then run {@code dart test test/shopkeepers_converter_test.dart} in animus-web/app.
  */
 class ShopkeepersGoldenTest {
     @TempDir Path temporary;

@@ -2,6 +2,7 @@ package art.arcane.animus.core.editor;
 
 import art.arcane.animus.core.storage.JsonDocuments;
 import art.arcane.animus.core.storage.WriteNotices;
+import art.arcane.volmlib.util.editor.service.EditorContext;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import java.io.IOException;
@@ -10,6 +11,7 @@ import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumSet;
@@ -23,12 +25,14 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Every editor document's catalog entry and summary, cached by file size, modification time and file key, and the
- * {@code catalog} event for every change. Animus's own writes arrive through {@link WriteNotices} as they happen and are
- * sent by {@link #flush}; files changed outside Animus are found by {@link #scan}. Entries are announced once: the index
- * holds what streams were last told. Call {@link #flush}, {@link #scan} and {@link #current} on the file lane.
+ * {@code catalog} event for every change. The index is read when a browser first asks and dropped by {@link #close}. While
+ * it is held, Animus's own writes arrive through {@link WriteNotices} and go out {@link #SOON} later; files changed outside
+ * Animus are found by {@link #scan}. Entries are announced once: the index holds what streams were last told. Call
+ * {@link #flush}, {@link #scan} and {@link #current} on the file lane.
  */
 final class EditorCatalog implements WriteNotices.Listener {
     /** Who changed a document, as the {@code source} of its catalog event entry. */
@@ -60,19 +64,22 @@ final class EditorCatalog implements WriteNotices.Listener {
     private record Pending(EditorDocuments.Location location, String text, Source source) {}
 
     private static final String UNKNOWN = "\0unknown";
+    static final Duration SOON = Duration.ofMillis(250);
     private static final ThreadLocal<Source> SOURCE = ThreadLocal.withInitial(() -> Source.SERVER);
 
     private final EditorDocuments documents;
-    private final EditorEvents events;
+    private final EditorContext<EditorScope> context;
     private final Path root;
     private final Map<String, Entry> entries = new HashMap<>();
     private final Object pendingLock = new Object();
     private Map<String, Pending> pending = new LinkedHashMap<>();
+    private final AtomicBoolean flushing = new AtomicBoolean();
     private boolean primed;
+    private AutoCloseable writes;
 
-    EditorCatalog(EditorDocuments documents, EditorEvents events) throws IOException {
+    EditorCatalog(EditorDocuments documents, EditorContext<EditorScope> context) throws IOException {
         this.documents = Objects.requireNonNull(documents);
-        this.events = Objects.requireNonNull(events);
+        this.context = Objects.requireNonNull(context);
         root = documents.store().resolve("npcs").getParent();
     }
 
@@ -97,6 +104,15 @@ final class EditorCatalog implements WriteNotices.Listener {
         if (location.isEmpty()) return;
         Pending next = new Pending(location.get(), text, SOURCE.get());
         synchronized (pendingLock) { pending.put(relative, next); }
+        soon();
+    }
+
+    private void soon() {
+        if (!flushing.compareAndSet(false, true)) return;
+        context.later(SOON, () -> {
+            flushing.set(false);
+            if (!context.files("Editor catalog event failed", this::flush)) soon();
+        });
     }
 
     /** The document a data-folder path is, if any: behaviors inside packs before the pack manifest. */
@@ -116,8 +132,9 @@ final class EditorCatalog implements WriteNotices.Listener {
     }
 
     /** Reads every document once without announcing anything, so later changes are told against it. */
-    synchronized void prime() throws IOException {
+    private void prime() throws IOException {
         if (primed) return;
+        if (writes == null) writes = WriteNotices.listen(this);
         entries.clear();
         for (EditorDocuments.Location location : documents.list(EnumSet.allOf(DocumentKind.class))) {
             Optional<Stat> stat = stat(location.path());
@@ -205,8 +222,17 @@ final class EditorCatalog implements WriteNotices.Listener {
         return EditorSummaries.of(stored.location().kind(), stored.location().id(), source);
     }
 
-    /** True once every document was read once. */
-    synchronized boolean primed() { return primed; }
+    /** Forgets the index and stops hearing writes until {@link #current} is asked again. */
+    synchronized void close() {
+        if (writes != null) {
+            try { writes.close(); }
+            catch (Exception ignored) { /* Removing a listener from a list does not fail. */ }
+        }
+        writes = null;
+        primed = false;
+        entries.clear();
+        synchronized (pendingLock) { pending.clear(); }
+    }
 
     private void publish(JsonArray changed, JsonArray deleted) {
         if (changed.isEmpty() && deleted.isEmpty()) return;
@@ -214,7 +240,7 @@ final class EditorCatalog implements WriteNotices.Listener {
         event.addProperty("type", "catalog");
         event.add("documents", changed);
         if (!deleted.isEmpty()) event.add("deleted", deleted);
-        events.publish(event);
+        context.streams().publish(event);
     }
 
     private static JsonObject announced(Entry entry, Source source) {

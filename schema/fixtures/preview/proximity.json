@@ -1,0 +1,12 @@
+{
+  "cases": [
+    {"name":"in and out around the radius","in":{"circles":[{"key":"near","phase":"enter","radius":8},{"key":"gone","phase":"leave","radius":8}],"every":1,"tracked":8,"npc":[0,64,0],"hidden":[],"player":[[20,64,0],[8.01,64,0],[8,64,0],[8.4,64,0],[8.5,64,0],[7,64,0],[8.51,64,0],[8.2,64,0],[8,64,0]]},"out":{"events":[[],[],["near"],[],[],[],["gone"],[],["near"]]}},
+    {"name":"through two circles","in":{"circles":[{"key":"near","phase":"enter","radius":8},{"key":"close","phase":"enter","radius":3},{"key":"gone","phase":"leave","radius":8}],"every":1,"tracked":8,"npc":[0,64,0],"hidden":[],"player":[[10,64,0],[5,64,0],[3,64,0],[3.6,64,0],[2.9,64,0],[9,64,0]]},"out":{"events":[[],["near"],["close"],[],["close"],["gone"]]}},
+    {"name":"a pass every third tick","in":{"circles":[{"key":"near","phase":"enter","radius":8},{"key":"gone","phase":"leave","radius":8}],"every":3,"tracked":8,"npc":[0,64,0],"hidden":[],"player":[[5,64,0],[20,64,0],[20,64,0],[20,64,0],[5,64,0],[5,64,0],[5,64,0]]},"out":{"events":[["near"],[],[],["gone"],[],[],["near"]]}},
+    {"name":"hidden for a while","in":{"circles":[{"key":"near","phase":"enter","radius":8},{"key":"gone","phase":"leave","radius":8}],"every":1,"tracked":8,"npc":[0,64,0],"hidden":[2,3],"player":[[5,64,0],[5,64,0],[5,64,0],[5,64,0],[5,64,0],[20,64,0]]},"out":{"events":[["near"],[],[],[],["near"],["gone"]]}},
+    {"name":"one circle too many","in":{"circles":[{"key":"near","phase":"enter","radius":8},{"key":"close","phase":"enter","radius":3},{"key":"gone","phase":"leave","radius":8}],"every":1,"tracked":1,"npc":[0,64,0],"hidden":[],"player":[[2,64,0],[2,64,0],[20,64,0],[2,64,0]]},"out":{"events":[["near"],[],[],["near"]]}},
+    {"name":"only leaving","in":{"circles":[{"key":"gone","phase":"leave","radius":8}],"every":1,"tracked":8,"npc":[0,64,0],"hidden":[],"player":[[5,64,0],[20,64,0],[20,64,0],[5,64,0]]},"out":{"events":[[],["gone"],[],[]]}},
+    {"name":"nothing to notice","in":{"circles":[],"every":1,"tracked":8,"npc":[0,64,0],"hidden":[],"player":[[5,64,0],[20,64,0]]},"out":{"events":[[],[]]}},
+    {"name":"above and below","in":{"circles":[{"key":"near","phase":"enter","radius":8}],"every":1,"tracked":8,"npc":[0,64,0],"hidden":[],"player":[[0,72,0],[0,72.6,0],[0,71.9,0]]},"out":{"events":[["near"],[],["near"]]}}
+  ]
+}

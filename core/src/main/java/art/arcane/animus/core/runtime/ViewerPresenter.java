@@ -311,7 +311,7 @@ final class ViewerPresenter<P, I> {
         try {
             art.arcane.animus.core.presentation.MirrorSettings mirror = value.mirror;
             String name = shownName(value, viewer);
-            NpcPresentation.Label label = NpcPresentation.label(value.spec, name, value.bubble, value.attributes, service.runtime.placeholders(), viewer.id);
+            NpcPresentation.Label label = NpcPresentation.label(value.spec, name, said(value), value.attributes, service.runtime.placeholders(), viewer.id);
             // A mirrored skin shows only on a player body; a viewer without a readable skin sees the NPC's own.
             BodySkin skin = mirror != null && mirror.skin() && value.spec.type().equals(art.arcane.animus.core.presentation.BodyRules.PLAYER)
                     ? service.host.skin(viewer.player).orElse(value.displaySkin) : value.displaySkin;
@@ -530,7 +530,7 @@ final class ViewerPresenter<P, I> {
     private boolean relabel(Viewer viewer, Presented body) {
         body.labelledAt = service.tickNumber;
         long bubble = body.value.bubbleRevision;
-        List<String> rows = NpcPresentation.label(body.value.spec, shownName(body.value, viewer), body.value.bubble, body.value.attributes, service.runtime.placeholders(), viewer.id).rows();
+        List<String> rows = NpcPresentation.label(body.value.spec, shownName(body.value, viewer), said(body.value), body.value.attributes, service.runtime.placeholders(), viewer.id).rows();
         if (rows.equals(body.labels)) { body.deliveredBubbleRevision = bubble; return true; }
         if (rows.size() != body.labels.size()) { retire(viewer, body); return true; }
         if (!admit(viewer, PresentationPressure.Tier.COSMETIC)) return false;
@@ -660,6 +660,7 @@ final class ViewerPresenter<P, I> {
     private BodyLook base(PersistedNpcService<P, I>.Value value) {
         return value.look != null ? value.look : BodyLook.of(value.spec.definition().uuid(), value.spec.type(), value.displayName, value.spec.appearance().withAttributes(value.attributes));
     }
+    private String said(PersistedNpcService<P, I>.Value value) { return value.bubble == null ? null : value.bubble.text(); }
     /** Cosmetic: one look sent to this player; a failed send is recorded and not retried. */
     private boolean glow(Viewer viewer, Presented body, BodyLook look) {
         if (!admit(viewer, PresentationPressure.Tier.COSMETIC)) return false;
@@ -721,30 +722,49 @@ final class ViewerPresenter<P, I> {
                 || !DefinitionSpec.spawned(service.runtime.npcs().snapshot().get(body.value.spec.definition().id()))) return;
         accepted++;
         PersistedNpcService<P, I>.Value clicked = body.value;
-        if (action == RuntimeHost.Interaction.INTERACT && clicked.pause != null && clicked.pause.onClick()) clicked.pauseClock.pause(clicked.pause, service.tickNumber);
+        for (ClickOrder.Taker taker : ClickOrder.of(action == RuntimeHost.Interaction.ATTACK, input.secondaryAction(), "MAIN_HAND".equals(input.hand()), target.equals(body.body.uuid()))) {
+            boolean taken = switch (taker) {
+                case PAUSE -> pause(clicked);
+                case BEHAVIORS -> behaviors(viewer, input, target, action, validated.distance());
+                case MODULES -> modules(viewer, input, target, action);
+                case RIDE -> ride(viewer, clicked);
+                case SEAT -> seat(viewer, clicked, input.secondaryAction());
+            };
+            if (taken) return;
+        }
+    }
+    private boolean pause(PersistedNpcService<P, I>.Value clicked) {
+        if (clicked.pause != null && clicked.pause.onClick()) clicked.pauseClock.pause(clicked.pause, service.tickNumber);
+        return false;
+    }
+    /** A behavior that consumes the click owns it: modules, riding and selection never see it. */
+    private boolean behaviors(Viewer viewer, BodyTransport.Interaction input, UUID target, RuntimeHost.Interaction action, double distance) {
+        RuntimeHost<P, I> host = service.host;
         TriggerBridge triggers = service.triggers;
         // An attack packet carries no sneaking flag, so a left click reads the player's own state.
         boolean consumed = triggers != null && triggers.interaction(target, host.id(viewer.player),
                 action == RuntimeHost.Interaction.ATTACK ? TriggerEvent.Action.ATTACK : TriggerEvent.Action.INTERACT,
                 action == RuntimeHost.Interaction.ATTACK ? host.sneaking(viewer.player) : input.secondaryAction(), TriggerEvent.Interaction.hand(input.hand()), false);
         NpcRuntime.InteractionObserver observed = service.observer;
-        if (observed != null) observed.accepted(target, host.id(viewer.player), action == RuntimeHost.Interaction.ATTACK, validated.distance(), false);
-        // A behavior that consumes the click owns it: modules, riding and selection never see it.
-        if (consumed) return;
+        if (observed != null) observed.accepted(target, host.id(viewer.player), action == RuntimeHost.Interaction.ATTACK, distance, false);
+        return consumed;
+    }
+    /** Only the wand selects, through this listener; a plain click is play. */
+    private boolean modules(Viewer viewer, BodyTransport.Interaction input, UUID target, RuntimeHost.Interaction action) {
         NpcRuntime.InteractionListener<P> listener = service.interactions;
-        if (listener != null && listener.interacted(viewer.player, target, action == RuntimeHost.Interaction.ATTACK, input.secondaryAction())) return;
-        // Only the wand selects, through the listener above; a plain click is play.
-        boolean ownClick = target.equals(body.body.uuid()) && action == RuntimeHost.Interaction.INTERACT && "MAIN_HAND".equals(input.hand());
-        if (ownClick && body.value.ride != null && !input.secondaryAction()) {
-            String refusal = service.riders.request(viewer.player, service.mountRuntime.vehicle(body.value));
-            if (refusal != null) host.tell(viewer.player, Palette.error("Cannot ride " + body.value.spec.name() + ": " + refusal));
-            return;
-        }
-        // A seat takes only its own click, after every behavior, shop, GUI, quest and ride had theirs.
-        if (ownClick && service.seats.asked(body.value, input.secondaryAction())) {
-            String refusal = service.seats.request(viewer.player, body.value, true);
-            if (refusal != null && !refusal.isEmpty()) host.tell(viewer.player, Palette.error("Cannot sit on " + body.value.spec.name() + ": " + refusal));
-        }
+        return listener != null && listener.interacted(viewer.player, target, action == RuntimeHost.Interaction.ATTACK, input.secondaryAction());
+    }
+    private boolean ride(Viewer viewer, PersistedNpcService<P, I>.Value clicked) {
+        if (clicked.ride == null) return false;
+        String refusal = service.riders.request(viewer.player, service.mountRuntime.vehicle(clicked));
+        if (refusal != null) service.host.tell(viewer.player, Palette.error("Cannot ride " + clicked.spec.name() + ": " + refusal));
+        return true;
+    }
+    private boolean seat(Viewer viewer, PersistedNpcService<P, I>.Value clicked, boolean sneaking) {
+        if (!service.seats.asked(clicked, sneaking)) return false;
+        String refusal = service.seats.request(viewer.player, clicked, true);
+        if (refusal != null && !refusal.isEmpty()) service.host.tell(viewer.player, Palette.error("Cannot sit on " + clicked.spec.name() + ": " + refusal));
+        return true;
     }
     /** The NPC that receives clicks on {@code value}: its redirect target when that NPC is active and not hidden from the viewer, otherwise itself. */
     private UUID redirect(Viewer viewer, PersistedNpcService<P, I>.Value value) {

@@ -92,7 +92,7 @@ public record PluginSettings(boolean packetProofEnabled, boolean splashScreen, b
     private static final Map<String, String> NOTES = Map.ofEntries(
             Map.entry("files.backupsKept", "Rollback receipts kept regardless of age. Each edit keeps about two small files until both limits pass"),
             Map.entry("files.backupDays", "Receipts older than this many days, beyond backupsKept, are removed; 0 keeps only the newest backupsKept"),
-            Map.entry("editor.relayEnabled", "The relay connects at the first /animus editor pair, then at each start while a token exists"),
+            Map.entry("editor.relayEnabled", "The listener and the relay open at the first /animus editor pair, then at each start while a token exists"),
             Map.entry("editor.relayUrl", "The Volmit relay; the server dials out to it, so no port needs to be open"),
             Map.entry("editor.relayReconnectMinSeconds", "Relay reconnect waits in seconds, shortest then longest"),
             Map.entry("editor.relayFrameBytes", "Largest relay frame in bytes, at most the relay's 1048576"),

@@ -1,6 +1,7 @@
 package art.arcane.animus.core.editor;
 
 import art.arcane.volmlib.util.editor.EditorTokens;
+import art.arcane.volmlib.util.editor.service.EditorHost.Admin;
 import art.arcane.volmlib.util.editor.transport.EditorResponse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -131,38 +132,47 @@ class EditorNoticesApiTest {
         String token = harness.token();
         String id = token.substring(4, token.indexOf('.'));
         harness.flushNotices();
-        harness.api.revoke(id, "token-revoked");
+        harness.api.revoke(id, "by command");
         assertEquals(List.of("[Animus]: Brian's editor was revoked by command"), harness.flushNotices());
         assertEquals(Optional.of(EditorHarness.ADMIN), harness.host.notices.getLast().owner(), "the owner hears the revoke too");
 
         harness.token();
         harness.flushNotices();
-        harness.host.admin = EditorHost.Admin.NOT_ADMIN;
-        harness.api.recheckAdmins();
+        harness.host.admin = Admin.NOT_ADMIN;
+        harness.recheckAdmins();
         harness.lane.submit(() -> {}).get(5, java.util.concurrent.TimeUnit.SECONDS);
         assertEquals(List.of("[Animus]: Brian's editor was revoked after losing animus.editor.pair"), harness.flushNotices());
+    }
+
+    @Test
+    void recheck_lostAdminNodeEndsThePairing() throws Exception {
+        String token = harness.token();
+        String id = token.substring(4, token.indexOf('.'));
+        harness.host.lost.add("animus.admin");
+        recheck();
+        assertTrue(harness.context.tokens().find(id).isEmpty(), "/animus editor asks for animus.admin beside its own node");
     }
 
     @Test
     void recheck_unconfirmedAdminKeepsTheTokenAtMostSevenDays() throws Exception {
         String token = harness.token();
         String id = token.substring(4, token.indexOf('.'));
-        harness.host.admin = EditorHost.Admin.UNKNOWN;
+        harness.host.admin = Admin.UNKNOWN;
         harness.clock.advance(java.time.Duration.ofDays(6));
         recheck();
-        assertTrue(harness.api.parts().tokens().find(id).isPresent(), "an offline admin keeps the token for a while");
-        harness.host.admin = EditorHost.Admin.ADMIN;
+        assertTrue(harness.context.tokens().find(id).isPresent(), "an offline admin keeps the token for a while");
+        harness.host.admin = Admin.ADMIN;
         recheck();
-        harness.host.admin = EditorHost.Admin.UNKNOWN;
+        harness.host.admin = Admin.UNKNOWN;
         harness.clock.advance(java.time.Duration.ofDays(6));
         recheck();
-        assertTrue(harness.api.parts().tokens().find(id).isPresent(), "a confirmation starts the seven days again");
+        assertTrue(harness.context.tokens().find(id).isPresent(), "a confirmation starts the seven days again");
         harness.flushNotices();
         harness.clock.advance(java.time.Duration.ofDays(2));
         recheck();
-        assertTrue(harness.api.parts().tokens().find(id).isEmpty(), "seven days without a confirmation revokes");
+        assertTrue(harness.context.tokens().find(id).isEmpty(), "seven days without a confirmation revokes");
         assertEquals(List.of("[Animus]: Brian's editor was revoked after 7 days without confirming animus.editor.pair"), harness.flushNotices());
-        EditorTokens<EditorScope> reloaded = EditorLink.tokens(harness.store, harness.clock, (String line) -> {});
+        EditorTokens<EditorScope> reloaded = harness.reopened().tokens();
         assertTrue(reloaded.find(id).isEmpty());
     }
 
@@ -172,42 +182,42 @@ class EditorNoticesApiTest {
         String id = token.substring(4, token.indexOf('.'));
         harness.clock.advance(java.time.Duration.ofDays(5));
         recheck();
-        assertEquals(harness.clock.instant(), EditorLink.tokens(harness.store, harness.clock, (String line) -> {}).find(id).orElseThrow().adminChecked());
+        assertEquals(harness.clock.instant(), harness.reopened().tokens().find(id).orElseThrow().adminChecked());
     }
 
     @Test
     void recheck_lostCommandsPermissionDropsOnlyTheCommandsScope() throws Exception {
-        java.util.List<EditorScope> scopes = new java.util.ArrayList<>(EditorScope.DEFAULT_PAIRING);
+        java.util.List<EditorScope> scopes = new java.util.ArrayList<>(EditorHarness.DEFAULTS);
         scopes.add(EditorScope.APPLY_COMMANDS);
         String token = harness.token(EditorHarness.grant(scopes));
         String id = token.substring(4, token.indexOf('.'));
-        harness.host.commands = EditorHost.Admin.NOT_ADMIN;
+        harness.host.commands = Admin.NOT_ADMIN;
         recheck();
-        EditorTokens.Token<EditorScope> kept = harness.api.parts().tokens().find(id).orElseThrow();
+        EditorTokens.Token<EditorScope> kept = harness.context.tokens().find(id).orElseThrow();
         assertFalse(kept.has(EditorScope.APPLY_COMMANDS), "the commands scope goes with the permission");
         assertTrue(kept.has(EditorScope.APPLY_BEHAVIORS), "the rest of the token keeps working");
-        assertFalse(EditorLink.tokens(harness.store, harness.clock, (String line) -> {}).find(id).orElseThrow().has(EditorScope.APPLY_COMMANDS), "the drop is saved");
+        assertFalse(harness.reopened().tokens().find(id).orElseThrow().has(EditorScope.APPLY_COMMANDS), "the drop is saved");
     }
 
     @Test
     void recheck_unconfirmedCommandsPermissionDropsTheScopeAfterSevenDays() throws Exception {
-        java.util.List<EditorScope> scopes = new java.util.ArrayList<>(EditorScope.DEFAULT_PAIRING);
+        java.util.List<EditorScope> scopes = new java.util.ArrayList<>(EditorHarness.DEFAULTS);
         scopes.add(EditorScope.APPLY_COMMANDS);
         String token = harness.token(EditorHarness.grant(scopes));
         String id = token.substring(4, token.indexOf('.'));
-        harness.host.commands = EditorHost.Admin.UNKNOWN;
+        harness.host.commands = Admin.UNKNOWN;
         harness.clock.advance(java.time.Duration.ofDays(6));
         recheck();
-        assertTrue(harness.api.parts().tokens().find(id).orElseThrow().has(EditorScope.APPLY_COMMANDS));
+        assertTrue(harness.context.tokens().find(id).orElseThrow().has(EditorScope.APPLY_COMMANDS));
         harness.clock.advance(java.time.Duration.ofDays(2));
         recheck();
-        EditorTokens.Token<EditorScope> kept = harness.api.parts().tokens().find(id).orElseThrow();
+        EditorTokens.Token<EditorScope> kept = harness.context.tokens().find(id).orElseThrow();
         assertFalse(kept.has(EditorScope.APPLY_COMMANDS), "seven days without confirming the commands permission drops the scope");
         assertTrue(kept.has(EditorScope.READ));
     }
 
     private void recheck() throws Exception {
-        harness.api.recheckAdmins();
+        harness.recheckAdmins();
         harness.lane.submit(() -> {}).get(5, java.util.concurrent.TimeUnit.SECONDS);
     }
 
@@ -219,7 +229,7 @@ class EditorNoticesApiTest {
         headers.put("Origin", EditorHarness.ORIGIN);
         headers.put("Authorization", "Bearer " + token);
         headers.put("X-Animus-Counter", Long.toString(harness.nextCounter()));
-        headers.put(EditorReplies.PEER_HEADER, "127.0.0.1");
+        headers.put(EditorHarness.PEER, "127.0.0.1");
         byte[] save = Files.readAllBytes(SharedFixtures.fixture("citizens/runtime.yml"));
         harness.request(new art.arcane.volmlib.util.editor.transport.EditorRequest(art.arcane.volmlib.util.editor.transport.EditorRequest.Transport.DIRECT, "POST",
                 "/v1/imports?file=citizens", headers, Optional.of(new com.google.gson.JsonPrimitive(java.util.Base64.getEncoder().encodeToString(save)))));

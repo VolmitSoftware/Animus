@@ -6,6 +6,7 @@ import art.arcane.animus.core.storage.DocumentStore;
 import art.arcane.animus.core.storage.JsonDocuments;
 import art.arcane.animus.core.text.Palette;
 import art.arcane.animus.core.text.RichText;
+import art.arcane.volmlib.util.editor.service.EditorError;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -81,7 +82,7 @@ public final class EditorImports {
         String relative = target(upload, name);
         JsonObject before = dropIn().status();
         if (before.get("state").getAsString().equals("applied"))
-            throw new EditorError(EditorError.Code.CONFLICT, "An import is applied. Roll it back before uploading another save.");
+            throw new EditorError(EditorCodes.CONFLICT, "An import is applied. Roll it back before uploading another save.");
         DocumentStore.atomic(store.resolve(relative), bytes);
         List<String> lines = List.of("Uploaded " + bytes.length + " bytes to " + relative + ". Stage the import to convert it; nothing is installed.");
         return review(lines);
@@ -97,7 +98,7 @@ public final class EditorImports {
         }, EditorError.Code.INVALID_REQUEST);
     }
 
-    public JsonObject apply(String importId) throws EditorError, IOException { expect(importId, false); return run(CitizensDropIn::applyStaged, EditorError.Code.CONFLICT); }
+    public JsonObject apply(String importId) throws EditorError, IOException { expect(importId, false); return run(CitizensDropIn::applyStaged, EditorCodes.CONFLICT); }
 
     /** The command namespaces applying this staged import adds to the allow-list; see {@link CitizensDropIn#commandGrants()}. */
     public List<String> commandGrants(String importId) throws EditorError, IOException { expect(importId, false); return dropIn().commandGrants(); }
@@ -106,10 +107,10 @@ public final class EditorImports {
     public Map<String, String> stagedWrites(String importId) throws EditorError, IOException {
         expect(importId, false);
         try { return dropIn().stagedWrites(); }
-        catch (IOException refused) { throw new EditorError(EditorError.Code.CONFLICT, refused.getMessage() == null ? "The staged import cannot be read." : clip(refused.getMessage(), 2048)); }
+        catch (IOException refused) { throw new EditorError(EditorCodes.CONFLICT, refused.getMessage() == null ? "The staged import cannot be read." : clip(refused.getMessage(), 2048)); }
     }
 
-    public JsonObject rollback(String importId) throws EditorError, IOException { expect(importId, true); return run(CitizensDropIn::rollbackApplied, EditorError.Code.CONFLICT); }
+    public JsonObject rollback(String importId) throws EditorError, IOException { expect(importId, true); return run(CitizensDropIn::rollbackApplied, EditorCodes.CONFLICT); }
 
     /** The current state, with the review lines once applied. */
     public JsonObject status() throws IOException {
@@ -123,11 +124,11 @@ public final class EditorImports {
     private void expect(String importId, boolean applied) throws EditorError, IOException {
         JsonObject status = dropIn().status();
         String state = status.get("state").getAsString();
-        if (applied && !state.equals("applied")) throw new EditorError(EditorError.Code.CONFLICT, "No import is applied.");
-        if (!applied && state.equals("none")) throw new EditorError(EditorError.Code.CONFLICT, "Nothing is staged. Upload a save and stage it first.");
+        if (applied && !state.equals("applied")) throw new EditorError(EditorCodes.CONFLICT, "No import is applied.");
+        if (!applied && state.equals("none")) throw new EditorError(EditorCodes.CONFLICT, "Nothing is staged. Upload a save and stage it first.");
         for (String part : List.of("citizens", "shopkeepers"))
             if (status.has(part) && status.getAsJsonObject(part).get("importId").getAsString().equals(importId)) return;
-        throw new EditorError(EditorError.Code.CONFLICT, "Import " + importId + " is not the staged import; reload the review.");
+        throw new EditorError(EditorCodes.CONFLICT, "Import " + importId + " is not the staged import; reload the review.");
     }
 
     @FunctionalInterface private interface Step { List<String> run(CitizensDropIn dropIn) throws IOException; }

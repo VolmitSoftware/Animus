@@ -22,6 +22,10 @@ public interface ScreenHost<P, S> {
     /** A {@code viewer.*} property such as {@code level} or {@code world}, or null when the platform has none. */
     Object viewer(P player, String property);
     boolean permitted(P player, String node);
+    /** What grants the node, in the words of a refusal: the node itself, or on mods {@code operator level 4}. */
+    default String grantedBy(String node) { return node; }
+    /** The player plays on the computer the server runs on. */
+    default boolean local(P player) { return false; }
     /** Takes {@code levels} experience levels when the player has that many; false, and nothing taken, otherwise. */
     boolean takeLevels(P player, int levels);
     void giveLevels(P player, int levels);

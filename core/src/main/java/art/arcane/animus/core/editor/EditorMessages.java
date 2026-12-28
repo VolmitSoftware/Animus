@@ -1,5 +1,6 @@
 package art.arcane.animus.core.editor;
 
+import art.arcane.volmlib.util.editor.service.EditorError;
 import art.arcane.volmlib.util.editor.transport.EditorRequest;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;

@@ -8,6 +8,7 @@ import art.arcane.animus.core.Platform;
 import art.arcane.animus.core.RuntimeEnvironment;
 import art.arcane.animus.core.editor.EditorHost;
 import art.arcane.animus.core.editor.RuntimeEditorHost;
+import art.arcane.volmlib.util.editor.service.EditorHost.Admin;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -17,6 +18,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -73,16 +75,16 @@ class PlayerAccessOwnerTest {
     void theEditorAdminRecheckFromItsTimerThreadAnswersOnTheOwner() throws IOException {
         ViewerWatchRaceTest.Harness harness = harness();
         RuntimeEditorHost<ViewerWatchRaceTest.Player> host = new RuntimeEditorHost<>(new RuntimeEditorHost.Parts<>(harness.runtime, Runnable::run, harness.service, null,
-                "test", "", Map::of, () -> EditorHost.Lookups.NONE, (ViewerWatchRaceTest.Player player, String node) -> false, new EditorNoticeChannel() {
+                "test", "", Map::of, () -> EditorHost.Lookups.NONE, (ViewerWatchRaceTest.Player player, String node) -> false, UnaryOperator.identity(), new EditorNoticeChannel() {
                     @Override public Optional<String> name(UUID player) { return Optional.empty(); }
                     @Override public void deliver(EditorNotice notice) {}
-                }, (String line) -> {}, null, (UUID offline, String node) -> EditorHost.Admin.UNKNOWN, (ViewerWatchRaceTest.Player player) -> Optional.empty()));
+                }, (String line) -> {}, null, (UUID offline, String node) -> Admin.UNKNOWN, (ViewerWatchRaceTest.Player player) -> Optional.empty()));
         harness.ownerThread = false;
-        List<EditorHost.Admin> answers = new ArrayList<>();
+        List<Admin> answers = new ArrayList<>();
 
         host.permission(harness.player.id(), "animus.admin", answers::add);
         harness.runScheduled();
-        assertEquals(List.of(EditorHost.Admin.NOT_ADMIN), answers);
+        assertEquals(List.of(Admin.NOT_ADMIN), answers);
     }
 
     @Test
@@ -91,14 +93,14 @@ class PlayerAccessOwnerTest {
         UUID away = UUID.randomUUID();
         List<UUID> asked = new ArrayList<>();
         RuntimeEditorHost<ViewerWatchRaceTest.Player> host = new RuntimeEditorHost<>(new RuntimeEditorHost.Parts<>(harness.runtime, Runnable::run, harness.service, null,
-                "test", "", Map::of, () -> EditorHost.Lookups.NONE, (ViewerWatchRaceTest.Player player, String node) -> true, new EditorNoticeChannel() {
+                "test", "", Map::of, () -> EditorHost.Lookups.NONE, (ViewerWatchRaceTest.Player player, String node) -> true, UnaryOperator.identity(), new EditorNoticeChannel() {
                     @Override public Optional<String> name(UUID player) { return Optional.empty(); }
                     @Override public void deliver(EditorNotice notice) {}
-                }, (String line) -> {}, null, (UUID offline, String node) -> { asked.add(offline); return EditorHost.Admin.NOT_ADMIN; },
+                }, (String line) -> {}, null, (UUID offline, String node) -> { asked.add(offline); return Admin.NOT_ADMIN; },
                 (ViewerWatchRaceTest.Player player) -> Optional.empty()));
-        List<EditorHost.Admin> answers = new ArrayList<>();
+        List<Admin> answers = new ArrayList<>();
         host.permission(away, "animus.admin", answers::add);
-        assertEquals(List.of(EditorHost.Admin.NOT_ADMIN), answers, "a de-opped admin is caught while offline");
+        assertEquals(List.of(Admin.NOT_ADMIN), answers, "a de-opped admin is caught while offline");
         assertEquals(List.of(away), asked);
     }
 
@@ -126,10 +128,10 @@ class PlayerAccessOwnerTest {
     private static RuntimeEditorHost<ViewerWatchRaceTest.Player> standingHost(ViewerWatchRaceTest.Harness harness,
                                                                                Function<ViewerWatchRaceTest.Player, Optional<EditorHost.Standing>> standing) {
         return new RuntimeEditorHost<>(new RuntimeEditorHost.Parts<>(harness.runtime, Runnable::run, harness.service, null,
-                "test", "", Map::of, () -> EditorHost.Lookups.NONE, (ViewerWatchRaceTest.Player player, String node) -> false, new EditorNoticeChannel() {
+                "test", "", Map::of, () -> EditorHost.Lookups.NONE, (ViewerWatchRaceTest.Player player, String node) -> false, UnaryOperator.identity(), new EditorNoticeChannel() {
                     @Override public Optional<String> name(UUID player) { return Optional.empty(); }
                     @Override public void deliver(EditorNotice notice) {}
-                }, (String line) -> {}, null, (UUID offline, String node) -> EditorHost.Admin.UNKNOWN, standing));
+                }, (String line) -> {}, null, (UUID offline, String node) -> Admin.UNKNOWN, standing));
     }
 
     private ViewerWatchRaceTest.Harness harness() throws IOException {

@@ -26,7 +26,7 @@ final class SetupCommands extends CommandGroup {
                 String failure = null;
                 try {
                     onboarding.dismiss();
-                    if (!dismiss) state = onboarding.state(enabled, Math.max(0, services.editor().revocable().size() - 1));
+                    if (!dismiss) state = onboarding.state(enabled, services.editor().paired());
                 } catch (IOException | RuntimeException problem) { failure = CommandGroup.reason(problem); }
                 SetupState shown = state;
                 String refused = failure;
