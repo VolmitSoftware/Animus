@@ -23,13 +23,13 @@ permissions:
   contents: read
 
 env:
-  ARCANE_JASPR_REF: 0583620a32408d0bc4987aa6c8046701684fa068
   DART_VERSION: 3.13.5
   FIREBASE_PROJECT_ID: animus-editor
   FIREBASE_TOOLS_VERSION: 15.25.1
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
   MINECRAFT_VERSION: '26.4.1'
   NODE_VERSION: 22.23.1
+  PLAYWRIGHT_VERSION: 1.65.2
   SITE_URL: https://animus.volmitsoftware.com
 
 concurrency:
@@ -49,35 +49,62 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v6
 
-      - name: Cache pinned Arcane Jaspr
-        id: cache-arcane-jaspr
-        uses: actions/cache@v5
-        with:
-          path: animus-web/.deps/arcane_jaspr
-          key: animus-web-arcane-jaspr-${{ env.ARCANE_JASPR_REF }}
-
-      - name: Checkout pinned Arcane Jaspr
-        if: steps.cache-arcane-jaspr.outputs.cache-hit != 'true'
-        uses: actions/checkout@v6
-        with:
-          repository: TimeZone-LLC/arcane_jaspr
-          ref: ${{ env.ARCANE_JASPR_REF }}
-          path: animus-web/.deps/arcane_jaspr
-
       - name: Setup Dart
         uses: dart-lang/setup-dart@v1
         with:
           sdk: ${{ env.DART_VERSION }}
 
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Get MCP dependencies
+        working-directory: animus-web/mcp_link
+        run: dart pub get --enforce-lockfile
+
+      - name: Analyze MCP
+        working-directory: animus-web/mcp_link
+        run: dart analyze
+
+      - name: Test MCP
+        working-directory: animus-web/mcp_link
+        run: |
+          dart test
+          node --test program/test/*.test.mjs
+
+      - name: Get stage dependencies
+        working-directory: animus-web/block_stage
+        run: dart pub get --enforce-lockfile
+
+      - name: Analyze stage
+        working-directory: animus-web/block_stage
+        run: dart analyze
+
+      - name: Test stage
+        working-directory: animus-web/block_stage
+        run: dart test
+
       - name: Get editor dependencies
+        working-directory: animus-web/app
         run: dart pub get --enforce-lockfile
 
       - name: Analyze editor
+        working-directory: animus-web/app
+        run: dart analyze
+
+      - name: Get page dependencies
+        working-directory: animus-web/web
+        run: dart pub get --enforce-lockfile
+
+      - name: Analyze page
+        working-directory: animus-web/web
         run: dart analyze
 
       # The client jar is Mojang's and never committed. Both downloads are checked
       # against the sha1 Mojang's version manifest lists for them.
       - name: Extract Minecraft model pack
+        working-directory: animus-web/app
         run: |
           set -euo pipefail
           manifest="$(curl -fsSL --retry 3 https://piston-meta.mojang.com/mc/game/version_manifest_v2.json)"
@@ -96,25 +123,34 @@ jobs:
           curl -fsSL --retry 3 -o "$client_jar" "$client_url"
           echo "$client_sha1  $client_jar" | sha1sum --check --strict -
           dart run tool/extract_minecraft_world_assets.dart --jar="$client_jar" --version="$MINECRAFT_VERSION"
-          test -f "web/assets/mc/$MINECRAFT_VERSION/pack.json"
+          test -f "../web/web/assets/mc/$MINECRAFT_VERSION/pack.json"
 
       - name: Test editor
+        working-directory: animus-web/app
         run: dart test
 
-      - name: Get relay dependencies
-        working-directory: animus-web/relay
-        run: dart pub get --enforce-lockfile
-
-      - name: Analyze relay
-        working-directory: animus-web/relay
-        run: dart analyze
-
-      - name: Test relay
-        working-directory: animus-web/relay
-        run: dart test
+      - name: Test page
+        working-directory: animus-web/web
+        run: dart test -p vm,chrome
 
       - name: Build editor
-        run: dart run jaspr_cli:jaspr build
+        run: |
+          tool/web.sh
+          test -s build/jaspr/index.html
+          test -s build/jaspr/main.client.dart.js
+          node --check build/jaspr/animus-mcp.mjs
+
+      - name: Check build in Chromium
+        run: |
+          set -euo pipefail
+          playwright_dir="$RUNNER_TEMP/animus-playwright"
+          npm install --prefix "$playwright_dir" --no-save "playwright@$PLAYWRIGHT_VERSION"
+          "$playwright_dir/node_modules/.bin/playwright" install --with-deps chromium
+          export PLAYWRIGHT_MODULE="$playwright_dir/node_modules/playwright"
+          node tool/walk.cjs hosted
+          for check in tool/checks/*.cjs; do
+            node "$check"
+          done
 
       - name: Retain verified Hosting build
         if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'

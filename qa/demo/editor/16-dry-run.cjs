@@ -1,21 +1,21 @@
-// A behavior's Test pane: run the example innkeeper from its click start,
-// read what it says on the stage and in the chat, answer its questions, then
-// Run again to start over.
+// A behavior's Test tab: run the example innkeeper from its click, read what it
+// says on the stage and in the chat, answer its questions, then Run again to
+// start over.
 // Offline: no fake server needed. The examples workspace is made before filming.
 module.exports = async (L) => {
   const f = await L.session({id: '16-dry-run'});
   const ws = await L.examplesWorkspace(f.setup);
-  const page = await f.start(`${L.SITE}/${ws}/list/behavior`);
+  const page = await f.start(`${L.SITE}/${ws}/list/behavior?show=conversations`);
   const h = L.human(f);
-  const list = page.getByRole('listbox', {name: 'Behaviors'});
-  await list.waitFor();
+  await L.file(page, 'Innkeeper').waitFor();
   await page.waitForTimeout(1500);
   f.mark();
-  await h.click(list.getByRole('option', {name: /^Innkeeper/}), {after: 1200});
-  await page.getByRole('heading', {name: 'Innkeeper', level: 1}).waitFor();
-  const test = page.getByRole('region', {name: 'Test'});
-  await h.pick(test.getByRole('combobox', {name: 'Starts'}), 'click', {after: 600});
-  await h.click(test.getByRole('button', {name: 'Run'}), {after: 1200});
+  await h.click(L.file(page, 'Innkeeper'), {after: 1200});
+  await L.opened(page, 'Innkeeper');
+  const test = page.getByRole('tabpanel', {name: 'Test'});
+  await h.hover(test.getByRole('button', {name: /^Starts,/}), 700);
+  const run = test.getByRole('button', {name: 'Run', exact: true});
+  await h.click(run, {after: 1200});
   const chat = test.getByRole('list', {name: 'Chat'});
   await chat.getByRole('group', {name: 'Answers'}).waitFor();
   await h.result(2000);
@@ -29,7 +29,7 @@ module.exports = async (L) => {
   }
   await h.hover(chat.getByRole('listitem').last(), 900);
   await h.result(1800);
-  await h.click(test.getByRole('button', {name: 'Run'}), {after: 1200});
+  await h.click(run, {after: 1200});
   await h.result(1600);
   return L.finish(f, {closing: 'The innkeeper ran in the browser, answers and all'});
 };

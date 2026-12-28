@@ -1,0 +1,21 @@
+/* Only what the page itself needs. Everything else is drawn by Arcane UI. */
+*, ::before, ::after { box-sizing: border-box }
+html, body { height: 100%; margin: 0; overflow: hidden }
+html { background: #ffffff; color: #000000; color-scheme: light }
+html.dark { background: #1b1c1f; color: #dfe1e5; color-scheme: dark }
+/* The focus goes into a drawer before it has slid in. A frame that can scroll,
+   even with its bars hidden, would move aside to show it. */
+div:has(> header) { overflow: clip !important }
+noscript { display: grid; height: 100%; place-items: center }
+
+/* A start under 200 ms shows no splash. */
+#loading { position: fixed; inset: 0; font: 13px system-ui, sans-serif; display: grid; place-content: center; justify-items: center; gap: 12px; animation: loading 0s 200ms both }
+#loading p { margin: 0 }
+#loading button { height: 28px; padding: 0 12px; border: 1px solid currentcolor; border-radius: 4px; background: none; color: inherit; font: inherit; cursor: pointer }
+#loading button:hover { background: #dfe1e5 }
+#loading button:focus-visible { outline: 2px solid #b8326f; outline-offset: 2px }
+.dark #loading button:hover { background: #33353a }
+.dark #loading button:focus-visible { outline-color: #e85a9f }
+@media (pointer: coarse) { #loading button { height: 44px } }
+@media (scripting: none) { #loading { display: none } }
+@keyframes loading { from { visibility: hidden } }

@@ -21,10 +21,10 @@ const FAKE = (process.env.ANIMUS_FAKE_URL || 'http://127.0.0.1:9991').replace(/\
 const OUT = path.resolve(process.env.ANIMUS_DEMO_OUT || path.join(REPO, 'build', 'demo', 'editor'));
 // Clips are 1920x1080 like the in-game ones (qa/demo/clip_check.py).
 const W = 1920, H = 1080;
-/** The nav column's width; targets left of it sit in the nav, which does not scroll with the page. */
-const NAV_W = 240;
-/** The top bar's and the save bar's height; the page body scrolls between them. */
-const BAR_H = 48;
+/** The left dock's width; its list scrolls on its own. */
+const DOCK_W = 280;
+/** The toolbar's and the status bar's height; the page body scrolls between them. */
+const BAR_H = 38;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Playwright's bundled ffmpeg (it has libvpx), else ffmpeg on PATH. */
@@ -40,7 +40,7 @@ function findFfmpeg() {
 }
 const FFMPEG = findFfmpeg();
 
-/** Calls a /__fake/ test control on the fake server (animus-web/tool/fake_server). */
+/** Calls a /__fake/ test control on the fake server (animus-web/app/tool/fake_server). */
 async function control(route, body) {
   const r = await fetch(`${FAKE}/__fake/${route}`, {method: body === undefined && route === 'state' ? 'GET' : 'POST', headers: {'Content-Type': 'application/json'}, body: body === undefined ? undefined : JSON.stringify(body)});
   if (!r.ok) throw new Error(route + ' ' + r.status);
@@ -64,19 +64,26 @@ function pairCodeFromEnv() {
 const CURSOR = () => {
   const dot = document.createElement('div');
   dot.id = '__cursor';
-  dot.style.cssText = 'position:fixed;z-index:2147483647;pointer-events:none;width:22px;height:22px;border-radius:50%;background:rgba(255,200,40,.55);border:2px solid #fff;box-shadow:0 0 0 1px #000,0 2px 6px rgba(0,0,0,.5);transform:translate(-50%,-50%);transition:transform .08s';
+  dot.popover = 'manual';
+  dot.style.cssText = 'position:fixed;inset:auto;margin:0;padding:0;overflow:visible;z-index:2147483647;pointer-events:none;width:22px;height:22px;border-radius:50%;background:rgba(255,200,40,.55);border:2px solid #fff;box-shadow:0 0 0 1px #000,0 2px 6px rgba(0,0,0,.5);transform:translate(-50%,-50%);transition:transform .08s';
   // The cursor starts where the recorder's mouse starts (the middle) and is never parked off screen.
   const last = window.__cursorAt || {x: innerWidth / 2, y: innerHeight / 2};
   dot.style.left = last.x + 'px'; dot.style.top = last.y + 'px';
-  const add = () => { if (document.documentElement && !document.getElementById('__cursor')) document.documentElement.appendChild(dot); };
+  const add = () => {
+    if (!document.documentElement || document.getElementById('__cursor')) return;
+    document.documentElement.appendChild(dot);
+    dot.showPopover();
+  };
   add();
+  // Dialogs lie in the browser's top layer, above every z-index: the cursor goes above each one that opens.
+  new MutationObserver(() => { if (dot.isConnected) { dot.hidePopover(); dot.showPopover(); } }).observe(document, {subtree: true, attributes: true, attributeFilter: ['open']});
   document.addEventListener('DOMContentLoaded', add);
   window.addEventListener('mousemove', (e) => { add(); dot.style.left = e.clientX + 'px'; dot.style.top = e.clientY + 'px'; }, true);
   window.addEventListener('mousedown', () => { dot.style.transform = 'translate(-50%,-50%) scale(.7)'; }, true);
   window.addEventListener('mouseup', () => { dot.style.transform = 'translate(-50%,-50%)'; }, true);
 };
 
-/** Shows [text] as the closing caption, bottom left like the in-game clips, above the save bar. */
+/** Shows [text] as the closing caption, bottom left like the in-game clips, above the status bar. */
 const CAPTION = (text) => {
   let box = document.getElementById('__caption');
   if (!box) {
@@ -192,55 +199,46 @@ async function session({id, theme = 'dark', w = W, h = H}) {
   return film;
 }
 
-/** The editor's own frame helpers from its browser checks (Search, Mode, tabs, the start page). */
-const shell = require(path.join(REPO, 'animus-web', 'test', 'support', 'shell.cjs'));
+/** Steps around the editor's frame: Start, a workspace, the connection. */
+const shell = require(path.join(REPO, 'animus-web', 'tool', 'checks', 'support', 'shell.cjs'));
 
 /**
  * Pairs [page] with [code] (default: a fresh code from the fake server) and
- * waits for the server's Home, online. [remember] is the pairing card's Stay paired.
+ * waits for the server's Overview, online. [remember] keeps the pairing until it ends.
  */
 async function pair(page, {code, remember = true} = {}) {
   if (!code) code = (await control('pair?paths=both', {})).code;
   await page.goto(`${SITE}/#/pair/${code}`);
-  const sw = page.getByRole('switch', {name: 'Stay paired'});
-  await sw.waitFor();
-  if ((await sw.getAttribute('aria-checked')) !== String(remember)) await sw.click();
+  await page.getByRole('radiogroup', {name: 'Remember this browser'}).getByRole('radio', {name: remember ? 'On' : 'Off', exact: true}).click();
   await page.getByRole('button', {name: 'Pair', exact: true}).click();
   await page.waitForFunction(() => /^#\/(server|workspace)\//.test(location.hash));
   await shell.waitOnline(page, 30000);
   return code;
 }
 
-/**
- * The open workspace's address, such as #/workspace/server-a18112b0b7b4225f,
- * read from the nav's Home link (a server's Home is also reachable as #/server/<id>).
- */
-async function workspaceHash(page) {
-  const home = page.getByRole('complementary').getByRole('navigation').getByRole('link', {name: 'Home', exact: true});
-  await home.waitFor();
-  return home.getAttribute('href');
-}
+/** The open workspace's address, such as #/workspace/server-a18112b0b7b4225f. */
+const workspaceHash = (page) => shell.workspaceOpen(page);
 
 /** Closes every toast that is showing, so none sits in the clip. */
 async function clearToasts(page) {
-  const toasts = page.getByRole('region', {name: 'Notifications'}).getByRole('button', {name: 'Dismiss'});
+  const toasts = page.getByRole('region', {name: 'Notifications'}).getByRole('button', {name: 'Dismiss alert'});
   for (let i = 0; i < 8 && await toasts.count(); i++) await toasts.first().click({timeout: 3000}).catch(() => {});
 }
 
-/**
- * A dropdown option by value, in whichever list is open; data-arcane-value is
- * the select component's contract (see animus-web/test/support/select.cjs).
- */
-const option = (page, value) => page.locator(`[role="option"][data-arcane-value="${value.replace(/"/g, '\\"')}"]:visible`);
+/** Matches a name that a row may add a fact to: "Baker" and "Baker Despawned". */
+const startsWith = (name) => name instanceof RegExp ? name : new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( |$)`);
 
-/** A dropdown option by its label (data-label), in whichever list is open. */
-const optionLabelled = (page, label) => page.locator(`[role="option"][data-label="${label.replace(/"/g, '\\"')}"]:visible`);
+/** A file's row in the left dock, by the name it shows. */
+const file = (page, name) => page.getByRole('navigation', {name: 'Files'}).getByRole('link', {name: startsWith(name)}).first();
 
-/** The list of a dropdown trigger, open or not. */
-async function listboxOf(trigger) {
-  const id = await trigger.first().getAttribute('aria-controls');
-  return trigger.first().page().locator(`[id="${id}"]`);
-}
+/** Waits until the file called [name] stands in the middle. */
+const opened = (page, name) => page.getByRole('main').getByRole('heading', {name, level: 1}).waitFor();
+
+/** The key that selects a further row of a list. */
+const PICK_KEY = process.platform === 'darwin' ? 'Meta' : 'Control';
+
+/** An entry by its name (a text or a pattern), in whichever list is open: a dropdown or a list with a search. */
+const option = (page, name) => page.getByRole('option', {name: startsWith(name)}).or(page.getByRole('dialog').last().getByRole('button', {name: startsWith(name)}));
 
 /**
  * Makes a workspace from the start page's Try the examples (unfilmed) and
@@ -248,8 +246,7 @@ async function listboxOf(trigger) {
  */
 async function examplesWorkspace(page) {
   await page.goto(`${SITE}/#/`);
-  await shell.startAction(page, 'Open examples');
-  await shell.workspaceOpen(page);
+  await shell.openExamples(page);
   const ws = await workspaceHash(page);
   await page.waitForTimeout(1200);
   return ws;
@@ -287,24 +284,31 @@ function human(film) {
     async reveal(loc) {
       const page = film.page;
       await loc.first().waitFor({state: 'attached'});
+      // Over a 3D stage the wheel zooms, so it turns only for what lies in a box that scrolls.
+      if (!await loc.first().evaluate((el) => {
+        for (let box = el.parentElement; box; box = box.parentElement) if (box.scrollHeight > box.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(box).overflowY)) return true;
+        return false;
+      })) return;
+      const main = page.getByRole('main');
+      const middle = await main.count() ? await main.first().boundingBox() : null;
       let last = null;
       for (let i = 0; i < 60; i++) {
         const b = await loc.first().boundingBox();
         if (!b) break;
-        if (b.x < NAV_W) { await loc.first().scrollIntoViewIfNeeded(); return; }
+        if (middle && (b.x + b.width <= middle.x || b.x >= middle.x + middle.width)) { await loc.first().scrollIntoViewIfNeeded(); return; }
         const mid = b.y + b.height / 2;
-        // A target that fits between the top bar and the save bar must show whole, not just its middle.
+        // A target that fits between the two bars must show whole, not just its middle.
         const fits = b.height <= H - 2 * BAR_H - 140;
         const under = fits && b.y < BAR_H + 8, over = fits && b.y + b.height > H - BAR_H - 8;
         if (mid > 170 && mid < H - 120 && !under && !over) return;
-        // Already fully visible and the wheel has stopped moving it (top bar, tabs, a page that cannot scroll): stop.
+        // Already fully visible and the wheel has stopped moving it (toolbar, tabs, a page that cannot scroll): stop.
         if (i > 0 && b.y >= 0 && b.y + b.height <= H && last !== null && Math.abs(last - b.y) < 1) return;
         last = b.y;
         const dy = under ? b.y - BAR_H - 60 : over ? b.y + b.height - (H - BAR_H - 60) : mid <= 170 ? -(170 - mid + 100) : (mid - (H - 120) + 150);
         const step = Math.max(-220, Math.min(220, dy));
-        // The wheel scrolls only the page body: come off the nav, the top bar and the save bar first.
-        if (film.pos.x < NAV_W + 80 || film.pos.y < BAR_H + 40 || film.pos.y > H - BAR_H - 40) {
-          await h.glide(Math.max(NAV_W + 500, film.pos.x), Math.max(BAR_H + 120, Math.min(H - BAR_H - 120, film.pos.y)));
+        // The wheel scrolls only the page body: come off the dock and the two bars first.
+        if (film.pos.x < DOCK_W + 80 || film.pos.y < BAR_H + 40 || film.pos.y > H - BAR_H - 40) {
+          await h.glide(Math.max(DOCK_W + 500, film.pos.x), Math.max(BAR_H + 120, Math.min(H - BAR_H - 120, film.pos.y)));
         }
         await page.mouse.wheel(0, step);
         await sleep(110);
@@ -317,11 +321,13 @@ function human(film) {
       if (!b) throw new Error('no box for ' + loc);
       await h.glide(b.x + b.width * ox, b.y + b.height * oy);
     },
-    /** Glides to [loc], rests on it, clicks. `rest` overrides the rest before the press. */
+    /** Glides to [loc], rests on it, clicks. `rest` overrides the rest before the press, `held` is a key that is down for it. */
     async click(loc, opts = {}) {
       await h.moveTo(loc, opts);
       await sleep(opts.rest ?? CLICK_REST_MS);
+      if (opts.held) await film.page.keyboard.down(opts.held);
       await film.page.mouse.down(); await sleep(60); await film.page.mouse.up();
+      if (opts.held) await film.page.keyboard.up(opts.held);
       await sleep(opts.after ?? 600);
     },
     async type(loc, text, {delay = 50, clear = false, after = 500} = {}) {
@@ -334,24 +340,41 @@ function human(film) {
     async key(k, after = 500) { await film.page.keyboard.press(k); await sleep(after); },
     async hover(loc, after = 900) { await h.moveTo(loc); await sleep(after); },
     /**
-     * Opens the dropdown [trigger] and clicks the option whose value is [value]
-     * ({label} picks by its text instead), resting on it first.
+     * Opens the list of [trigger] and clicks the entry named [name], resting on it first.
+     * [search] is typed into the list's search field before.
      */
-    async pick(trigger, value, {after = 700} = {}) {
+    async pick(trigger, name, {after = 700, search} = {}) {
       await h.click(trigger, {after: 500});
-      const opt = typeof value === 'string' ? option(film.page, value) : optionLabelled(film.page, value.label);
+      if (search) {
+        await film.page.keyboard.type(search, {delay: slow(80)});
+        await sleep(700);
+      }
+      const opt = option(film.page, name);
       await opt.first().waitFor();
       await opt.first().scrollIntoViewIfNeeded();
       await h.click(opt, {after, noReveal: true});
     },
-    /** Opens a nav job (Home, NPCs, Shops, Movement...) by its label. */
-    async job(label, {after = 900} = {}) {
-      await h.click(film.page.getByRole('complementary').getByRole('navigation').getByRole('link', {name: new RegExp(`^${label}( \\d+)?$`)}), {after});
+    /** Presses On, or Off, of the setting [loc]. */
+    async turn(loc, state, opts = {}) { await h.click(loc.getByRole('radio', {name: state, exact: true}), opts); },
+    /** Shows a tab of the left dock (NPCs, Library, Server). */
+    async dock(tab, {after = 900} = {}) {
+      await h.click(film.page.getByRole('tablist', {name: 'Lists'}).getByRole('tab', {name: startsWith(tab)}), {after, noReveal: true});
     },
-    /** Switches the Mode in the top bar (simple or advanced). */
+    /** Shows a tab of the open file (Basics, Look, Settings...). */
+    async tab(name, {after = 900} = {}) {
+      await h.click(film.page.getByRole('main').getByRole('tab', {name: startsWith(name)}), {after, noReveal: true});
+    },
+    /** Shows the files of a kind (Shops, Routes, Trait groups...) in the Library. */
+    async kind(label, {after = 900} = {}) {
+      await h.dock('Library', {after: 500});
+      const back = film.page.getByRole('button', {name: 'Back to the Library'});
+      if (await back.count()) await h.click(back, {after: 500, noReveal: true});
+      await h.click(film.page.getByRole('tabpanel', {name: 'Library'}).getByRole('button', {name: startsWith(label)}), {after});
+    },
+    /** Switches the Mode in the toolbar (simple or advanced). */
     async mode(mode, {after = 900} = {}) {
       const label = mode === 'advanced' ? 'Advanced' : 'Simple';
-      await h.click(film.page.getByRole('banner').getByRole('group', {name: 'Mode'}).getByRole('button', {name: label, exact: true}), {after, noReveal: true});
+      await h.click(film.page.getByRole('radio', {name: label, exact: true}), {after, noReveal: true});
     },
     /** The closing caption: one line naming what changed, held for [ms]. */
     async caption(text, ms = 3000) {
@@ -365,8 +388,8 @@ function human(film) {
 /**
  * Pairs a remembered browser before filming: with a fresh fake server code, or
  * with [real] the server link from ANIMUS_PAIR_LINK. The film page opens on the
- * server's Home (or [path] under the workspace, such as /npcs), online and with
- * no toasts. The catalog lists every document, so nothing needs opening first.
+ * server's Overview (or [path] under the workspace, such as /list/shop), online and
+ * with no toasts. The catalog lists every document, so nothing needs opening first.
  */
 async function pairedSession(id, {path: sub = '', mode = 'simple', real = false} = {}) {
   if (!real) await resetFake();
@@ -415,23 +438,23 @@ async function finish(film, {closing, maxLen = null} = {}) {
 }
 
 /**
- * Quest clips (11, 12): a real server from ANIMUS_PAIR_LINK in Advanced, filmed from
- * its Quests list, then New quest is filled on camera: the title and the giver
- * (the town's baker). Returns once the new quest is open.
+ * Quest clips (11, 12): a real server from ANIMUS_PAIR_LINK in Advanced, where New quest
+ * is filled on camera: the title and the giver (the town's baker). Returns once the new
+ * quest is open.
  */
 async function questSession(id) {
-  const {film, page, h} = await pairedSession(id, {real: true, mode: 'advanced', path: '/list/quest'});
-  await page.getByRole('button', {name: 'New quest'}).waitFor();
+  const {film, page, h} = await pairedSession(id, {real: true, mode: 'advanced'});
   await page.mouse.move(film.pos.x, film.pos.y);
   await sleep(1200);
   film.mark();
   await h.pause(300);
-  await h.click(page.getByRole('button', {name: 'New quest'}), {after: 700});
+  await h.kind('Quests');
+  await h.click(page.getByRole('tabpanel', {name: 'Library'}).getByRole('button', {name: 'New quest'}).first(), {after: 700});
   const dialog = page.getByRole('dialog', {name: 'New quest'});
   await h.type(dialog.getByRole('textbox', {name: 'Title'}), '&6Bread for the baker', {delay: 40, after: 250});
-  await h.pick(dialog.getByRole('combobox', {name: /Giver/}), 'baker', {after: 300});
-  await h.click(dialog.getByRole('button', {name: 'Create', exact: true}), {after: 900});
-  await page.waitForFunction(() => location.hash.includes('/quest/'));
+  await h.pick(dialog.getByRole('button', {name: /^Giver, /}), 'Baker', {search: 'baker', after: 300});
+  await h.click(dialog.getByRole('button', {name: 'Create quest'}), {after: 900});
+  await opened(page, 'Bread for the baker');
   await clearToasts(page);
   return {film, page, h};
 }
@@ -445,6 +468,6 @@ function slow(delay) { return Math.round(delay * TYPE_SLOW); }
 module.exports = {
   slow, TYPED_HOLD_MS, CLICK_REST_MS, glidePath, glideMillis, seeded,
   REPO, SITE, FAKE, OUT, FFMPEG, W, H, sleep, shell,
-  control, resetFake, pairCodeFromEnv, session, pair, workspaceHash, clearToasts, option, optionLabelled, listboxOf,
+  control, resetFake, pairCodeFromEnv, session, pair, workspaceHash, clearToasts, file, opened, option, PICK_KEY,
   examplesWorkspace, blankWorkspace, human, pairedSession, finish, questSession,
 };

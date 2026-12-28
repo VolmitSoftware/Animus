@@ -1,30 +1,28 @@
-// The rig timeline: picks the knight's walk, plays it, halves the speed,
-// switches the loop mode to pingpong and lengthens it from 20 to 30 ticks.
-// Offline: the knight is imported unfilmed into a blank workspace (see rig.cjs).
+// The rig timeline: picks the knight's walk, plays it, halves the speed, has
+// it run back and forth and lengthens it from 20 to 30 ticks. Offline: the
+// knight is imported unfilmed into a blank workspace (see rig.cjs).
 const R = require('./rig.cjs');
 
 module.exports = async (L) => {
   const {film: f, page, h} = await R.knightSession(L, '34-rig-timeline');
-  const playback = page.getByRole('toolbar', {name: 'Playback'});
-  const clip = page.getByRole('toolbar', {name: 'Clip'});
+  const playback = R.playback(page);
+  const play = async (name) => h.click(playback.getByRole('button', {name}), {after: 300, noReveal: true});
   f.mark();
   await h.pause(400);
-  // Brings the knight and the timeline's toolbars on screen together.
-  await R.scrollBy(f, h, 300);
-  await h.pick(page.getByRole('toolbar', {name: 'Animation'}).getByRole('combobox', {name: 'Animation'}), 'animus:knight/walk', {after: 900});
-  await h.click(playback.getByRole('button', {name: 'Play'}), {after: 300, noReveal: true});
+  await R.animation(h, page, 'Walk');
+  await play('Play');
   await h.result(2500);
   // Paused while the settings change, then played again with them.
-  await h.click(playback.getByRole('button', {name: 'Pause'}), {after: 500, noReveal: true});
-  await R.choose(L, h, page, playback.getByRole('combobox', {name: 'Speed'}), '0.5');
-  await R.choose(L, h, page, clip.getByRole('combobox', {name: 'Loop'}), 'pingpong');
-  await h.type(clip.getByRole('textbox', {name: 'Length in ticks'}), '30', {clear: true, after: 300});
+  await play('Pause');
+  await R.fromMenu(h, page, playback.getByRole('button', {name: /^Speed, /}), '0.5x');
+  await R.fromMenu(h, page, playback.getByRole('button', {name: /^After the end, /}), 'Back and forth');
+  await h.type(playback.getByRole('spinbutton', {name: 'Length in ticks'}), '30', {clear: true, after: 300});
   await h.key('Enter', 600);
   await h.hover(playback.getByText(/\/ 30 ticks/), 300);
-  await h.click(playback.getByRole('button', {name: 'Play'}), {after: 300, noReveal: true});
+  await play('Play');
   await h.result(2500);
-  await h.click(playback.getByRole('button', {name: 'Pause'}), {after: 300, noReveal: true});
-  await h.moveTo(page.getByRole('img', {name: /^Rig animus:knight/}), {ox: 0.85, oy: 0.8, noReveal: true});
+  await play('Pause');
+  await h.moveTo(R.stage(page), {ox: 0.85, oy: 0.8, noReveal: true});
   await h.pause(400);
-  return L.finish(f, {closing: 'walk plays at half speed, ping-pong, over 30 ticks'});
+  return L.finish(f, {closing: 'Walk plays at half speed, back and forth, over 30 ticks'});
 };

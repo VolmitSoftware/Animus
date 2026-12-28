@@ -1,0 +1,3 @@
+# socket: opens a server on this computer; left out with `dart test -x socket`.
+tags:
+  socket:

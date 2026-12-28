@@ -1,0 +1,26 @@
+name: animus_editor_site
+description: "The browser page around the Animus editor."
+publish_to: none
+
+environment:
+  sdk: ^3.13.0
+
+dependencies:
+  animus_editor:
+    path: ../app
+  arcane_ui: ^0.7.0
+  arcane_ui_jaspr: ^0.7.0
+  block_stage:
+    path: ../block_stage
+  jaspr: 0.23.5
+  mcp_link:
+    path: ../mcp_link
+  web: ^1.1.1
+
+dev_dependencies:
+  jaspr_test: 0.23.5
+  lints: ^6.1.0
+  test: ^1.25.0
+
+jaspr:
+  mode: client

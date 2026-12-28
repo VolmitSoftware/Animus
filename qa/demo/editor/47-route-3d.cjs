@@ -1,44 +1,39 @@
-// The route's 3D view: the herald's own points drawn over the town's real blocks,
-// framing a point picked from the list, then an orbit around it.
+// The route's 3D view: the guard's patrol drawn over the town's real blocks,
+// then framed on a point picked from the list, and an orbit around it.
 // Needs a real server (ANIMUS_PAIR_LINK; a console pairing has every scope, terrain included)
-// on the town stage, with points of its own on town/herald, set from the console before recording:
-//   animus edit town/herald {"modules":{"animus:navigation":{"enabled":true,"loop":true,"speed":1,"waitTicks":40,
-//     "points":[{"x":5,"y":64,"z":5},{"x":12,"y":64,"z":0},{"x":16,"y":64,"z":-10},{"x":-16,"y":64,"z":-10},{"x":-12,"y":64,"z":6}]}}}
+// on the town stage.
 module.exports = async (L) => {
-  const {film: f, page, h} = await L.pairedSession('47-route-3d', {path: '/npcs', real: true});
-  await page.getByRole('listbox', {name: 'NPCs'}).getByRole('option', {name: /^Herald/}).first().click();
-  await page.getByRole('heading', {name: 'Herald', level: 1}).waitFor();
+  const {film: f, page, h} = await L.pairedSession('47-route-3d', {path: '/route/patrol', real: true});
+  await L.opened(page, 'Patrol');
   await L.clearToasts(page);
   await page.mouse.move(f.pos.x, f.pos.y);
   await page.waitForTimeout(1500);
-  const editor = page.getByRole('group', {name: 'Route editor'});
+  const side = page.getByRole('complementary', {name: 'Preview and problems'});
   f.mark();
   await h.pause(300);
-  await h.click(page.getByRole('tablist', {name: 'NPC sections'}).getByRole('tab', {name: 'Movement'}), {after: 900});
-  const map = editor.getByRole('img', {name: /^Route map/});
-  await map.waitFor();
-  await h.hover(map, 600);
+  await h.hover(page.getByRole('group', {name: /^Route map\./}), 600);
   await h.result(1800);
-  await h.click(editor.getByRole('group', {name: 'Route tool'}).getByRole('button', {name: '3D'}), {after: 300});
-  const view = editor.getByRole('img', {name: '3D route view'});
-  await view.waitFor();
-  // The 3D view reports its terrain meshes only as a data attribute.
-  await page.waitForFunction(() => {
-    const host = document.querySelector('[data-route-3d][data-terrain-meshes]');
-    return host && host.getAttribute('data-terrain-meshes') !== '0';
-  }, null, {timeout: 30000});
-  await page.waitForTimeout(1000);
+  await h.click(side.getByRole('tab', {name: '3D'}), {after: 500, noReveal: true});
+  const view = side.getByRole('img', {name: 'Route in 3D'});
+  await drawn(page, view);
   await h.hover(view, 400);
   await h.result(2500);
-  await h.click(editor.getByRole('listbox', {name: 'Route points'}).getByRole('option', {name: /^Point 3 /}), {after: 300});
-  await h.reveal(view);
-  await page.waitForTimeout(800);
+  await h.click(page.getByRole('button', {name: /^Point 3, /}), {after: 900, noReveal: true});
+  await h.click(side.getByRole('tab', {name: '3D'}), {after: 300, noReveal: true});
+  await drawn(page, view);
   await h.hover(view, 300);
   await h.result(2200);
-  await drag(h, f, view, [0.6, 0.5], [0.45, 0.45]);
+  await drag(h, f, view, [0.7, 0.5], [0.35, 0.45]);
   await h.result(2500);
   return L.finish(f, {closing: 'The route in 3D over the town, framed on point 3'});
 };
+
+/** Waits until [view] stands and its terrain is loaded. */
+async function drawn(page, view) {
+  await view.waitFor();
+  await page.waitForTimeout(500);
+  await page.getByText('Loading terrain').waitFor({state: 'detached', timeout: 30000});
+}
 
 /** Presses on [loc] at [from] (fractions of its box), glides to [to] and releases: an orbit. */
 async function drag(h, f, loc, from, to) {

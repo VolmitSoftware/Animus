@@ -1,8 +1,8 @@
-"""Serves build/jaspr for the browser checks.
+"""Serves build/jaspr for the clips of qa/demo. The checks in tool/ need no server.
 
-python3 -m http.server keeps a listen backlog of 5, so the dozen stylesheet
-requests a page makes at once can be reset under load. This server queues
-128 and answers each request on its own thread.
+python3 -m http.server keeps a listen backlog of 5, so the requests a page
+makes at once can be reset under load. This server queues 128 and answers
+each request on its own thread.
 
     python3 tool/serve_site.py --port 8130 [--directory build/jaspr]
 """

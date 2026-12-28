@@ -1,37 +1,46 @@
 // The NPC preview drawing the server's real terrain around the guard and its patrol:
-// terrain off and on, a wider radius from the preview's menu, then an orbit along the route.
+// terrain off and on, then a wider radius and an orbit along the route.
 // Needs a real server (ANIMUS_PAIR_LINK; a console pairing has every scope, terrain included)
 // on the town stage, with town/guard walking the patrol route.
 module.exports = async (L) => {
-  const {film: f, page, h} = await L.pairedSession('46-terrain-stage', {path: '/npcs', real: true});
-  await page.getByRole('listbox', {name: 'NPCs'}).getByRole('option', {name: /^Guard/}).first().click();
-  await page.getByRole('heading', {name: 'Guard', level: 1}).waitFor();
-  // The stage reports how many terrain meshes it holds only as a data attribute.
-  const terrainDrawn = () => page.waitForFunction(() => {
-    const host = document.querySelector('[data-terrain-meshes]');
-    return host && host.getAttribute('data-terrain-meshes') !== '0';
-  }, null, {timeout: 30000});
+  const {film: f, page, h} = await L.pairedSession('46-terrain-stage', {real: true});
+  await L.file(page, 'Guard').click();
+  await L.opened(page, 'Guard');
+  const stage = page.getByRole('img', {name: 'Preview of Guard'});
+  const terrainDrawn = async () => {
+    await page.waitForTimeout(500);
+    await page.getByText('Loading terrain').waitFor({state: 'detached', timeout: 30000});
+  };
+  await stage.waitFor();
   await terrainDrawn();
   await L.clearToasts(page);
+  // A wide preview, with enough of the ground in it.
+  const bar = await page.getByRole('separator', {name: 'Preview and problems'}).boundingBox();
+  await page.mouse.move(bar.x, 700); await page.mouse.down();
+  await page.mouse.move(850, 700, {steps: 12}); await page.mouse.up();
+  await stage.hover();
+  for (let i = 0; i < 4; i++) { await page.mouse.wheel(0, 240); await page.waitForTimeout(120); }
+  await terrainDrawn();
   await page.mouse.move(f.pos.x, f.pos.y);
   await page.waitForTimeout(2000);
-  const preview = page.getByRole('region', {name: 'Preview'});
-  const stage = preview.getByRole('img', {name: 'Preview of Guard'});
-  const show = preview.getByRole('group', {name: 'Show'});
+  const view = async (role, name) => {
+    await h.click(page.getByRole('button', {name: 'More for the view'}), {after: 500, noReveal: true});
+    await h.click(page.getByRole(role, {name, exact: true}), {after: 300, noReveal: true});
+  };
   f.mark();
   await h.pause(300);
   await h.hover(stage, 400);
   await h.result(2500);
-  await h.click(show.getByRole('button', {name: 'Terrain', exact: true}), {after: 300, noReveal: true});
+  await view('menuitemcheckbox', 'Terrain');
   await h.result(2000);
-  await h.click(show.getByRole('button', {name: 'Terrain', exact: true}), {after: 300, noReveal: true});
+  await view('menuitemcheckbox', 'Terrain');
   await terrainDrawn();
   await h.result(1500);
-  await h.click(preview.getByRole('button', {name: 'More actions'}), {after: 500, noReveal: true});
-  await h.click(page.getByRole('menuitem', {name: /^24 block radius/}), {after: 300, noReveal: true});
-  await page.waitForTimeout(1500);
+  await view('menuitem', 'Radius');
+  await h.click(page.getByRole('menuitemradio', {name: '24 blocks', exact: true}), {after: 300, noReveal: true});
+  await terrainDrawn();
   await h.result(2000);
-  await drag(h, f, stage, [0.6, 0.45], [0.38, 0.52]);
+  await drag(h, f, stage, [0.6, 0.45], [0.42, 0.55]);
   await h.result(2500);
   return L.finish(f, {closing: 'The stage draws the server blocks around the guard and its patrol'});
 };

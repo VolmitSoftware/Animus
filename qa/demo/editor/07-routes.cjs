@@ -1,41 +1,36 @@
-// Makes a route from Movement: random order, a wait range and new picks each
-// time under More settings, two points clicked onto the map, then one point's
-// own wait and spread.
-// Fake server data: --data=test/fixtures/npc_browser (from animus-web/).
+// Makes a route: random order, a wait range and new picks each time in its
+// settings, two points placed on the map, then one point's own wait and spread.
+// Fake server data: --data=test/fixtures/npc_browser (from animus-web/app/).
 module.exports = async (L) => {
-  const {film: f, page, h} = await L.pairedSession('07-routes', {path: '/list/route'});
-  await page.getByRole('button', {name: 'New route'}).waitFor();
+  const {film: f, page, h} = await L.pairedSession('07-routes');
   await page.waitForTimeout(800);
   f.mark();
   await h.pause(300);
-  await h.hover(page.getByRole('tablist', {name: 'Movement'}).getByRole('tab', {name: 'Routes'}), 700);
-  await h.click(page.getByRole('button', {name: 'New route'}), {after: 700});
+  await h.kind('Routes');
+  await h.click(page.getByRole('button', {name: 'New route', exact: true}).first(), {after: 700, noReveal: true});
   const dialog = page.getByRole('dialog', {name: 'New route'});
   await h.type(dialog.getByRole('textbox', {name: 'Name'}), 'Harbor walk', {after: 300});
-  await h.click(dialog.getByRole('button', {name: 'Create', exact: true}), {after: 1200});
-  await page.getByRole('heading', {name: 'Harbor walk', level: 1}).waitFor();
+  await h.click(dialog.getByRole('button', {name: 'Create route', exact: true}), {after: 1200});
+  await L.opened(page, 'Harbor walk');
   await L.clearToasts(page);
-  const editor = page.getByRole('group', {name: 'Route editor'});
-  await h.pick(editor.getByRole('combobox', {name: 'Order'}), {label: 'Random'});
-  // More settings is a native disclosure (details); its summary row has no name of its own.
-  await h.click(editor.getByRole('group').filter({hasText: /^More settings/}).locator('summary').first(), {ox: 0.3, after: 700});
-  await h.click(editor.getByRole('group', {name: 'Route wait kind'}).getByRole('button', {name: 'Range'}), {after: 500});
-  await h.type(editor.getByRole('spinbutton', {name: 'Route shortest wait in seconds'}), '2', {clear: true, after: 300});
-  await h.type(editor.getByRole('spinbutton', {name: 'Route longest wait in seconds'}), '5', {clear: true, after: 300});
-  await h.pick(editor.getByRole('combobox', {name: 'Random picks'}), {label: 'New each time'});
-  await h.result(1500);
-  const map = editor.getByRole('img', {name: /^Route map/});
-  await h.reveal(map);
+  const editor = page.getByRole('main');
+  const map = editor.getByRole('group', {name: /^Route map\. /});
+  await h.click(editor.getByRole('button', {name: 'Add points', exact: true}), {after: 500});
   // Empty spots on the new route's map (x -5 to 11, z -5 to 11; the four points sit at 0 and 6).
-  for (const [ox, oy] of [[0.86, 0.2], [0.2, 0.86]]) {
-    await h.click(map, {ox, oy, after: 700, noReveal: true});
-  }
+  for (const [ox, oy] of [[0.72, 0.2], [0.3, 0.86]]) await h.click(map, {ox, oy, after: 700, noReveal: true});
+  await h.click(editor.getByRole('button', {name: 'Select', exact: true}), {after: 500});
   await h.result(1500);
-  await h.click(map.getByRole('button', {name: /^Point 1 at/}), {after: 800, noReveal: true});
-  const picked = editor.getByRole('group', {name: 'Selected Point 1'});
-  await h.type(picked.getByRole('spinbutton', {name: 'Point 1 wait in seconds'}), '3', {after: 300});
-  await h.click(picked.getByRole('group').filter({hasText: /^More/}).locator('summary').first(), {ox: 0.3, after: 700});
-  await h.type(picked.getByRole('spinbutton', {name: /spread/i}), '1', {after: 300});
+  await h.pick(editor.getByRole('combobox', {name: 'Order'}), 'Random');
+  await h.click(editor.getByRole('button', {name: /^Route settings/}), {ox: 0.3, after: 700});
+  await h.click(editor.getByRole('radio', {name: 'Range', exact: true}), {after: 500});
+  await h.type(editor.getByRole('spinbutton', {name: 'Shortest wait'}), '2', {clear: true, after: 300});
+  await h.type(editor.getByRole('spinbutton', {name: 'Longest wait'}), '5', {clear: true, after: 300});
+  await h.click(editor.getByRole('radio', {name: 'New each time', exact: true}), {after: 700});
+  await h.result(1500);
+  await h.click(map.getByRole('button', {name: 'Point 1', exact: true}), {after: 800, noReveal: true});
+  const point = page.getByRole('tabpanel', {name: 'Point'});
+  await h.type(point.getByRole('spinbutton', {name: 'Wait', exact: true}), '3', {after: 300});
+  await h.type(point.getByRole('spinbutton', {name: 'Spread', exact: true}), '1', {after: 300});
   await h.result(2000);
   return L.finish(f, {closing: 'Harbor walk: random order, waits 2 to 5 s; point 1 waits 3 s with spread 1'});
 };

@@ -5,46 +5,61 @@ const path = require('node:path');
 
 const KNIGHT = path.join(__dirname, '..', 'stage', 'assets', 'knight.bbmodel');
 
-/** True once the rig stage has drawn a frame with every model built. */
-async function drawn(page) {
-  // The GL host exposes its frame count and build state only as data attributes.
+/** Waits until the rig is open and its stage has drawn every model. */
+async function drawn(L, page) {
+  await L.opened(page, 'Knight');
+  // The stage tells its frame count and what is not built only as data attributes.
   await page.waitForFunction(() => {
-    const host = document.querySelector('.animus-mc-gl-host');
-    return host && Number(host.getAttribute('data-frames')) > 0 && host.getAttribute('data-unbuilt') === '0';
+    const stage = document.querySelector('[data-stage]');
+    return stage && Number(stage.dataset.frames) > 0 && stage.dataset.unbuilt === '0';
   }, null, {timeout: 30000});
 }
 
-/** Imports knight.bbmodel through the top bar's overflow menu, an Advanced entry (unfilmed). */
-async function importKnight(L, page) {
-  const chooser = page.waitForEvent('filechooser');
-  await L.shell.topbarAction(page, 'Import Blockbench model');
-  await (await chooser).setFiles(KNIGHT);
-  // The rig editor names its rig only as data-rig.
-  await page.locator('.animus-rig-editor[data-rig="animus:knight"]').waitFor();
-}
+/** The picture of the knight. */
+const stage = (page) => page.getByRole('main').getByRole('img', {name: /^Knight, /});
 
-/** A bone's row in the rig's bone tree, by its id. */
-function bone(page, id) {
-  return page.getByRole('tree', {name: /^Bones/}).getByRole('treeitem', {name: new RegExp(`^${id} `)});
+/** The column beside the stage: Bones, Bone, Keyframe and Problems. */
+const dock = (page) => page.getByRole('complementary', {name: 'Preview and problems'});
+
+/** A tab of that column. */
+const dockTab = (page, name) => dock(page).getByRole('tab', {name: new RegExp(`^${name}( \\d|$)`)});
+
+/** A bone's row in the tree of the bones, by its id. */
+const bone = (page, id) => dock(page).getByRole('group', {name: 'Bones'}).getByRole('button', {name: new RegExp(`^${id}( |$)`)});
+
+/** A handle of the picked bone, such as "Rotate arm_r along X". */
+const handle = (page, name) => page.getByRole('main').getByRole('button', {name, exact: true});
+
+/** The part of the timeline that plays: Play, the speed, the end and the length. */
+const playback = (page) => page.getByRole('main').getByRole('group', {name: 'Playback'});
+
+/** Picks an animation of the rig, or the rest pose. */
+const animation = (h, page, name) => fromMenu(h, page, page.getByRole('main').getByRole('button', {name: /^Animation, /}), name);
+
+/** Opens the menu of [button] and picks [name]. */
+async function fromMenu(h, page, button, name) {
+  await h.click(button, {after: 600, noReveal: true});
+  await h.click(page.getByRole('menuitemradio', {name, exact: true}), {after: 700, noReveal: true});
 }
 
 /**
- * A film page on the knight's rig editor, in Advanced, with nothing filmed yet.
- * The knight is imported into a blank workspace (its hitbox group is left out
- * by the import). [prepare] runs on the film page after the stage draws, for
+ * A film page on the knight's rig, with nothing filmed yet. The knight is
+ * imported into a blank workspace (its hitbox group is left out by the
+ * import). [prepare] runs on the film page after the stage draws, for
  * unfilmed edits.
  */
 async function knightSession(L, id, {prepare} = {}) {
   const film = await L.session({id});
   await L.blankWorkspace(film.setup, 'Town');
-  await importKnight(L, film.setup);
+  const chooser = film.setup.waitForEvent('filechooser');
+  await L.shell.importBlockbench(film.setup);
+  await (await chooser).setFiles(KNIGHT);
+  await L.opened(film.setup, 'Knight');
   const url = film.setup.url();
   // The workspace is stored after the import's toast; the film page reopens it from storage.
   await film.setup.waitForTimeout(1500);
   const page = await film.start(url);
-  await page.locator('.animus-rig-editor[data-rig="animus:knight"]').waitFor();
-  await drawn(page);
-  await bone(page, 'body').click();
+  await drawn(L, page);
   if (prepare) await prepare(page);
   await L.clearToasts(page);
   await page.waitForTimeout(1200);
@@ -53,7 +68,7 @@ async function knightSession(L, id, {prepare} = {}) {
 
 /** Drags with the mouse button held, the cursor gliding from [loc]'s middle by (dx, dy). */
 async function drag(film, h, loc, dx, dy, {rest = 400, hold = 250} = {}) {
-  await h.moveTo(loc);
+  await h.moveTo(loc, {noReveal: true});
   await h.pause(rest);
   const page = film.page;
   await page.mouse.down();
@@ -71,37 +86,4 @@ async function drag(film, h, loc, dx, dy, {rest = 400, hold = 250} = {}) {
   await h.pause(500);
 }
 
-/** Waits until [loc] stops moving: a closing list shrinks the page and it scrolls back after a moment. */
-async function settled(loc) {
-  let last = null;
-  for (let i = 0; i < 30; i++) {
-    const b = await loc.first().boundingBox();
-    if (b && last && Math.abs(b.y - last.y) < 0.5 && Math.abs(b.x - last.x) < 0.5) return;
-    last = b;
-    await new Promise((r) => setTimeout(r, 150));
-  }
-}
-
-/**
- * Opens dropdown [combo] and picks [value], once [combo] has stopped moving;
- * the list gets a second click if the first did not open it.
- */
-async function choose(L, h, page, combo, value) {
-  await settled(combo);
-  await h.click(combo, {after: 700, noReveal: true});
-  const opt = L.option(page, value);
-  if (!(await opt.first().waitFor({timeout: 2500}).then(() => true, () => false))) await h.click(combo, {after: 700, noReveal: true});
-  await h.click(opt, {after: 700});
-}
-
-/** Scrolls the page with the wheel by about [dy] pixels, in small steps, with the cursor away from the sidebar. */
-async function scrollBy(film, h, dy) {
-  if (film.pos.x < 400) await h.glide(1000, film.pos.y);
-  for (let left = Math.abs(dy); left > 0; left -= 120) {
-    await film.page.mouse.wheel(0, Math.sign(dy) * Math.min(120, left));
-    await h.pause(90);
-  }
-  await h.pause(300);
-}
-
-module.exports = {KNIGHT, drawn, importKnight, bone, knightSession, drag, choose, scrollBy};
+module.exports = {KNIGHT, drawn, stage, dock, dockTab, bone, handle, playback, animation, fromMenu, knightSession, drag};

@@ -1,0 +1,27 @@
+name: animus_editor
+description: "Browser editor for Animus NPCs, behaviors, shops, GUIs, rigs and animations."
+version: 0.1.1
+publish_to: none
+
+environment:
+  sdk: ^3.13.0
+
+dependencies:
+  arcane_ui: ^0.7.0
+  # The picture of every stage, shared by the editors and copied in by hand.
+  block_stage:
+    path: ../block_stage
+  crypto: ^3.0.7
+  # Ed25519 checks of the server proof on the relay path.
+  cryptography: 2.9.0
+  mcp_link:
+    path: ../mcp_link
+  # Citizens saves.yml parsing for the in-browser converter (lib/logic/citizens).
+  yaml: ^3.1.3
+
+dev_dependencies:
+  arcane_ui_test: ^0.7.0
+  # Only tool/extract_minecraft_world_assets.dart decodes and packs PNGs.
+  image: ^4.9.1
+  lints: ^6.1.0
+  test: ^1.25.0
